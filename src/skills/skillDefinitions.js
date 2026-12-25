@@ -10,6 +10,7 @@ export const HIT_KIND = Object.freeze({ MELEE: 'melee', AREA: 'area', PROJECTILE
  *   dash        有效時間內的突進距離
  *   radius      範圍技半徑
  *   projectile  投射物速度、寬度與最遠距離
+ *   waves       投射物波數與間隔；每一波都會重新瞄準
  *   zone        施放後留在地面的持續區域
  *   armor       前搖與有效時間內受擊不會中斷（仍會受傷）
  *   status      命中附加的狀態
@@ -30,9 +31,13 @@ export const SKILLS = Object.freeze({
   }),
   fire_wave: Object.freeze({
     id: 'fire_wave', name: '緋焰天墜', slot: 'ultimate', animation: 'ultimate', kind: HIT_KIND.PROJECTILE,
-    multiplier: 3.6, windup: 0.85, active: 0.12, recovery: 0.6, chainAfter: null,
+    multiplier: 1.35, windup: 0.85, active: 0.9, recovery: 0.55, chainAfter: null,
     range: 20, height: 2.4, reaction: 'knockback', knockback: 14, poise: 60,
     lunge: 0, dodgeable: true, armor: true, cooldown: 1, energyCost: 100, energyGain: 0, status: 'burn',
-    projectile: Object.freeze({ speed: 15, halfWidth: 1.5, thickness: 0.5, range: 20, spawnDistance: 0.9 }),
+    // 三波間隔短於閃避冷卻：一次閃避躲不掉全部，要靠閃避的位移和時機配合
+    waves: Object.freeze({ count: 3, interval: 0.4 }), steerActive: true,
+    /** 最後一波之前的覆寫：若提早擊退，恢復保護會讓後面的波次失效 */
+    earlyWave: Object.freeze({ reaction: 'heavy', knockback: 3, poise: 15 }),
+    projectile: Object.freeze({ speed: 16, turnRate: 0.9, halfWidth: 1.9, thickness: 0.5, range: 20, spawnDistance: 0.9 }),
   }),
 });

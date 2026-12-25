@@ -217,7 +217,9 @@ export class Character {
   #updateFacing(dt) {
     const { state, command } = this;
     const steering =
-      state.is(C.IDLE, C.MOVING, C.JUMPING) || (this.attack && this.attack.phase === ATTACK_PHASE.WINDUP);
+      state.is(C.IDLE, C.MOVING, C.JUMPING) || (this.attack &&
+        (this.attack.phase === ATTACK_PHASE.WINDUP ||
+          (this.attack.def.steerActive && this.attack.phase === ATTACK_PHASE.ACTIVE)));
     if (!steering) return;
     let target = command.faceYaw;
     if (target === null && Math.hypot(command.moveX, command.moveZ) > 0.01) {

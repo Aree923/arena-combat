@@ -111,6 +111,29 @@ function attackClip({ animation, windup, active, recovery }, poses) {
   ]);
 }
 
+/** 多波大招：下劈、右斬、左斬，每一劍都落在該波放出的時刻 */
+function waveClip({ animation, windup, active, recovery, waves }) {
+  const { interval } = waves;
+  const second = windup + interval;
+  const third = second + interval;
+  const end = windup + active;
+  return keyed(animation, [
+    [0, P.STANCE],
+    [windup * 0.6, P.ULTIMATE.windup, easeOut],
+    [windup - 0.08, P.ULTIMATE.charged],
+    [windup, P.ULTIMATE.contact, easeIn],
+    [windup + 0.08, P.ULTIMATE.finish, easeOut],
+    [second - 0.1, P.ATTACK1.windup],
+    [second, P.ATTACK1.contact, easeIn],
+    [second + 0.08, P.ATTACK1.finish, easeOut],
+    [third - 0.1, P.ATTACK2.windup],
+    [third, P.ATTACK2.contact, easeIn],
+    [third + 0.08, P.ATTACK2.finish, easeOut],
+    [end + recovery * 0.4, P.ATTACK2.finish],
+    [end + recovery, P.STANCE],
+  ]);
+}
+
 export const LAND_DURATION = 0.22;
 export const CLIP_SPEED = Object.freeze({ walk: 2.6, run: 5.2 }); // 播放速率 1 時對應的移動速度
 
@@ -131,6 +154,6 @@ export function createClips(attacks) {
     keyed('hit_knockback', [[0, P.HIT_POSE], [0.07, P.LAUNCHED_POSE, easeOut], [0.28, P.LAUNCHED_POSE], [0.42, P.SKID_POSE], [0.6, P.SKID_POSE], [knockback.duration, P.STANCE]]),
     keyed('stunned', [[0, P.HIT_POSE], [0.22, P.DAZED_POSE], [0.5, { ...P.DAZED_POSE, head: [0.4, 0, -0.12], at: [0, -0.23, 0] }], [0.8, P.DAZED_POSE], [POISE.staggerDuration - 0.2, P.DAZED_POSE], [POISE.staggerDuration, P.STANCE]]),
     keyed('defeated', [[0, P.HIT_POSE], [0.45, P.KNEEL_POSE], [0.8, P.KNEEL_POSE], [1.25, P.FALLEN_POSE, easeIn]]),
-    ...attacks.map((def) => attackClip(def, attackPoses[def.animation])),
+    ...attacks.map((def) => def.waves ? waveClip(def) : attackClip(def, attackPoses[def.animation])),
   ];
 }

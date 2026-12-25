@@ -14,7 +14,8 @@ export class AttackAction {
     this.elapsed = 0;
     this.hitIds = new Set();
     this.evadedIds = new Set();
-    this.released = false;
+    /** 已放出的波數（投射物）或區域數 */
+    this.releases = 0;
   }
 
   get duration() {

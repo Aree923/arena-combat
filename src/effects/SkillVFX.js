@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
 
-const POOL = 4;
+const POOL = 6; // 雙方各三波
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -89,7 +89,7 @@ export class SkillVFX {
   }
 
   #createWave() {
-    return shaderMesh(waveGeometry(1.5, 2.3), `varying vec2 vUv; uniform float time; uniform vec3 color; ${NOISE}
+    return shaderMesh(waveGeometry(1, 2.3), `varying vec2 vUv; uniform float time; uniform vec3 color; ${NOISE}
       void main(){
         float n=noise(vec2(vUv.x*9.,vUv.y*3.-time*7.))*.65+noise(vec2(vUv.x*20.,vUv.y*6.-time*11.))*.35;
         float body=smoothstep(1.02,.35,vUv.y+n*.45-.1);
@@ -130,7 +130,7 @@ export class SkillVFX {
     const warning = skill && attack.elapsed < skill.windup && skill.kind !== HIT_KIND.MELEE;
     mesh.visible = !!warning;
     if (warning) this.#placeTelegraph(mesh, view, skill, attack.elapsed / skill.windup, glow);
-    if (!skill || attack.elapsed > skill.windup + skill.active) return;
+    if (!skill || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return;
     for (let k = 0; k < bursts * 3; k++) this.#flame(view.position, glow, skill.radius && !warning ? skill.radius * 1.6 : 0.9);
   }
 
@@ -176,8 +176,9 @@ export class SkillVFX {
       const { glow } = wave.owner.config.appearance;
       mesh.position.copy(wave.position);
       mesh.rotation.y = wave.yaw;
+      mesh.scale.x = wave.def.projectile.halfWidth;
       mesh.material.uniforms.color.value.set(glow);
-      for (let k = 0; k < bursts * 5; k++) this.#flame(wave.position, glow, 2.6, 0.36);
+      for (let k = 0; k < bursts * 4; k++) this.#flame(wave.position, glow, wave.def.projectile.halfWidth * 1.7, 0.36);
     });
   }
 

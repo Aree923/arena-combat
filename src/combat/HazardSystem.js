@@ -1,5 +1,5 @@
 import { ARENA } from '../config/gameConfig.js';
-import { horizontalDistance } from '../core/math.js';
+import { horizontalDistance, turnTowards, yawOf } from '../core/math.js';
 
 /** 投射物與地面區域的位置與生命週期。只負責「碰到了誰」，傷害由 CombatSystem 結算。 */
 export class HazardSystem {
@@ -27,12 +27,25 @@ export class HazardSystem {
     });
   }
 
+  /** 有限度追蹤：只能緩慢轉向，越過目標後就不再回頭 */
+  #steer(p, dt, characters) {
+    const { turnRate = 0 } = p.def.projectile;
+    const target = characters.find((c) => c !== p.owner && c.isAlive);
+    if (!turnRate || !target) return;
+    const dx = target.position.x - p.position.x;
+    const dz = target.position.z - p.position.z;
+    if (dx * p.direction.x + dz * p.direction.z <= 0) return;
+    p.yaw = turnTowards(p.yaw, yawOf(dx, dz), turnRate * dt);
+    p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+  }
+
   /**
    * @param {(p:object, step:number)=>void} onProjectile 每步檢查；step 為本步移動距離
    * @param {(z:object)=>void} onZoneTick
    */
-  update(dt, onProjectile, onZoneTick) {
+  update(dt, characters, onProjectile, onZoneTick) {
     for (const p of this.projectiles) {
+      this.#steer(p, dt, characters);
       const step = p.def.projectile.speed * dt;
       p.position.x += p.direction.x * step;
       p.position.z += p.direction.z * step;

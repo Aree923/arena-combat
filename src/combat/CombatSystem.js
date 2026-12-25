@@ -31,6 +31,7 @@ export class CombatSystem {
     }
     this.hazards.update(
       dt,
+      characters,
       (p, step) => {
         for (const target of characters) {
           if (projectileHits(p, step, target.position, target.body) && this.#connects(p.owner, target, p)) {
@@ -47,11 +48,14 @@ export class CombatSystem {
     }
   }
 
-  /** 前搖結束的瞬間放出投射物或地面區域，每次施放只有一次 */
+  /** 前搖結束時放出地面區域或第一波投射物；多波技能依間隔繼續放出 */
   #release(attacker, action) {
-    if (action.released || action.elapsed < action.def.windup) return;
-    action.released = true;
-    if (action.def.projectile) this.hazards.spawnProjectile(attacker, action.def);
+    const { count, interval } = action.def.waves ?? { count: 1, interval: 0 };
+    if (action.releases >= count || action.elapsed < action.def.windup + action.releases * interval - 1e-9) return;
+    action.releases += 1;
+    const isEarly = action.def.earlyWave && action.releases < count;
+    const def = isEarly ? { ...action.def, ...action.def.earlyWave } : action.def;
+    if (def.projectile) this.hazards.spawnProjectile(attacker, def);
     if (action.def.zone) this.hazards.spawnZone(attacker, action.def);
     if (action.def.slot) this.events.emit('skillReleased', { character: attacker, skill: action.def });
   }

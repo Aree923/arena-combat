@@ -90,19 +90,44 @@ describe('R 緋焰天墜與能量', () => {
     expect(sim.player.state.current).toBe(C.CASTING);
     expect(sim.player.skills.energy).toBe(0);
   });
-  it('投射物飛行後才命中，只結算一次並消失', () => {
-    setup(9);
+  it('三波依序放出，每波只結算一次，最後一波才擊退', () => {
+    setup(7);
     sim.player.skills.gainEnergy(100);
-    cast('ultimate', WAVE.windup + 0.2);
+    cast('ultimate', WAVE.windup + 0.1);
     expect(hits).toEqual([]);
     expect(sim.combat.hazards.projectiles).toHaveLength(1);
-    run(sim, 0.8);
-    expect(hits).toHaveLength(1);
+    run(sim, 2);
+    expect(hits.map((h) => h.attack.reaction)).toEqual(['heavy', 'heavy', 'knockback']);
     expect(sim.combat.hazards.projectiles).toHaveLength(0);
   });
-  it('投射物打不到側面的目標，並會在場地邊緣消失', () => {
+  it('單次閃避躲不掉全部', () => {
+    setup(5);
+    sim.player.skills.gainEnergy(100);
+    let dodged = false;
+    run(sim, 3, (i) => {
+      setCommand(sim.player, { ultimate: i === 0, faceYaw: Math.atan2(sim.enemy.position.x, sim.enemy.position.z - sim.player.position.z) });
+      const wave = sim.combat.hazards.projectiles[0];
+      const near = wave && Math.hypot(sim.enemy.position.x - wave.position.x, sim.enemy.position.z - wave.position.z) < 2.2;
+      const dodge = !!near && !dodged;
+      setCommand(sim.enemy, { dodge, moveX: dodge ? 1 : 0 });
+      if (near) dodged = true;
+    });
+    expect(dodged).toBe(true);
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits.length).toBeLessThan(3);
+  });
+  it('追蹤有上限：遠處持續橫移並越過後不會回頭', () => {
     setup(9);
-    place(sim, sim.enemy, 4, 6);
+    sim.player.skills.gainEnergy(100);
+    cast('ultimate', WAVE.windup + 0.05);
+    const [wave] = sim.combat.hazards.projectiles;
+    place(sim, sim.enemy, 6, -3);
+    const { yaw } = wave;
+    run(sim, 0.3);
+    expect(wave.yaw).toBe(yaw);
+  });
+  it('投射物打不到背後的目標，並會在場地邊緣消失', () => {
+    setup(-6);
     sim.player.skills.gainEnergy(100);
     cast('ultimate', 3);
     expect(hits).toEqual([]);
