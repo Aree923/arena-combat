@@ -27,8 +27,7 @@ test.beforeEach(async ({ page }) => {
   // 固定對手，讓結果可重現
   await page.getByLabel('對手元素').selectOption('fire');
   await page.getByLabel('對手武器').selectOption('sword');
-  await page.getByRole('radio', { name: '女性' }).check(); // 通用技能角色作為基準
-  await page.getByRole('radio', { name: '雷' }).check();
+  await page.locator('#character').selectOption('thunder_sword_female'); // 固定以伊芙為基準
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -49,7 +48,7 @@ async function fightUntilResult(page) {
   await page.keyboard.up('KeyW');
 }
 
-test('從主選單進入戰鬥，以四段連擊擊敗 AI，看到結算並重新開始', async ({ page }) => {
+test('從主選單進入戰鬥，以普攻連段擊敗 AI，看到結算並重新開始', async ({ page }) => {
   await page.getByRole('radio', { name: '簡單' }).check(); // 腳本只會連打，選擇必勝的難度讓結果穩定
   await start(page);
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
@@ -60,7 +59,7 @@ test('從主選單進入戰鬥，以四段連擊擊敗 AI，看到結算並重�
     events.on('attackStarted', ({ character, attack }) => character === player && window.__used.add(attack.def.id));
   });
   await fightUntilResult(page);
-  expect(await page.evaluate(() => [...window.__used].sort())).toEqual(['sword_1', 'sword_2', 'sword_3', 'sword_4']);
+  expect(await page.evaluate(() => [...window.__used].sort())).toEqual(['eve_1', 'eve_2', 'eve_3', 'eve_4', 'eve_5']);
   const end = await read(page);
   expect(end.flow).toBe('VICTORY');
   expect(end.enemy.hp).toBe(0);
@@ -254,7 +253,7 @@ test('焰心・阿爾：以鍵鼠完成連段、閃避、Q、E 與右鍵大招',
   await page.getByRole('radio', { name: '男性' }).check();
   await page.getByRole('radio', { name: '火' }).check();
   await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
-  await expect(page.locator('.tag')).toHaveText('專屬設計');
+  await expect(page.locator('.tag')).toContainText('No.');
   await start(page);
   await expect(page.locator('.resource-row')).toContainText('熱能');
   await page.evaluate(() => {
@@ -349,29 +348,23 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
   expect(last.sceneChildren).toBe(first.sceneChildren);
 });
 
-const REPRESENTATIVES = [
-  { name: '雷羽・伊森', weapon: '弓', range: 7, ids: ['ethan_1', 'ethan_2', 'ethan_3', 'ethan_4', 'ethan_chain', 'ethan_leap', 'ethan_storm'] },
-  { name: '山嶽・多恩', weapon: '大劍', range: 2.6, ids: ['dorn_1', 'dorn_2', 'dorn_3', 'dorn_pillars', 'dorn_charge', 'dorn_colossus'] },
-  { name: '幻風・莉絲', weapon: '雙匕首', range: 1.9, ids: ['lise_1', 'lise_2', 'lise_3', 'lise_4', 'lise_5', 'lise_6', 'lise_twins', 'lise_blink', 'lise_myriad'] },
-  { name: '雨星・艾米', weapon: '手槍', range: 6, ids: ['amy_1', 'amy_2', 'amy_3', 'amy_4', 'amy_5', 'amy_pool', 'amy_bubble', 'amy_downpour'] },
-  { name: '戰歌・蕾雅', weapon: '戰斧', range: 2.4, ids: ['leia_1', 'leia_2', 'leia_3', 'leia_4', 'leia_warcry', 'leia_throw', 'leia_anthem'] },
-  { name: '赤羽・索恩', weapon: '弓', range: 7, ids: ['thorne_1', 'thorne_2', 'thorne_3', 'thorne_4', 'thorne_blaze', 'thorne_rain', 'thorne_bird'] },
-  { name: '熔岩・德洛', weapon: '大劍', range: 2.6, ids: ['delo_1', 'delo_2', 'delo_3', 'delo_pillar', 'delo_drag', 'delo_tide'] },
-  { name: '燼影・卡洛', weapon: '雙匕首', range: 1.9, ids: ['calo_1', 'calo_2', 'calo_3', 'calo_4', 'calo_5', 'calo_trace', 'calo_ignite', 'calo_eclipse'] },
-  { name: '日耀・雷恩', weapon: '手槍', range: 6, ids: ['rein_1', 'rein_2', 'rein_3', 'rein_4', 'rein_orb', 'rein_slide', 'rein_sun'] },
-  { name: '炎獄・布魯克', weapon: '戰斧', range: 2.4, ids: ['bruk_1', 'bruk_2', 'bruk_3', 'bruk_quake', 'bruk_chain', 'bruk_volcano'] },
-  { name: '赤焰・艾娜', weapon: '單手劍', range: 2.2, ids: ['aina_1', 'aina_2', 'aina_3', 'aina_4', 'aina_5', 'aina_crest', 'aina_moons', 'aina_finale'] },
-  { name: '鳳羽・菲爾', weapon: '弓', range: 7, ids: ['phil_1', 'phil_2', 'phil_3', 'phil_4', 'phil_plumes', 'phil_bath', 'phil_phoenix'] },
-  { name: '熾陽・薇恩', weapon: '大劍', range: 2.6, ids: ['vayne_1', 'vayne_2', 'vayne_3', 'vayne_surge', 'vayne_leap', 'vayne_core'] },
-  { name: '焰舞・莉娜', weapon: '雙匕首', range: 1.9, ids: ['lina_1', 'lina_2', 'lina_3', 'lina_4', 'lina_5', 'lina_6', 'lina_whirl', 'lina_beats', 'lina_dance'] },
-  { name: '日炎・艾薇', weapon: '手槍', range: 6, ids: ['evi_1', 'evi_2', 'evi_3', 'evi_4', 'evi_5', 'evi_barrage', 'evi_cores', 'evi_corona'] },
-  { name: '火山・芮卡', weapon: '戰斧', range: 2.4, ids: ['rika_1', 'rika_2', 'rika_3', 'rika_4', 'rika_fissure', 'rika_mines', 'rika_eruption'] },
-];
-for (const { name, weapon, range, ids } of REPRESENTATIVES) {
-  test(`${name}：以鍵鼠完成整套連段、閃避、Q、E、R，結束後資源釋放`, async ({ page }) => {
-    await page.getByLabel('專屬角色').selectOption({ label: `${name}・${weapon}` });
+/** 既有 17 名中的 16 名，加上新增屬性各兩名（涵蓋六種武器與龍捲、裂縫、岩柱、冰柱、殘影、結界等畫面） */
+const REPRESENTATIVES = {
+  thunder_bow_male: '雷羽・伊森', earth_greatsword_male: '山嶽・多恩', wind_daggers_female: '幻風・莉絲', water_pistol_female: '雨星・艾米', physical_axe_female: '戰歌・蕾雅',
+  fire_bow_male: '赤羽・索恩', fire_greatsword_male: '熔岩・德洛', fire_daggers_male: '燼影・卡洛', fire_pistol_male: '日耀・雷恩', fire_axe_male: '炎獄・布魯克',
+  fire_sword_female: '赤焰・艾娜', fire_bow_female: '鳳羽・菲爾', fire_greatsword_female: '熾陽・薇恩', fire_daggers_female: '焰舞・莉娜', fire_pistol_female: '日炎・艾薇', fire_axe_female: '火山・芮卡',
+  wind_axe_male: '天裂・格雷', wind_bow_female: '翠羽・菲娜',
+  thunder_sword_male: '雷鳴・凜夜', thunder_greatsword_female: '雷煌・露娜',
+  water_axe_male: '冰河・羅恩', water_greatsword_female: '深淵・娜塔',
+  earth_sword_male: '磐石・奎恩', earth_daggers_female: '地脈・莉可',
+  physical_pistol_male: '準星・諾爾', physical_sword_female: '白銀・艾莉絲',
+};
+const RANGE = { sword: 2.2, greatsword: 2.6, daggers: 1.9, axe: 2.4, bow: 7, pistol: 6 };
+for (const [id, name] of Object.entries(REPRESENTATIVES)) {
+  test(`${name}：以鍵鼠完成整套連段、閃避、Q、E、大招，結束後資源釋放`, async ({ page }) => {
+    const range = RANGE[id.split('_')[1]];
+    await page.locator('#character').selectOption(id);
     await expect(page.getByRole('heading', { name })).toBeVisible();
-    await expect(page.locator('.tag')).toHaveText('專屬設計');
     await page.getByRole('radio', { name: '簡單' }).check(); // 對手少打斷，才能驗證整套連段
     await start(page);
     await page.evaluate(() => {
@@ -381,6 +374,10 @@ for (const { name, weapon, range, ids } of REPRESENTATIVES) {
       events.on('attackStarted', (e) => e.character === player && window.__seen.add(e.attack.def.id));
       events.on('skillStarted', (e) => e.character === player && window.__seen.add(e.skill.id));
       events.on('dodged', (e) => e.character === player && window.__seen.add('dodge'));
+    });
+    const ids = await page.evaluate(() => {
+      const { weapon, config } = window.__arena.session.simulation.player;
+      return [...weapon.attacks.map((a) => a.id), ...['skill1', 'skill2', 'ultimate'].map((slot) => config.skills[slot])];
     });
     const wanted = [...ids, 'dodge'];
     const [skill1, skill2] = ids.slice(-3);

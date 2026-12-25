@@ -4,12 +4,12 @@ import { ARENA } from '../config/gameConfig.js';
 import { createClips } from '../animation/animationClips.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 
-const PHANTOMS = 4; // 同時可見的殘影；每個都是完整身體，數量直接影響面數
-const ROCKS = 44;
+const PHANTOMS = 3; // 同時可見的殘影；每個都是完整身體，數量直接影響面數
+const ROCKS = 60;
 const CAGE_PILLARS = 11;
 const PHANTOM_FADE = 0.22; // 揮擊落下後殘影消散的時間
 
-const [STONE, BASALT, LAVA] = [0x9a8468, 0x4a3431, 0xff7a2a].map((c) => new THREE.Color(c));
+const [STONE, SANDSTONE, BASALT, LAVA] = [0xa89272, 0xc4a878, 0x4a3431, 0xff7a2a].map((c) => new THREE.Color(c));
 
 const usesStyle = (character, style) => character.skills.list.some((s) => s.projectile?.style === style);
 /** 該角色的技能或衍生打擊是否會用到殘影 */
@@ -20,8 +20,8 @@ const CRYSTAL = new Set(['aisa', 'vicky', 'elen', 'rico']);
 /** 地面升起物的樣子：石柱、熔岩尖刺、冰柱或晶柱 */
 function pillarStyle(character) {
   const { appearance: look, element } = character.config;
-  if (element === 'fire') return { sharp: true, colors: [BASALT, LAVA], ring: true };
-  if (element === 'earth' && !CRYSTAL.has(look.design)) return { sharp: false, colors: [STONE] };
+  if (element === 'fire') return { sharp: true, colors: [BASALT, LAVA] };
+  if (element === 'earth' && !CRYSTAL.has(look.design)) return { sharp: false, colors: [STONE, SANDSTONE] };
   return { sharp: true, colors: [new THREE.Color(look.glow).lerp(new THREE.Color(look.light), 0.35), new THREE.Color(look.light)] };
 }
 
@@ -46,43 +46,51 @@ export class CharacterVFX {
     /** 自地面升起後沉沒的石柱 */
     this.columns = [];
     this.styles = new Map(views.map((v) => [v.character, pillarStyle(v.character)]));
-    /** 平頂的石柱與收尖的冰、晶、熔岩各一批；只建立場上會用到的 */
-    this.rocks = [false, true].filter((sharp) => [...this.styles.values()].some((s) => s.sharp === sharp)).map((sharp) => {
-      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(sharp ? 0.1 : 0.62, 1, 1, 6).translate(0, 0.5, 0), new THREE.MeshToonMaterial(), ROCKS);
-      mesh.frustumCulled = false;
-      mesh.castShadow = true;
-      mesh.count = 0;
-      mesh.userData.sharp = sharp;
-      return mesh;
-    });
-    scene.add(...this.rocks);
+    /** 平頂的石柱與收尖的冰、晶、熔岩各一批（本體加描邊）；只建立場上會用到的 */
+    this.rocks = [false, true].filter((sharp) => [...this.styles.values()].some((s) => s.sharp === sharp)).map((sharp) => this.#createRocks(sharp));
+    scene.add(...this.rocks.flatMap((m) => [m, m.userData.outline]));
     events.on('strikeLanded', ({ strike }) => {
       const power = strike.def.fx?.pillar;
       if (!power) return;
       const style = this.styles.get(strike.owner);
-      if (style.ring) {
-        // 熔岩尖刺：沿外圈斜向竄起，中間留空，不會擋住對手
-        const n = 7;
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2 + strike.id;
-          const r = strike.radius * 0.72;
-          this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, 0.17 + (k % 3) * 0.05, 0.55 + (k % 3) * 0.24, 0.55, style, k);
-        }
-        return;
-      }
-      // 高度跟著範圍走：小範圍的岩刺不會擋住對手
-      const height = Math.min(4.2, strike.radius * 1.6 * power);
-      const r = strike.radius;
-      this.#raise(strike.position.x, strike.position.z, r * (style.sharp ? 0.24 : 0.36), height, 0.7, style, 0);
-      for (let k = 0; k < 4; k++) {
-        const a = k * 1.7 + strike.id;
-        this.#raise(strike.position.x + Math.sin(a) * r * 0.55, strike.position.z + Math.cos(a) * r * 0.55, r * 0.15, height * (0.32 + (k % 3) * 0.1), 0.6, style, k + 1);
+      // 沿外圈向外斜竄，中間留空：升起的東西再大也不會擋住站在裡面的人
+      const height = Math.min(1.5, 0.45 + strike.radius * 0.32 * Math.sqrt(power));
+      const n = strike.radius < 1.5 ? 5 : strike.radius < 2.6 ? 7 : 9;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + strike.id;
+        const r = strike.radius * (0.62 + (k % 2) * 0.24);
+        this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, (style.sharp ? 0.17 : 0.24) + (k % 3) * 0.05, height * (1 - (k % 3) * 0.24), 0.6, style, k, a);
       }
     });
   }
 
-  #raise(x, z, radius, height, life, { sharp, colors }, k) {
-    if (this.columns.length < ROCKS) this.columns.push({ x, z, radius, height, life, sharp, color: colors[k % colors.length], age: 0, tilt: Math.sin(x * 7 + z * 3) * 0.12 });
+  /** 稜角分明的柱體：底暗頂亮的三階漸層，加上反向外殼描邊 */
+  #createRocks(sharp) {
+    const geometry = new THREE.CylinderGeometry(sharp ? 0.08 : 0.6, 1, 1, sharp ? 5 : 6, 3).translate(0, 0.5, 0).toNonIndexed();
+    const { position } = geometry.attributes;
+    const colors = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i += 3) {
+      const y = (position.getY(i) + position.getY(i + 1) + position.getY(i + 2)) / 3;
+      const side = Math.floor(i / 6) % 2 ? 1 : 0.86; // 相鄰的面略有明暗差，遠看才讀得出稜線
+      colors.fill((y < 0.3 ? 0.62 : y < 0.66 ? 0.84 : 1.08) * side, i * 3, i * 3 + 9);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshToonMaterial({ vertexColors: true }), ROCKS);
+    const shell = new THREE.CylinderGeometry(sharp ? 0.2 : 0.7, 1.13, 1.035, sharp ? 5 : 6).translate(0, 0.51, 0);
+    const outline = new THREE.InstancedMesh(shell, new THREE.MeshBasicMaterial({ color: 0x2b2233, side: THREE.BackSide }), ROCKS);
+    outline.instanceMatrix = mesh.instanceMatrix;
+    for (const m of [mesh, outline]) {
+      m.frustumCulled = false;
+      m.count = 0;
+    }
+    mesh.castShadow = true;
+    Object.assign(mesh.userData, { sharp, outline });
+    return mesh;
+  }
+
+  #raise(x, z, radius, height, life, { sharp, colors }, k, angle) {
+    if (this.columns.length < ROCKS) this.columns.push({ x, z, radius, height, life, sharp, color: colors[k % colors.length], age: 0, angle, lean: 0.24 + (k % 2) * 0.12 });
   }
 
   /** 沿用角色的幾何與動作片段，只換成半透明的發光材質 */
@@ -186,10 +194,10 @@ export class CharacterVFX {
 
   #updateRocks(dt) {
     for (const mesh of this.rocks) mesh.count = 0;
-    const put = (x, z, radius, height, tilt, color, sharp) => {
+    const put = (x, z, radius, height, angle, lean, color, sharp) => {
       const mesh = this.rocks.find((m) => m.userData.sharp === sharp);
       if (!mesh || mesh.count >= ROCKS || height <= 0.01) return;
-      this.#q.setFromEuler(this.#e.set(tilt, x * 5, -tilt));
+      this.#q.setFromEuler(this.#e.set(lean, angle, 0, 'YXZ'));
       mesh.setColorAt(mesh.count, color);
       mesh.setMatrixAt(mesh.count++, this.#m.compose(this.#p.set(x, 0, z), this.#q, this.#v.set(radius, height, radius)));
     };
@@ -200,16 +208,17 @@ export class CharacterVFX {
       const grow = Math.min(1, (duration - zone.remaining) / 0.14, zone.remaining / 0.2);
       for (let k = 0; k < CAGE_PILLARS; k++) {
         const a = (k / CAGE_PILLARS) * Math.PI * 2;
-        put(zone.position.x + Math.sin(a) * (zone.radius + 0.25), zone.position.z + Math.cos(a) * (zone.radius + 0.25), 0.34, (1.25 + (k % 3) * 0.3) * grow, 0.1 * ((k % 2) * 2 - 1), colors[k % colors.length], sharp);
+        put(zone.position.x + Math.sin(a) * (zone.radius + 0.25), zone.position.z + Math.cos(a) * (zone.radius + 0.25), 0.3, (0.95 + (k % 3) * 0.25) * grow, a, 0.14, colors[k % colors.length], sharp);
       }
     }
     for (const c of this.columns) {
       c.age += dt;
-      put(c.x, c.z, c.radius, c.height * Math.min(1, c.age / 0.08, (c.life - c.age) / 0.25), c.tilt, c.color, c.sharp);
+      put(c.x, c.z, c.radius, c.height * Math.min(1, c.age / 0.08, (c.life - c.age) / 0.25), c.angle, c.lean, c.color, c.sharp);
     }
     this.columns = this.columns.filter((c) => c.age < c.life);
     for (const mesh of this.rocks) {
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.outline.count = mesh.count;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
@@ -248,7 +257,7 @@ export class CharacterVFX {
       a.spin.removeFromParent();
       a.spin.traverse((o) => o.isMesh && o.material.dispose());
     }
-    for (const mesh of this.rocks) {
+    for (const mesh of this.rocks.flatMap((m) => [m, m.userData.outline])) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
       mesh.material.dispose();

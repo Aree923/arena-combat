@@ -4,7 +4,7 @@ import { circlet, earrings, goggles, hat, headband, horns, pin, several } from '
 import { arms, base, cape, coat, corset, cowl, crest, cuirass, custom, floaters, gauntlets, greaves, harness, hem, legs, mantle, motif, neckline, pack, quiver, ribbons, rod, sash, shoulders, skirt, strap, tassets, waist, wings } from '../kit/parts.js';
 import { outfit } from '../kit/outfit.js';
 import { bar, hoop } from '../kit/wear.js';
-import { beard, paint } from './shared.js';
+import { beard } from './shared.js';
 
 const RAD = Math.PI / 180;
 /** 商人的頭巾：層層纏繞，前方一顆寶石、後方垂布 */
@@ -107,7 +107,7 @@ export const EARTH_DESIGNS = {
   /** 66 瑪格：袖子綁在腰上的工頭，單邊岩肩 */
   marg: outfit({
     sex: 'female', shoulder: 0.026, bulk: 1.16, armBulk: 1.3, legBulk: 1.1, scale: 1.05,
-    hair: { fringe: 'crest', sides: [1.44, 1.44], back: 'slick', end: 1.42, flick: 0.02, extra: several(headband({ color: 'trim', tails: 0.16 }), paint([[-0.09, 1.505, 0.092], [-0.055, 1.5, 0.117], [-0.03, 1.507, 0.127]], 'boots', 0.007)) },
+    hair: { fringe: 'crest', sides: [1.44, 1.44], back: 'slick', end: 1.42, flick: 0.02, extra: headband({ color: 'trim', tails: 0.16 }) },
     parts: [base('inner'), coat({ bottom: 1.1, line: 'vee', color: 'main', trim: 'metal' }), sash({ color: 'accent', side: 1, length: 0.5, width: 0.05 }), hem([[108, 144, 180, 216, 252], [0.4, 0.46, 0.48, 0.46, 0.4], { width: 0.075, color: 'accent', profile: 'square', stripe: 'metal' }]), arms({ kind: 'bare', size: 1.2, palm: 'boots', tips: 'boots' }), gauntlets({ kind: 'plate', color: 'main', trim: 'metal' }), legs({ flare: 0.016, top: 0.32, cuff: 'metal', heel: false, foot: 1.18 }), greaves({ color: 'main', trim: 'metal', shin: false, knee: 'plate' }), shoulders('rock', { sides: 'R', size: 1.5, color: 'main', trim: 'metal' }), strap({ side: 1, pouches: 2 })],
     weapon: axe({ head: 'bearded', size: 1.3, color: 'main', trim: 'metal' }),
   }),

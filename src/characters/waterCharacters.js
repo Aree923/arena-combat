@@ -5,7 +5,7 @@ export const WATER_CHARACTERS = {
   water_sword_male: entry('water_sword_male', 'aaron', 13, '潮汐・亞倫', {
     personality: '沉穩的燈塔看守人，相信什麼都會過去。', description: '海藍髮、白藍長外套、水紋飾品。', role: '穩定續戰', difficulty: '簡單', ownResource: true,
     playstyle: '穩穩地打，潮汐滿了就會自動回復並沖開對手；環流開著貼近，潮斬負責減速追擊。',
-    stats: { maxHp: 4400, attack: 77 },
+    stats: { maxHp: 4720, attack: 85.6 },
     combo: melee('aaron', 'sword', [['attack1', 0.64, 0.17, 0.12, 0.28, 2.4, 140], ['attack2', 0.66, 0.15, 0.12, 0.29, 2.4, 140], ['attack1', 0.72, 0.18, 0.13, 0.3, 2.5, 180], ['attack3', 1.35, 0.3, 0.1, 0.48, 2.7, 70]]),
     dodge: { name: '退潮', distance: 4.1, duration: 0.48, invulnerableTo: 0.36, cooldown: 0.98 },
     passive: { id: 'aaron_tide', name: '滿潮', description: '潮汐累積到上限時自動化為滿潮：回復 4.5% 生命，並沖開身邊的對手。' },
@@ -14,7 +14,7 @@ export const WATER_CHARACTERS = {
   water_bow_male: entry('water_bow_male', 'sil', 14, '鏡湖・西爾', {
     personality: '輕聲細語的美男子，常常對著湖面發呆。', description: '銀藍長髮、透明披肩、水晶耳飾。', role: '分裂狙擊', difficulty: '中等',
     playstyle: '架好水鏡再開弓，每一箭都會多分裂兩支；蓄力射擊也能補充水鏡，讓分裂不中斷。',
-    stats: { maxHp: 3700, attack: 64 },
+    stats: { maxHp: 4520, attack: 86 },
     combo: volley('sil', 'bow', [[0.36, 0.33, 0.05, 0.31, 28, 20], [0.36, 0.3, 0.05, 0.31, 28, 20], [0.94, 0.54, 0.06, 0.5, 36, 24]]),
     dodge: { name: '鏡渡', distance: 4.4, duration: 0.5, invulnerableTo: 0.37, cooldown: 1.06 },
     passive: { id: 'sil_mirror', name: '水鏡層', description: '持有水鏡時，每次射擊消耗一層並多射出兩支分裂箭。蓄滿的重攻擊補充兩層水鏡。' },
@@ -23,7 +23,7 @@ export const WATER_CHARACTERS = {
   water_greatsword_male: entry('water_greatsword_male', 'oz', 15, '深海・奧斯', {
     personality: '沉默的深海獵人，陸地對他來說太吵。', description: '深藍短髮、海獸風重裝、藍色晶體。', role: '聚集清場', difficulty: '簡單',
     playstyle: '重的攻擊會減速並累積水壓，第三次噴出湧泉；深潛留下深水，讓對手走不出海獸浪的範圍。',
-    stats: { maxHp: 5200, attack: 84, moveSpeed: 4.7 },
+    stats: { maxHp: 5240, attack: 85, moveSpeed: 4.7 },
     combo: melee('oz', 'greatsword', [['attack2', 1.75, 0.34, 0.18, 0.44, 3.2, 180], ['attack3', 1.85, 0.34, 0.12, 0.45, 3.2, 80], ['slam', 2.4, 0.48, 0.14, 0.62, 3.1, 0]]),
     dodge: { name: '潛步', distance: 3.6, duration: 0.45, invulnerableTo: 0.35, cooldown: 1 },
     passive: { id: 'oz_abyss', name: '水壓', description: '沉重的攻擊使對手浸濕減速並累積水壓，第三層在對手腳下噴出湧泉。' },
@@ -32,7 +32,7 @@ export const WATER_CHARACTERS = {
   water_daggers_male: entry('water_daggers_male', 'milo', 16, '雨燕・米洛', {
     personality: '調皮的信差少年，總在雨停前趕到。', description: '湖藍髮、輕型白衣、透明水晶飾件。', role: '分身協同', difficulty: '中等',
     playstyle: '每次閃避都存下水影，之後的普攻會由水影補刀；閃避成功一次拿滿三層，抓準時機最賺。',
-    stats: { maxHp: 3800, attack: 68 },
+    stats: { maxHp: 3980, attack: 72.7 },
     combo: melee('milo', 'daggers', [['attack1', 0.54, 0.1, 0.07, 0.18, 1.9, 120], ['dagger2', 0.54, 0.09, 0.07, 0.18, 1.9, 120], ['dagger4', 0.38, 0.1, 0.18, 0.19, 2, 260, { multiHit: { count: 2, interval: 0.09 }, energyGain: 3 }], ['dagger2', 0.58, 0.09, 0.07, 0.19, 1.9, 130], ['dagger5', 1.3, 0.17, 0.1, 0.35, 2.2, 90]]),
     dodge: { name: '點水', distance: 4.8, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.78 },
     passive: { id: 'milo_shadow', name: '水影', description: '閃避獲得一層水影，閃避成功再得兩層（最多三層）；每次普攻命中消耗一層，由水影補上一刀。' },
@@ -41,7 +41,7 @@ export const WATER_CHARACTERS = {
   water_pistol_male: entry('water_pistol_male', 'ed', 17, '雨幕・艾德', {
     personality: '疲憊的老偵探，下雨天腦袋特別清楚。', description: '灰藍髮、長版防水外套、雨滴飾紋。', role: '減速消耗', difficulty: '簡單',
     playstyle: '一直打中就能讓對手越來越慢，第六次命中還會短暫動不了；積水彈鋪路，雨幕連射拉開距離。',
-    stats: { maxHp: 3900, attack: 67 },
+    stats: { maxHp: 3860, attack: 66.1 },
     combo: volley('ed', 'pistol', [[0.22, 0.18, 0.05, 0.26, 36, 13], [0.22, 0.12, 0.05, 0.26, 36, 13], [0.22, 0.12, 0.05, 0.27, 36, 13], [0.7, 0.32, 0.05, 0.5, 40, 15]]),
     dodge: { name: '踏雨', distance: 4.4, duration: 0.46, invulnerableTo: 0.34, cooldown: 1.02 },
     passive: { id: 'ed_drench', name: '濕透', description: '命中讓對手變濕：三層起減速，第六層短暫禁錮。對浸濕的對手傷害提高 12%。' },
@@ -50,7 +50,7 @@ export const WATER_CHARACTERS = {
   water_axe_male: entry('water_axe_male', 'ron', 18, '冰河・羅恩', {
     personality: '北地的守墓人，一句話能讓房間降溫。', description: '冰白髮、深藍重裝、冰晶肩甲。', role: '凍結控制', difficulty: '中等',
     playstyle: '冰面減速、冰刺列追擊，四次命中就能凍結對手；凍住的瞬間正是蓄滿重攻擊的時機。',
-    stats: { maxHp: 5200, attack: 90, moveSpeed: 4.7 },
+    stats: { maxHp: 5020, attack: 85.2, moveSpeed: 4.7 },
     combo: melee('ron', 'axe', [['attack1', 1.4, 0.27, 0.14, 0.36, 2.7, 200], ['attack3', 1.45, 0.27, 0.12, 0.36, 2.8, 80], ['slam', 2.25, 0.43, 0.1, 0.57, 3, 0]]),
     dodge: { name: '霜步', distance: 3.7, duration: 0.42, invulnerableTo: 0.33, cooldown: 0.97 },
     passive: { id: 'ron_chill', name: '寒流', description: '命中累積寒流，第四層（重攻擊為第三層）凍結對手 1.1 秒。' },
@@ -59,7 +59,7 @@ export const WATER_CHARACTERS = {
   water_sword_female: entry('water_sword_female', 'lia', 49, '月潮・莉雅', {
     personality: '作息跟著月亮走，中午見面要先道歉。', description: '銀藍長髮、白藍戰鬥服、月形飾品。', role: '月相循環', difficulty: '中等',
     playstyle: '每打完一套連段月相就推進：加速、回復、滿月重擊；抓著節奏打，滿月那下最痛。',
-    stats: { maxHp: 4200, attack: 75 },
+    stats: { maxHp: 4540, attack: 83.9 },
     combo: melee('lia', 'sword', [['attack2', 0.6, 0.15, 0.1, 0.27, 2.3, 140], ['attack1', 0.6, 0.14, 0.1, 0.27, 2.3, 140], ['attack2', 0.64, 0.15, 0.12, 0.28, 2.4, 200], ['attack1', 1.2, 0.27, 0.14, 0.46, 2.6, 260, { reaction: 'heavy', knockback: 5 }]]),
     dodge: { name: '月步', distance: 4.2, duration: 0.47, invulnerableTo: 0.36, cooldown: 0.94 },
     passive: { id: 'lia_phases', name: '月相', description: '終結技或重攻擊命中時月相推進：新月加速、弦月回復 4% 生命、滿月追加一次重擊。' },
@@ -68,7 +68,7 @@ export const WATER_CHARACTERS = {
   water_bow_female: entry('water_bow_female', 'elsa', 50, '水鏡・艾莎', {
     personality: '完美主義的玻璃工匠，連失手都有角度。', description: '冰藍長髮、透明披肩、水晶頭飾。', role: '多向射擊', difficulty: '困難',
     playstyle: '蓄得越滿，折射出的箭越多；把對手困在水鏡牆裡，再從正面補上五道折光。',
-    stats: { maxHp: 3500, attack: 64 },
+    stats: { maxHp: 4320, attack: 87.8 },
     combo: volley('elsa', 'bow', [[0.3, 0.28, 0.05, 0.28, 32, 20], [0.17, 0.26, 0.08, 0.28, 30, 16, { waves: { count: 2, interval: 0.02 }, projectile: { spread: [-0.07, 0.07] } }], [0.3, 0.26, 0.05, 0.3, 32, 20], [0.2, 0.46, 0.1, 0.48, 31, 18, { reaction: 'light', poise: 11, knockback: 2, waves: { count: 5, interval: 0.02 }, projectile: { halfWidth: 0.16, spread: [-0.2, -0.1, 0, 0.1, 0.2] } }]]),
     dodge: { name: '折光', distance: 4.6, duration: 0.44, invulnerableTo: 0.34, cooldown: 1.04 },
     passive: { id: 'elsa_prism', name: '折射', description: '放開重攻擊時額外折射出箭矢，蓄力越滿越多（二、四或六支）。' },
@@ -77,7 +77,7 @@ export const WATER_CHARACTERS = {
   water_greatsword_female: entry('water_greatsword_female', 'nata', 51, '深淵・娜塔', {
     personality: '慵懶的深海公主，懶得追人，所以叫人過來。', description: '深海藍長髮、黑藍重甲、深海晶石。', role: '牽引重壓', difficulty: '中等',
     playstyle: '水壓牽引把人拖回來，普攻疊滿水壓，再用緩慢但極重的深淵重壓一次壓潰。',
-    stats: { maxHp: 4800, attack: 75, moveSpeed: 4.8 },
+    stats: { maxHp: 4820, attack: 75.7, moveSpeed: 4.8 },
     combo: melee('nata', 'greatsword', [['attack1', 1.6, 0.32, 0.18, 0.42, 3.1, 180], ['attack2', 1.65, 0.3, 0.18, 0.42, 3.1, 180], ['attack3', 2.5, 0.46, 0.12, 0.6, 3.3, 80]]),
     dodge: { name: '沉流', distance: 3.7, duration: 0.48, invulnerableTo: 0.37, cooldown: 1.02 },
     passive: { id: 'nata_pressure', name: '深壓', description: '普攻命中加重水壓（最多四層），每層削韌提高 8%；技能命中時逐層壓潰。' },
@@ -86,7 +86,7 @@ export const WATER_CHARACTERS = {
   water_daggers_female: entry('water_daggers_female', 'siro', 52, '水影・希露', {
     personality: '舞台魔術師，最拿手的戲法是讓自己不見。', description: '湖藍短髮、透明水袖、深藍輕裝。', role: '替身連擊', difficulty: '困難',
     playstyle: '閃避會留下替身出刀，成功閃過還會在對手身邊再出一次；同步水影開著，普攻全部變兩倍。',
-    stats: { maxHp: 3700, attack: 66 },
+    stats: { maxHp: 4040, attack: 75.4 },
     combo: melee('siro', 'daggers', [['dagger4', 0.5, 0.1, 0.07, 0.18, 1.9, 130], ['attack2', 0.5, 0.09, 0.07, 0.18, 1.9, 130], ['dagger2', 0.52, 0.09, 0.07, 0.18, 1.9, 130], ['attack1', 0.54, 0.09, 0.07, 0.19, 1.9, 130], ['dagger4', 0.62, 0.17, 0.22, 0.34, 2.1, 320, { poise: 13, knockback: 3, multiHit: { count: 2, interval: 0.12 } }]]),
     dodge: { name: '遁影', distance: 4.5, duration: 0.4, invulnerableTo: 0.32, cooldown: 0.8 },
     passive: { id: 'siro_decoy', name: '替身', description: '閃避時在原地留下替身出刀；閃避成功則在對手身邊再出一次。' },
@@ -95,7 +95,7 @@ export const WATER_CHARACTERS = {
   water_axe_female: entry('water_axe_female', 'serin', 54, '冰晶・瑟琳', {
     personality: '優雅又嚴厲的冰雕師，最討厭手汗。', description: '冰白長髮、淡藍重裝、冰晶飾品。', role: '結霜碎裂', difficulty: '中等',
     playstyle: '重攻擊讓對手結霜，下一次命中就碎裂；在冰晶領域裡打，對手跑不掉也躲不開。',
-    stats: { maxHp: 4900, attack: 87 },
+    stats: { maxHp: 5040, attack: 90.9 },
     combo: melee('serin', 'axe', [['attack2', 1.3, 0.24, 0.14, 0.34, 2.7, 200], ['attack1', 1.35, 0.23, 0.14, 0.35, 2.7, 200], ['attack3', 2.1, 0.4, 0.12, 0.55, 2.9, 90]]),
     dodge: { name: '冰痕', distance: 4, duration: 0.41, invulnerableTo: 0.32, cooldown: 0.93 },
     passive: { id: 'serin_rime', name: '霜裂', description: '重攻擊與終結技讓對手結霜並減速，下一次命中立刻碎裂，造成額外傷害與削韌。' },

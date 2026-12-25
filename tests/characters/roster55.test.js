@@ -122,7 +122,7 @@ const PASSIVES = {
   glen: () => { strike(sim.player.weapon.heavy); expect(sim.player.resource.value).toBeGreaterThanOrEqual(20); sim.player.hp = sim.player.stats.maxHp * 0.1; settle(); expect(sim.player.stats.attackSpeed).toBeGreaterThan(1.15); },
   alice: () => { finish(); strike(SKILLS.alice_q); expect(pending('alice_stroke')).toBe(3); strike(SKILLS.alice_q); expect(pending('alice_stroke')).toBe(3); },
   winnie: () => { hit(); expect(pending('winnie_weak')).toBe(0); settle(); run(sim, 0.1, (i) => setCommand(sim.enemy, { attack: i === 0 })); hit(); expect(pending('winnie_weak')).toBe(1); },
-  carrie: () => { sim.player.hp -= 1000; const { hp } = sim.player; sim.events.emit('staggered', { attacker: sim.player, target: sim.enemy }); expect(sim.player.hp).toBeGreaterThan(hp + 200); settle(); expect(sim.player.stats.attackSpeed).toBeCloseTo(1.15); },
+  carrie: () => { sim.player.hp -= 1000; const { hp } = sim.player; sim.events.emit('staggered', { attacker: sim.player, target: sim.enemy }); expect(sim.player.hp).toBeGreaterThan(hp + 150); settle(); expect(sim.player.stats.attackSpeed).toBeCloseTo(1.15); },
   mirei: () => { evade(); hit(6); expect(pending('mirei_counter')).toBe(4); },
   aiko: () => { hit(5); expect(pending('aiko_star')).toBe(1); },
 };

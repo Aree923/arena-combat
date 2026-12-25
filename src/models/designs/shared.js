@@ -6,14 +6,18 @@ export const beard = (style = 'full') => (kit) => {
   const jaw = (az, y, r) => { const a = (az * Math.PI) / 180; return [Math.sin(a) * r, y, HEAD[2] + Math.cos(a) * r * 0.98]; };
   const long = { stubble: 0.012, full: 0.045, long: 0.17, goatee: 0.07, braid: 0.13 }[style];
   const span = style === 'goatee' || style === 'braid' ? 16 : 62;
-  const n = span > 20 ? 9 : 4;
+  const narrow = span < 20;
+  const n = narrow ? 5 : 9;
   for (let i = 0; i < n; i++) {
     const az = -span + (i / (n - 1)) * span * 2;
     const k = Math.cos((az * Math.PI) / 180);
+    // 細長的鬍鬚往中央收尖，外側較短，尾端才不會切成一條直線
+    const reach = narrow ? long * (1 - Math.abs(i - 2) * 0.26) : long * k;
+    const tip = narrow ? 0.1 : 0.42;
     const top = 1.468 + (1 - k) * 0.05;
-    lock(kit, [jaw(az, top, 0.094 + (1 - k) * 0.012), jaw(az, top - 0.036, 0.103), jaw(az * 0.72, 1.418 - long * 0.5 * k, 0.1 + long * 0.12), jaw(az * 0.42, 1.408 - long * k, 0.096 + long * 0.1)], 0.019, { color: i % 2 ? 'hairDark' : 'hair', steps: 4, thick: 0.55 });
+    lock(kit, [jaw(az, top, 0.094 + (1 - k) * 0.012), jaw(az, top - 0.036, 0.103), jaw(az * 0.72, 1.418 - reach * 0.5, 0.1 + long * 0.12), jaw(az * tip, 1.408 - reach, 0.096 + long * 0.1)], narrow ? 0.0135 : 0.019, { color: i % 2 ? 'hairDark' : 'hair', steps: 4, thick: 0.55 });
   }
-  if (style === 'braid') for (const y of [1.36, 1.31]) bar(kit, [[0, y - 0.008, 0.112], [0, y, 0.113], [0, y + 0.008, 0.112]], 0.018, 'metal', 'head', { steps: 2, seg: 6 });
+  if (style === 'braid') for (const y of [1.36, 1.31]) bar(kit, [[0, y - 0.008, 0.112], [0, y, 0.113], [0, y + 0.008, 0.112]], 0.016, 'metal', 'head', { steps: 2, seg: 6 });
   if (style !== 'goatee' && style !== 'stubble') for (const s of [1, -1]) lock(kit, [[0.004 * s, 1.492, 0.125], [0.022 * s, 1.487, 0.124], [0.042 * s, 1.47, 0.115]], 0.0085, { steps: 3, thick: 0.6 });
 };
 /** 單邊眼罩 */

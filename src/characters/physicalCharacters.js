@@ -5,7 +5,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_sword_male: entry('physical_sword_male', 'arthur', 31, '無雙・亞瑟', {
     personality: '謙虛的劍術教官，每句話都像在上課。', description: '銀白髮、深藍制服、簡潔金屬裝飾。', role: '標準連段', difficulty: '簡單',
     playstyle: '把五段連擊打完，下一個技能就提高四成傷害；沒有花招，練得越熟越強。',
-    stats: { maxHp: 4400, attack: 79 },
+    stats: { maxHp: 4740, attack: 88.2 },
     combo: melee('arthur', 'sword', [['attack1', 0.62, 0.16, 0.11, 0.27, 2.35, 130], ['attack2', 0.64, 0.14, 0.11, 0.27, 2.35, 130], ['lunge', 0.7, 0.16, 0.1, 0.28, 2.7, 58], ['attack1', 0.72, 0.17, 0.12, 0.3, 2.4, 180], ['attack3', 1.25, 0.29, 0.1, 0.48, 2.7, 70]]),
     dodge: { name: '側踏', distance: 4.2, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.88 },
     passive: { id: 'arthur_form', name: '劍勢', description: '打完整套連段後，八秒內的下一個技能傷害提高 40%。' },
@@ -14,7 +14,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_bow_male: entry('physical_bow_male', 'iris', 32, '白隼・艾里斯', {
     personality: '退役狙擊手，開口只說距離和風速。', description: '灰白髮、黑白羽飾、俐落長衣。', role: '遠距專注', difficulty: '困難',
     playstyle: '五公尺以外命中才會累積專注；拉開距離、開隼眼，用穿雲矢把優勢放大。',
-    stats: { maxHp: 3700, attack: 70 },
+    stats: { maxHp: 3960, attack: 77.4 },
     combo: volley('iris', 'bow', [[0.38, 0.32, 0.05, 0.3, 36, 23], [0.38, 0.28, 0.05, 0.3, 36, 23], [0.98, 0.54, 0.06, 0.5, 44, 27, { projectile: { pierce: true } }]]),
     dodge: { name: '隼步', distance: 4.7, duration: 0.39, invulnerableTo: 0.29, cooldown: 1 },
     passive: { id: 'iris_focus', name: '專注', description: '在五公尺以外命中累積專注（最多六層），每層傷害提高 4%；挨打會失去一層。' },
@@ -23,7 +23,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_greatsword_male: entry('physical_greatsword_male', 'hal', 33, '破軍・霍爾', {
     personality: '沙場老將，看一眼就知道該砍哪裡。', description: '灰黑髮、銀色重甲、紅色布飾。', role: '專破韌性', difficulty: '簡單',
     playstyle: '對手韌性還高時削得最多；破軍一劍就能打掉大半，失衡後趁機打滿增傷。',
-    stats: { maxHp: 5000, attack: 82, moveSpeed: 4.9 },
+    stats: { maxHp: 4800, attack: 77.1, moveSpeed: 4.9 },
     combo: melee('hal', 'greatsword', [['attack1', 1.7, 0.31, 0.16, 0.41, 3.2, 170], ['attack2', 1.75, 0.29, 0.16, 0.42, 3.2, 170], ['attack3', 2.6, 0.46, 0.12, 0.6, 3.4, 80, { poise: 64 }]]),
     dodge: { name: '沙場步', distance: 4, duration: 0.38, invulnerableTo: 0.3, cooldown: 0.96 },
     passive: { id: 'hal_breaker', name: '破韌', description: '對手韌性過半時削韌提高 45%；打出失衡後五秒內傷害提高 20%。' },
@@ -32,7 +32,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_daggers_male: entry('physical_daggers_male', 'silo', 34, '殘月・西洛', {
     personality: '夜貓子竊賊，偷過最貴的東西是時間。', description: '銀灰髮、黑色短衣、月牙飾件。', role: '閃避疊傷', difficulty: '困難',
     playstyle: '每次成功閃避都讓傷害更高；貼著對手閃，再用月牙亂舞的七連斬把優勢換成傷害。',
-    stats: { maxHp: 3700, attack: 72 },
+    stats: { maxHp: 3920, attack: 78.3 },
     combo: melee('silo', 'daggers', [['attack1', 0.52, 0.09, 0.07, 0.17, 1.9, 120], ['dagger2', 0.52, 0.08, 0.07, 0.17, 1.9, 120], ['dagger4', 0.54, 0.08, 0.07, 0.17, 1.9, 130], ['attack2', 0.54, 0.08, 0.07, 0.18, 1.9, 130], ['attack3', 1.3, 0.17, 0.1, 0.35, 2.2, 90, { height: 2 }]]),
     dodge: { name: '殘月步', distance: 4.4, duration: 0.32, invulnerableTo: 0.26, cooldown: 0.74, counterWindow: 1.8 },
     passive: { id: 'silo_moon', name: '殘月', description: '閃避成功累積殘月（最多四層），每層傷害提高 7%。極速期間攻擊加快 28%。' },
@@ -41,7 +41,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_pistol_male: entry('physical_pistol_male', 'nor', 35, '準星・諾爾', {
     personality: '一切講數據的射擊教練，討厭「差不多」。', description: '灰藍髮、白黑科技服、瞄準鏡造型裝飾。', role: '標定輸出', difficulty: '中等',
     playstyle: '先標定，再連續命中：每一發都會追加射擊；精準疊滿後，高能彈一發就能改變局面。',
-    stats: { maxHp: 3800, attack: 69 },
+    stats: { maxHp: 3900, attack: 72 },
     combo: volley('nor', 'pistol', [[0.25, 0.17, 0.05, 0.25, 44, 15], [0.25, 0.12, 0.05, 0.25, 44, 15], [0.25, 0.12, 0.05, 0.26, 44, 15], [0.72, 0.32, 0.05, 0.5, 50, 18, { projectile: { pierce: true } }]]),
     dodge: { name: '戰術滑步', distance: 4.6, duration: 0.36, invulnerableTo: 0.27, cooldown: 0.98 },
     passive: { id: 'nor_precision', name: '精準', description: '連續命中每層傷害提高 3%（最多六層）。標定的對手挨打時會追加射擊，最多五次。' },
@@ -50,7 +50,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_axe_male: entry('physical_axe_male', 'glen', 36, '戰意・格倫', {
     personality: '傷疤比勳章多的老兵，喝醉會唱軍歌。', description: '深灰髮、紅黑重裝、粗獷幾何紋。', role: '背水一戰', difficulty: '中等', ownResource: true,
     playstyle: '血越少出手越快；用重攻擊累積戰意，開戰吼增傷，再把全部戰意押在孤注一斧。',
-    stats: { maxHp: 5000, attack: 90, moveSpeed: 4.9 },
+    stats: { maxHp: 4560, attack: 78.8, moveSpeed: 4.9 },
     combo: melee('glen', 'axe', [['attack2', 1.38, 0.25, 0.14, 0.35, 2.7, 200], ['attack3', 1.45, 0.26, 0.12, 0.36, 2.8, 80], ['attack1', 2.15, 0.4, 0.16, 0.56, 2.9, 280]]),
     dodge: { name: '老兵步', distance: 3.9, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.92 },
     passive: { id: 'glen_blood', name: '戰血', description: '血量越低出手越快（最多 18%）。重攻擊命中額外獲得 20 戰意，挨打也會累積。' },
@@ -59,7 +59,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_sword_female: entry('physical_sword_female', 'alice', 67, '白銀・艾莉絲', {
     personality: '安靜的書法家，字和劍都一筆到底。', description: '銀白長髮、白黑制服、銀色飾帶。', role: '連段補筆', difficulty: '中等',
     playstyle: '連段收尾後接技能，命中會再補三筆；三筆能在中距離起手，銀流步負責貼近。',
-    stats: { maxHp: 4100, attack: 75 },
+    stats: { maxHp: 4440, attack: 84.3 },
     combo: melee('alice', 'sword', [['attack2', 0.56, 0.14, 0.1, 0.25, 2.35, 130], ['attack1', 0.58, 0.13, 0.1, 0.25, 2.35, 130], ['lunge', 0.62, 0.14, 0.09, 0.26, 2.7, 56], ['attack2', 0.34, 0.15, 0.22, 0.28, 2.4, 240, { multiHit: { count: 2, interval: 0.11 }, energyGain: 3, poise: 9 }], ['attack1', 1.15, 0.27, 0.12, 0.46, 2.6, 200, { reaction: 'heavy', knockback: 5 }]]),
     dodge: { name: '留白', distance: 4.3, duration: 0.41, invulnerableTo: 0.31, cooldown: 0.86 },
     passive: { id: 'alice_ink', name: '餘墨', description: '打完整套連段後，下一個命中的技能會在對手身上補上三筆。' },
@@ -68,7 +68,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_bow_female: entry('physical_bow_female', 'winnie', 68, '蒼隼・薇妮', {
     personality: '馴鷹人，眼睛永遠盯著會動的東西。', description: '灰藍長髮、羽毛髮飾、黑白戰鬥服。', role: '抓破綻', difficulty: '困難',
     playstyle: '專打正在出招的對手，每次命中要害都有追加傷害；被貼近就俯衝踢開，再拉弓。',
-    stats: { maxHp: 3600, attack: 65 },
+    stats: { maxHp: 3480, attack: 61.6 },
     combo: volley('winnie', 'bow', [[0.3, 0.24, 0.05, 0.27, 35, 20], [0.3, 0.21, 0.05, 0.27, 35, 20], [0.3, 0.21, 0.05, 0.28, 35, 20], [0.84, 0.48, 0.06, 0.47, 40, 24]]),
     dodge: { name: '掠隼', distance: 5, duration: 0.37, invulnerableTo: 0.28, cooldown: 0.98 },
     passive: { id: 'winnie_weak', name: '看破', description: '命中正在攻擊或施放技能的對手時，追加一次要害打擊。' },
@@ -77,7 +77,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_greatsword_female: entry('physical_greatsword_female', 'carrie', 69, '破曉・凱莉', {
     personality: '早起的熱血教頭，每天比太陽先到操場。', description: '灰白長髮、銀紅鎧甲、幾何肩甲。', role: '破韌滾雪球', difficulty: '中等',
     playstyle: '每次打出失衡都會回復生命並進入破曉狀態：更快、更痛，接著再打下一次失衡。',
-    stats: { maxHp: 4700, attack: 75, moveSpeed: 5 },
+    stats: { maxHp: 3760, attack: 53.7, moveSpeed: 5 },
     combo: melee('carrie', 'greatsword', [['attack2', 1.55, 0.29, 0.16, 0.39, 3.1, 170], ['attack3', 1.65, 0.3, 0.12, 0.41, 3.2, 80], ['attack1', 2.35, 0.43, 0.18, 0.57, 3.3, 260]]),
     dodge: { name: '晨步', distance: 4.2, duration: 0.39, invulnerableTo: 0.3, cooldown: 0.94 },
     passive: { id: 'carrie_dawn', name: '破曉', description: '打出失衡時回復 5% 生命，並在六秒內攻速、移速與傷害提高。對手韌性過半時削韌提高 35%。' },
@@ -86,7 +86,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_daggers_female: entry('physical_daggers_female', 'mirei', 70, '殘月・米蕾', {
     personality: '沉靜的守夜人，只在月光下說實話。', description: '銀灰長髮、黑白輕裝、月形飾品。', role: '月影追擊', difficulty: '困難',
     playstyle: '閃避成功後的四次命中都有月影追擊；月返能隨時繞背，讓下一次閃避更容易成功。',
-    stats: { maxHp: 3700, attack: 68 },
+    stats: { maxHp: 3920, attack: 74.3 },
     combo: melee('mirei', 'daggers', [['dagger4', 0.5, 0.1, 0.07, 0.18, 1.9, 130], ['dagger2', 0.5, 0.09, 0.07, 0.17, 1.9, 130], ['attack2', 0.52, 0.09, 0.07, 0.17, 1.9, 130], ['dagger4', 0.36, 0.1, 0.18, 0.19, 2.1, 300, { multiHit: { count: 2, interval: 0.1 }, energyGain: 3 }], ['dagger2', 0.54, 0.09, 0.07, 0.19, 1.9, 130], ['dagger5', 1.2, 0.17, 0.1, 0.34, 2.2, 90]]),
     dodge: { name: '月隱', distance: 4.6, duration: 0.36, invulnerableTo: 0.29, cooldown: 0.78, counterWindow: 1.8 },
     passive: { id: 'mirei_moon', name: '月影', description: '閃避成功後，接下來四次命中都由月影追擊。極速期間攻擊加快 25%。' },
@@ -95,7 +95,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_pistol_female: entry('physical_pistol_female', 'aiko', 71, '星瞳・艾可', {
     personality: '電玩冠軍，把每場戰鬥都當成刷分。', description: '銀藍短髮、黑白科技服、星形飾品。', role: '鎖定連發', difficulty: '簡單',
     playstyle: '追蹤彈會自己找人，專心走位就好；每五次命中召來星擊，用星步翻滾持續貼身開火。',
-    stats: { maxHp: 3700, attack: 68 },
+    stats: { maxHp: 3540, attack: 63.9 },
     combo: volley('aiko', 'pistol', [[0.13, 0.14, 0.1, 0.23, 40, 12, { waves: { count: 2, interval: 0.06 } }], [0.13, 0.09, 0.1, 0.23, 40, 12, { waves: { count: 2, interval: 0.06 } }], [0.13, 0.09, 0.1, 0.24, 40, 12, { waves: { count: 2, interval: 0.06 } }], [0.13, 0.09, 0.1, 0.24, 40, 12, { waves: { count: 2, interval: 0.06 } }], [0.58, 0.27, 0.05, 0.45, 43, 14]]),
     dodge: { name: '星閃', distance: 4.8, duration: 0.34, invulnerableTo: 0.26, cooldown: 0.92 },
     passive: { id: 'aiko_star', name: '星瞳', description: '每第五次命中，星光從天而降追加一擊。' },

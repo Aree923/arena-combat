@@ -5,7 +5,7 @@ export const THUNDER_CHARACTERS = {
   thunder_sword_male: entry('thunder_sword_male', 'rinya', 7, '雷鳴・凜夜', {
     personality: '冷淡寡言，等人說完才發現劍已經出鞘。', description: '紫黑髮、銀色裝飾、紫色電光。', role: '蓄電爆發', difficulty: '中等', ownResource: true,
     playstyle: '用連段疊滿雷痕與電荷，再以雷貫一次引爆；懸劍逼對手移動，替突刺製造角度。',
-    stats: { maxHp: 4200, attack: 78 },
+    stats: { maxHp: 4560, attack: 88.7 },
     combo: melee('rinya', 'sword', [['lunge', 0.6, 0.15, 0.09, 0.26, 2.7, 56], ['attack1', 0.62, 0.13, 0.1, 0.27, 2.3, 130], ['attack2', 0.64, 0.14, 0.1, 0.27, 2.3, 130], ['lunge', 1.35, 0.3, 0.1, 0.48, 3, 60, { reaction: 'heavy', knockback: 6, lunge: 1.6 }]]),
     dodge: { name: '雷隱', distance: 4.7, duration: 0.29, invulnerableTo: 0.23, cooldown: 0.86 },
     passive: { id: 'rinya_mark', name: '雷痕', description: '命中在對手身上留下雷痕（最多五層），雷貫命中時逐層引爆。' },
@@ -14,7 +14,7 @@ export const THUNDER_CHARACTERS = {
   thunder_greatsword_male: entry('thunder_greatsword_male', 'brian', 9, '震雷・布萊恩', {
     personality: '可靠的老大哥，生氣前會先數到三。', description: '深藍髮、厚重鎧甲、雷紋護肩。', role: '破韌重擊', difficulty: '簡單',
     playstyle: '每一劍都在累積雷鳴，滿了就有落雷補一記麻痺；重攻擊只要兩次就滿，蓄力等對手進來。',
-    stats: { maxHp: 5200, attack: 86, moveSpeed: 4.7 },
+    stats: { maxHp: 5300, attack: 88.4, moveSpeed: 4.7 },
     combo: melee('brian', 'greatsword', [['attack3', 1.75, 0.34, 0.14, 0.42, 3.2, 80], ['attack1', 1.8, 0.32, 0.18, 0.44, 3.2, 170], ['slam', 2.5, 0.48, 0.12, 0.62, 3, 0]]),
     dodge: { name: '震步', distance: 3.7, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.95 },
     passive: { id: 'brian_thunder', name: '雷鳴', description: '沉重的攻擊累積雷鳴，三層（重攻擊兩層）時落雷並麻痺對手。' },
@@ -23,7 +23,7 @@ export const THUNDER_CHARACTERS = {
   thunder_daggers_male: entry('thunder_daggers_male', 'kain', 10, '紫電・凱恩', {
     personality: '賞金獵人，話多得像在拖延對手拔刀。', description: '紫髮、黑色戰鬥服、電弧飾紋。', role: '標記連擊', difficulty: '困難',
     playstyle: '紫電連閃一次留下多層雷痕；每四次命中自動跳電弧，大招最後會把雷痕全數引爆。',
-    stats: { maxHp: 3800, attack: 70 },
+    stats: { maxHp: 3460, attack: 60.8 },
     combo: melee('kain', 'daggers', [['dagger2', 0.52, 0.09, 0.07, 0.17, 1.9, 120], ['attack1', 0.52, 0.08, 0.07, 0.17, 1.9, 120], ['dagger4', 0.54, 0.08, 0.07, 0.18, 1.9, 130], ['lunge', 0.6, 0.1, 0.08, 0.2, 2.3, 64, { lunge: 1.1 }], ['dagger5', 0.72, 0.16, 0.2, 0.34, 2.2, 90, { poise: 14, knockback: 3, multiHit: { count: 2, interval: 0.11 } }]]),
     dodge: { name: '紫閃', distance: 4.9, duration: 0.26, invulnerableTo: 0.2, cooldown: 0.74 },
     passive: { id: 'kain_arc', name: '電弧', description: '每第四次命中在對手身上跳出電弧。雷光無影結束時引爆所有雷釘痕。' },
@@ -32,7 +32,7 @@ export const THUNDER_CHARACTERS = {
   thunder_pistol_male: entry('thunder_pistol_male', 'ilo', 11, '電弧・艾洛', {
     personality: '熬夜成性的工程師，把咖啡因稱為第七屬性。', description: '銀藍髮、科技風外套、紫色電路紋。', role: '放電循環', difficulty: '中等',
     playstyle: '四發連射把對手充飽電，最後一發一次洩放；電磁樁鎖住一塊地，逼他離開掩護。',
-    stats: { maxHp: 3800, attack: 70 },
+    stats: { maxHp: 3980, attack: 75 },
     combo: volley('ilo', 'pistol', [[0.18, 0.15, 0.05, 0.23, 42, 13], [0.18, 0.08, 0.05, 0.23, 42, 13], [0.18, 0.08, 0.05, 0.23, 42, 13], [0.18, 0.08, 0.05, 0.24, 42, 13], [0.62, 0.3, 0.05, 0.48, 46, 15]]),
     dodge: { name: '相位步', distance: 4.7, duration: 0.3, invulnerableTo: 0.23, cooldown: 0.96 },
     passive: { id: 'ilo_static', name: '充電', description: '命中讓對手帶電（最多五層），終結彈或重攻擊命中時一次洩放，層數越多越痛。' },
@@ -41,7 +41,7 @@ export const THUNDER_CHARACTERS = {
   thunder_axe_male: entry('thunder_axe_male', 'vik', 12, '雷獄・維克', {
     personality: '記仇記得清清楚楚，連利息都算。', description: '暗紫髮、銀黑重裝、雷光裂紋。', role: '以傷換傷', difficulty: '中等',
     playstyle: '開著以牙還牙硬吃攻擊，每次挨打都有落雷還手；累積的怨氣用雷獄震或終結技一次討回。',
-    stats: { maxHp: 5300, attack: 90, moveSpeed: 4.8 },
+    stats: { maxHp: 5120, attack: 85.6, moveSpeed: 4.8 },
     combo: melee('vik', 'axe', [['attack3', 1.4, 0.28, 0.12, 0.36, 2.8, 80], ['attack2', 1.45, 0.25, 0.14, 0.36, 2.7, 200], ['slam', 2.2, 0.42, 0.1, 0.56, 2.9, 0]]),
     dodge: { name: '獄閃', distance: 3.8, duration: 0.33, invulnerableTo: 0.26, cooldown: 0.93 },
     passive: { id: 'vik_grudge', name: '積怨', description: '每次挨打累積怨氣（最多四層），雷獄震或終結技命中時逐層化為落雷。' },
@@ -50,7 +50,7 @@ export const THUNDER_CHARACTERS = {
   thunder_sword_female: entry('thunder_sword_female', 'eve', 43, '紫雷・伊芙', {
     personality: '劇院出身的劍士，連收劍都要有謝幕的樣子。', description: '紫色長髮、黑紫戰鬥服、雷晶髮飾。', role: '連段後爆發', difficulty: '中等',
     playstyle: '先完整打完一套連段取得滿載，再用電光三疊或大招吃滿 35% 增傷。',
-    stats: { maxHp: 4000, attack: 77 },
+    stats: { maxHp: 4720, attack: 99.3 },
     combo: melee('eve', 'sword', [['attack1', 0.56, 0.14, 0.1, 0.26, 2.3, 130], ['attack2', 0.58, 0.13, 0.1, 0.26, 2.3, 130], ['lunge', 0.33, 0.14, 0.2, 0.27, 2.7, 56, { multiHit: { count: 2, interval: 0.1 }, energyGain: 3, poise: 9 }], ['attack1', 0.66, 0.17, 0.12, 0.3, 2.4, 180], ['attack3', 1.2, 0.28, 0.1, 0.46, 2.7, 70, { reaction: 'heavy', knockback: 5 }]]),
     dodge: { name: '謝幕步', distance: 4.6, duration: 0.31, invulnerableTo: 0.24, cooldown: 0.84 },
     passive: { id: 'eve_overload', name: '滿載', description: '打完整套連段後，八秒內的下一個技能傷害提高 35%。' },
@@ -59,7 +59,7 @@ export const THUNDER_CHARACTERS = {
   thunder_bow_female: entry('thunder_bow_female', 'sia', 44, '雷羽・希雅', {
     personality: '害羞的養鳥人，跟鳥說話比跟人流利。', description: '銀紫髮、羽狀長裙、電光耳飾。', role: '標記放電', difficulty: '簡單',
     playstyle: '持續命中疊滿四層標記，會自動連鎖放電並麻痺；電羽環會繞過正面自己找人。',
-    stats: { maxHp: 3600, attack: 65 },
+    stats: { maxHp: 3340, attack: 57.9 },
     combo: volley('sia', 'bow', [[0.17, 0.24, 0.12, 0.27, 30, 18, { waves: { count: 2, interval: 0.08 } }], [0.3, 0.24, 0.05, 0.28, 30, 18], [0.17, 0.26, 0.12, 0.3, 30, 18, { waves: { count: 2, interval: 0.08 } }], [0.84, 0.5, 0.06, 0.48, 36, 23, { projectile: { turnRate: 0.7 } }]]),
     dodge: { name: '羽電', distance: 5.1, duration: 0.36, invulnerableTo: 0.27, cooldown: 1.02 },
     passive: { id: 'sia_link', name: '連鎖標記', description: '命中疊加連鎖標記，滿四層立刻放電三次並麻痺對手。' },
@@ -68,7 +68,7 @@ export const THUNDER_CHARACTERS = {
   thunder_greatsword_female: entry('thunder_greatsword_female', 'luna', 45, '雷煌・露娜', {
     personality: '天生的女皇，從不回頭看自己有沒有打中。', description: '深紫長髮、銀黑重甲、紫色雷紋。', role: '儲雷爆發', difficulty: '困難',
     playstyle: '用重攻擊與終結技儲滿三道雷鳴，再以雷柱爆發全數轟落；閃避會留下電場，替你守住身後。',
-    stats: { maxHp: 4700, attack: 75, moveSpeed: 4.9 },
+    stats: { maxHp: 4900, attack: 80.1, moveSpeed: 4.9 },
     combo: melee('luna', 'greatsword', [['attack1', 1.6, 0.3, 0.16, 0.4, 3.1, 170], ['attack3', 1.75, 0.32, 0.12, 0.42, 3.2, 80], ['attack2', 2.3, 0.44, 0.18, 0.58, 3.3, 240]]),
     dodge: { name: '煌步', distance: 4, duration: 0.34, invulnerableTo: 0.27, cooldown: 0.97 },
     passive: { id: 'luna_reign', name: '儲雷', description: '重攻擊與終結技儲存雷鳴（最多三道），下一個技能命中時全數轟落。閃避會在原地留下電場。' },
@@ -77,7 +77,7 @@ export const THUNDER_CHARACTERS = {
   thunder_daggers_female: entry('thunder_daggers_female', 'mia', 46, '電光・米雅', {
     personality: '坐不住的外送員，準時是她唯一的信仰。', description: '紫藍短髮、輕型黑紫服、發光飾帶。', role: '高速追擊', difficulty: '中等',
     playstyle: '連續命中會越打越快；電閃繞背後原地殘影會補刀，跟得上節奏就停不下來。',
-    stats: { maxHp: 3700, attack: 67 },
+    stats: { maxHp: 3800, attack: 69.9 },
     combo: melee('mia', 'daggers', [['attack2', 0.48, 0.09, 0.07, 0.17, 1.9, 120], ['dagger4', 0.48, 0.08, 0.07, 0.17, 1.9, 120], ['attack1', 0.5, 0.08, 0.07, 0.17, 1.9, 120], ['dagger2', 0.5, 0.08, 0.07, 0.17, 1.9, 120], ['dagger4', 0.36, 0.1, 0.18, 0.19, 2, 280, { multiHit: { count: 2, interval: 0.09 }, energyGain: 3 }], ['lunge', 1.2, 0.15, 0.1, 0.33, 2.4, 70, { lunge: 1.6 }]]),
     dodge: { name: '電光步', distance: 5.2, duration: 0.25, invulnerableTo: 0.19, cooldown: 0.7 },
     passive: { id: 'mia_charge', name: '加速', description: '每次命中普攻加快 3.5%，最多八層；2.6 秒沒命中就會歸零。' },
@@ -86,7 +86,7 @@ export const THUNDER_CHARACTERS = {
   thunder_pistol_female: entry('thunder_pistol_female', 'erin', 47, '星弧・艾琳', {
     personality: '占星師兼神槍手，說中了就歸功星星。', description: '銀紫長髮、白色科技服、星形雷晶。', role: '星標連鎖', difficulty: '中等',
     playstyle: '普攻畫滿五顆星，再用星弧或星雷珠命中，每顆星都會落雷並回復大招能量。',
-    stats: { maxHp: 3700, attack: 68 },
+    stats: { maxHp: 3800, attack: 70.5 },
     combo: volley('erin', 'pistol', [[0.19, 0.15, 0.05, 0.24, 38, 13], [0.19, 0.09, 0.05, 0.24, 38, 13], [0.11, 0.12, 0.1, 0.26, 36, 11, { waves: { count: 3, interval: 0.03 }, projectile: { spread: [-0.1, 0, 0.1] } }], [0.6, 0.28, 0.05, 0.46, 42, 15]]),
     dodge: { name: '星移', distance: 4.9, duration: 0.33, invulnerableTo: 0.25, cooldown: 0.98 },
     passive: { id: 'erin_stars', name: '星標', description: '普攻命中畫上星標（最多五顆），技能命中時逐顆落雷，每顆回復 2 點大招能量。' },
@@ -95,7 +95,7 @@ export const THUNDER_CHARACTERS = {
   thunder_axe_female: entry('thunder_axe_female', 'freya', 48, '雷霆・芙蕾', {
     personality: '爽朗的女武神，越危險笑得越開心。', description: '深藍短髮、銀紫裝甲、閃電肩飾。', role: '閃避反擊', difficulty: '困難', ownResource: true,
     playstyle: '盯著對手起手再閃，成功就充滿雷能；接下來兩次命中都帶迴雷，存夠雷能再放雷能震盪。',
-    stats: { maxHp: 4800, attack: 90 },
+    stats: { maxHp: 5000, attack: 95.3 },
     combo: melee('freya', 'axe', [['attack2', 1.3, 0.23, 0.13, 0.33, 2.7, 190], ['attack3', 1.4, 0.25, 0.12, 0.35, 2.8, 80], ['attack1', 2.1, 0.38, 0.16, 0.54, 2.9, 260]]),
     dodge: { name: '雷躍', distance: 4.4, duration: 0.33, invulnerableTo: 0.27, cooldown: 0.84, counterWindow: 1.8 },
     passive: { id: 'freya_riposte', name: '迴雷', description: '閃避成功獲得 35 點電荷，接下來兩次命中各追加一道迴雷。' },

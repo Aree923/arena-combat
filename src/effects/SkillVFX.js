@@ -14,6 +14,20 @@ const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
 const VERTEX = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 
+/** 賽璐璐球體：深色外緣、本色、亮核與一點高光；箭與子彈只用亮色 */
+const CEL_ORB_VERTEX = `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.);
+  vN=normalize(normalMatrix*position); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`;
+const CEL_ORB = `varying vec3 vN; varying vec3 vV; uniform vec3 color; uniform vec3 light; uniform float orb; uniform float core;
+  void main(){
+    float f=dot(normalize(vN),normalize(vV));
+    vec3 c=mix(color*.5,color,smoothstep(.34,.4,f));
+    c=mix(c,mix(color,light,.65),smoothstep(.72,.77,f)*core);
+    c=mix(c,vec3(1.),step(.93,dot(normalize(vN),normalize(vec3(-.35,.55,.76)))));
+    float a=mix(mix(.95,.42,smoothstep(.36,.62,f)),1.,core);
+    gl_FragColor=mix(vec4(light,1.),vec4(c,a),orb);
+    #include <colorspace_fragment>
+  }`;
+
 function shaderMesh(geometry, fragmentShader, uniforms) {
   const material = new THREE.ShaderMaterial({
     uniforms, fragmentShader, vertexShader: VERTEX, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -111,9 +125,9 @@ export class SkillVFX {
   }
 
   #createSmall() {
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ transparent: true }));
-    mesh.visible = false;
-    mesh.frustumCulled = false;
+    const mesh = shaderMesh(new THREE.OctahedronGeometry(1, 3), CEL_ORB, { color: { value: new THREE.Color() }, light: { value: new THREE.Color() }, orb: { value: 0 }, core: { value: 1 } });
+    mesh.material.vertexShader = CEL_ORB_VERTEX;
+    mesh.material.side = THREE.FrontSide;
     return mesh;
   }
 
@@ -197,7 +211,7 @@ export class SkillVFX {
       mesh.scale.setScalar(zone.radius);
       mesh.material.uniforms.color.value.set(glow);
       mesh.material.uniforms.light.value.set(light);
-      mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2);
+      mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2) * (zone.radius > 4 ? 0.72 : 1); // 大範圍的地面淡一些，角色才看得清楚
       for (let k = 0; k < bursts; k += i < 4 ? 1 : 3) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35, 0.3, light);
     });
   }
@@ -232,11 +246,14 @@ export class SkillVFX {
       const bubble = style === 'bubble';
       const orb = style === 'orb' || bubble;
       const r = bubble ? halfWidth * (0.94 + Math.sin(this.#time.value * 9) * 0.05) : orb ? 0.42 : halfWidth * 0.3 + (style === 'bullet' ? 0.02 : 0);
-      mesh.material.opacity = bubble ? 0.5 : 1;
+      const { uniforms } = mesh.material;
+      uniforms.orb.value = orb ? 1 : 0;
+      uniforms.core.value = bubble ? 0 : 1;
       mesh.scale.set(r, r, bubble ? r : orb ? 0.5 : style === 'arrow' ? 0.5 : 0.22);
       mesh.position.set(shot.position.x, shot.position.y + (orb ? 1.0 : 1.18), shot.position.z);
       mesh.rotation.y = shot.yaw;
-      mesh.material.color.set(orb ? glow : light);
+      uniforms.color.value.set(glow);
+      uniforms.light.value.set(light);
       for (let k = 0; k < bursts; k++) {
         this.#p.copy(mesh.position);
         this.#v.set(shot.direction.x * 2, 0, shot.direction.z * 2);

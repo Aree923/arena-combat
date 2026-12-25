@@ -35,35 +35,31 @@ export class CharacterSelect {
   constructor({ onStart, onBack, onChoice, onDifficulty }) {
     const update = (key) => (id) => {
       this.#choice[key] = id;
-      this.#renderDetails();
       onChoice({ ...this.#choice });
     };
     this.name = el('h2');
-    this.weaponLine = el('p');
-    this.elementLine = el('p');
+    this.playstyle = el('p');
     this.skills = el('ul');
     this.tag = el('span', { class: 'tag' });
     this.difficultyLine = el('p', { class: 'summary', role: 'status' }, DIFFICULTY[DEFAULT_DIFFICULTY].summary);
-    // 專屬設計完成的角色：直接選名字，等同選好性別、元素與武器
+    // 直接選名字，等同選好性別、元素與武器
     const groups = Object.values(ELEMENTS).map((element) => {
       const list = Object.values(CHARACTER_DATABASE).filter(({ id }) => id.startsWith(`${element.id}_`)).sort((p, q) => p.number - q.number);
-      return el('optgroup', { label: `${element.name}（${list.length}／12）` }, ...list.map(({ id, name }) => el('option', { value: id }, `${name}・${WEAPONS[id.split('_')[1]].name}`)));
+      return el('optgroup', { label: element.name }, ...list.map(({ id, name }) => el('option', { value: id }, `${name}・${WEAPONS[id.split('_')[1]].name}`)));
     });
     this.picker = el('select', { id: 'character', onchange: (e) => {
-      if (!e.target.value) return;
       const [element, weapon, gender] = e.target.value.split('_');
       this.#choice = { gender, element, weapon };
       for (const [key, value] of Object.entries(this.#choice)) this.root.querySelector(`input[name="${key}"][value="${value}"]`).checked = true;
-      this.#renderDetails();
       onChoice({ ...this.#choice });
-    } }, el('option', { value: '' }, '自選組合'), ...groups);
+    } }, ...groups);
     this.root = el(
       'section',
       { class: 'screen select' },
       el(
         'div',
         { class: 'panel' },
-        el('label', { class: 'rival character' }, '專屬角色', this.picker),
+        el('label', { class: 'rival character' }, '角色', this.picker),
         radioGroup({ name: 'gender', legend: '性別', items: GENDERS, value: this.#choice.gender, onChange: update('gender') }),
         radioGroup({ name: 'element', legend: '元素', items: ELEMENTS, value: this.#choice.element, onChange: update('element') }),
         radioGroup({ name: 'weapon', legend: '武器', items: WEAPONS, value: this.#choice.weapon, onChange: update('weapon') }),
@@ -87,33 +83,22 @@ export class CharacterSelect {
         { class: 'details' },
         this.name,
         this.tag,
-        this.weaponLine,
-        this.elementLine,
+        this.playstyle,
         this.skills,
         el('div', { class: 'actions' }, button('開始對戰', () => onStart({ rival: { ...this.#rival } }), true), button('返回', onBack)),
       ),
     );
-    this.#renderDetails();
   }
 
   /** 由 Game 在建立預覽後告知目前角色 */
   setCharacter(config) {
     this.name.textContent = config.name;
-    this.tag.textContent = config.exclusive ? '專屬設計' : '屬性通用技能・專屬設計開發中';
-    this.tag.classList.toggle('done', config.exclusive);
-    this.weaponLine.hidden = config.exclusive; // 專屬角色有自己的連段，武器通用說明不適用
-    if (config.playstyle) this.elementLine.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
-    this.picker.value = config.exclusive ? config.id : '';
+    this.tag.textContent = `No.${String(config.number).padStart(2, '0')}・操作${config.difficulty}`;
+    this.playstyle.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
+    this.picker.value = config.id;
     const describe = ({ name, summary }) => (summary ? `${name}：${summary}` : name);
     const rows = [...['Q', 'E', '右鍵'].map((key, i) => [key, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), ['閃避', config.dodge.name]];
     if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
     this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
-  }
-
-  #renderDetails() {
-    const element = ELEMENTS[this.#choice.element];
-    const weapon = WEAPONS[this.#choice.weapon];
-    this.weaponLine.replaceChildren(el('b', {}, `${weapon.name}・${weapon.role}`), ` ${weapon.summary}`);
-    this.elementLine.replaceChildren(el('b', {}, `${element.name}・${element.role}`), ` ${element.summary}`);
   }
 }

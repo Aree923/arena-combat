@@ -61,8 +61,8 @@ function createDodge(elementId, weaponId, own) {
 }
 
 /**
- * 角色工廠。資料庫有收錄的角色使用專屬技能、被動與能力值；
- * 其餘組合以屬性通用技能組成（exclusive: false），仍可完整遊玩。
+ * 角色工廠。角色使用資料庫裡的專屬技能、被動與能力值；
+ * 72 名都已收錄；屬性通用技能只留給測試當基準（generic: true）。
  * @param {{gender:string, element:string, weapon:string, rival?:boolean, mirror?:boolean, twin?:boolean, generic?:boolean}} choice
  *   mirror 雙方同屬性；twin 雙方是同一名角色；generic 忽略專屬設計，只用屬性通用技能（測試基準）
  */
@@ -76,6 +76,8 @@ export function createCharacterConfig({ gender, element: elementId, weapon: weap
   return Object.freeze({
     id, exclusive: !!entry, gender, element: elementId, weapon: weaponId,
     name: entry?.name ?? genericName,
+    number: entry?.number ?? null,
+    difficulty: entry?.difficulty ?? '普通',
     title: `${element.name}・${weapon.name}`,
     role: entry?.role ?? `${element.role}・${weapon.role}`,
     playstyle: entry?.playstyle ?? null,

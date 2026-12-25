@@ -44,14 +44,14 @@ if (!isMainThread) {
   let average = Object.fromEntries(ids.map((id) => [id, 1]));
   for (let round = 0; round < rounds; round++) {
     const pairs = [];
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 10; k++) {
       const order = [...ids].sort(() => random() - 0.5);
       for (let i = 0; i < order.length; i += 2) pairs.push([order[i], order[i + 1], round * 1000 + k * 100 + i]);
     }
     const results = (await Promise.all(workers.map((w, n) => new Promise((resolve) => { w.once('message', resolve); w.postMessage({ scale, pairs: pairs.filter((_, i) => i % THREADS === n) }); })))).flat();
     const score = Object.fromEntries(ids.map((id) => [id, []]));
     for (const [a, b, s] of results) { score[a].push(s); score[b].push(1 - s); }
-    const step = 0.3 / (1 + round * 0.12);
+    const step = 0.24 / (1 + round * 0.12);
     for (const id of ids.filter(movable)) {
       const mean = score[id].reduce((x, y) => x + y, 0) / score[id].length;
       scale[id] = Math.min(1.4, Math.max(0.72, scale[id] * Math.exp(step * (0.5 - mean))));
