@@ -1,0 +1,43 @@
+export const ATTACK_PHASE = Object.freeze({
+  WINDUP: 'windup',
+  ACTIVE: 'active',
+  RECOVERY: 'recovery',
+  DONE: 'done',
+});
+
+/** 一次攻擊的執行個體：保存進度與已命中目標，確保單段攻擊只結算一次。 */
+export class AttackAction {
+  constructor(definition, speed = 1) {
+    this.def = definition;
+    this.speed = speed;
+    this.previous = 0;
+    this.elapsed = 0;
+    this.hitIds = new Set();
+    this.evadedIds = new Set();
+  }
+
+  get duration() {
+    const { windup, active, recovery } = this.def;
+    return windup + active + recovery;
+  }
+
+  get phase() {
+    const { windup, active } = this.def;
+    if (this.elapsed < windup) return ATTACK_PHASE.WINDUP;
+    if (this.elapsed < windup + active) return ATTACK_PHASE.ACTIVE;
+    if (this.elapsed < this.duration) return ATTACK_PHASE.RECOVERY;
+    return ATTACK_PHASE.DONE;
+  }
+
+  tick(dt) {
+    this.previous = this.elapsed;
+    this.elapsed += dt * this.speed;
+  }
+
+  /** 本次步進區間是否與有效判定時間重疊（不會因步長過大而跳過判定） */
+  get isHitting() {
+    const start = this.def.windup;
+    const end = start + this.def.active;
+    return this.elapsed > start && this.previous < end;
+  }
+}

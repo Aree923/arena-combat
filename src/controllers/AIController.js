@@ -1,0 +1,119 @@
+import { AI_STATE as A, AIStateMachine } from '../ai/AIStateMachine.js';
+import { COMBAT_STATE as C } from '../combat/CombatState.js';
+import { clamp, horizontalDistance, lerp, yawOf } from '../core/math.js';
+
+/**
+ * 基本對戰 AI：觀察 → 接近 → 出手 → 走位 → 再接近。
+ * 只能寫入 Character.command，因此與玩家受到完全相同的規則限制。
+ */
+export class AIController {
+  constructor({ character, target, profile, random = Math.random }) {
+    this.character = character;
+    this.target = target;
+    this.profile = profile;
+    this.random = random;
+    this.strafeSign = 1;
+    this.timer = 0;
+    this.machine = new AIStateMachine(this.#createStates(), A.IDLE);
+  }
+
+  get state() {
+    return this.machine.current;
+  }
+
+  #between([lo, hi]) {
+    return lerp(lo, hi, this.random());
+  }
+
+  #createStates() {
+    const { profile, character } = this;
+    const attackRange = character.weapon.preferredRange;
+    return {
+      [A.IDLE]: {
+        update: () => (this.target.isAlive && this.machine.time >= profile.openingDelay ? A.APPROACH : undefined),
+      },
+      [A.APPROACH]: {
+        enter: () => {
+          this.timer = this.#between(profile.reaction);
+        },
+        update: (dt) => {
+          if (this.distance > attackRange) {
+            this.#move(1, 0);
+            return undefined;
+          }
+          this.timer -= dt;
+          return this.timer <= 0 ? A.ATTACK : undefined;
+        },
+      },
+      [A.ATTACK]: {
+        update: () => {
+          if (character.attack) {
+            this.didAttack = true;
+            return undefined;
+          }
+          if (this.didAttack) {
+            this.didAttack = false;
+            return A.MAINTAIN;
+          }
+          if (this.distance > attackRange * 1.4) return A.APPROACH;
+          character.command.attack = true;
+          return undefined;
+        },
+      },
+      [A.MAINTAIN]: {
+        enter: () => {
+          this.timer = this.#between(profile.rest);
+          this.strafeSign = this.random() < 0.5 ? -1 : 1;
+        },
+        update: (dt) => {
+          const radial = clamp(this.distance - profile.keepDistance, -1, 1);
+          this.#move(radial * 0.8, this.strafeSign * profile.strafeSpeed);
+          this.timer -= dt;
+          return this.timer <= 0 ? A.APPROACH : undefined;
+        },
+      },
+      [A.HIT]: {
+        update: () => (character.state.is(C.HIT) ? undefined : A.APPROACH),
+      },
+      [A.DEFEATED]: {},
+    };
+  }
+
+  /** @param {number} radial 朝向目標為正 @param {number} side 繞行方向 */
+  #move(radial, side) {
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    this.character.command.moveX = sin * radial + cos * side;
+    this.character.command.moveZ = cos * radial - sin * side;
+  }
+
+  #clearCommand() {
+    Object.assign(this.character.command, {
+      moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, jump: false,
+    });
+  }
+
+  update(dt) {
+    const { character, target, machine } = this;
+    this.#clearCommand();
+    if (!character.isAlive) {
+      machine.change(A.DEFEATED);
+      return;
+    }
+    if (!target.isAlive) {
+      machine.change(A.IDLE);
+      return;
+    }
+    if (character.state.is(C.HIT)) {
+      this.didAttack = false;
+      machine.change(A.HIT);
+    }
+
+    this.distance = horizontalDistance(character.position, target.position);
+    if (this.distance > 0.2) {
+      this.yaw = yawOf(target.position.x - character.position.x, target.position.z - character.position.z);
+    }
+    character.command.faceYaw = this.yaw ?? character.yaw;
+    machine.update(dt);
+  }
+}

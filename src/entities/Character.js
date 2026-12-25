@@ -1,0 +1,209 @@
+import { DODGE, HIT_REACTION, MOVEMENT } from '../config/balanceConfig.js';
+import { PHYSICS } from '../config/gameConfig.js';
+import { AttackAction, ATTACK_PHASE } from '../combat/AttackAction.js';
+import { COMBAT_STATE as C, CombatStateMachine } from '../combat/CombatState.js';
+import { clamp, turnTowards, yawOf } from '../core/math.js';
+import { getWeapon } from '../weapons/weaponDefinitions.js';
+
+/** @returns 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。 */
+export const createCommand = () => ({ moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, jump: false });
+
+/**
+ * 戰鬥角色（純模擬，不含任何渲染程式）。
+ * 只透過 command 接受操作；能不能執行一律由這裡判斷。
+ */
+export class Character {
+  constructor({ id, config, spawn, events }) {
+    this.id = id;
+    this.config = config;
+    this.stats = config.stats;
+    this.weapon = getWeapon(config.weapon);
+    this.events = events;
+    this.spawn = spawn;
+    this.body = { radius: PHYSICS.capsuleRadius, height: PHYSICS.capsuleHeight };
+    this.state = new CombatStateMachine();
+    this.command = createCommand();
+    this.position = { x: spawn.x, y: 0, z: spawn.z };
+    this.previousPosition = { ...this.position };
+    this.velocity = { x: 0, y: 0, z: 0 };
+    this.yaw = spawn.yaw;
+    this.previousYaw = spawn.yaw;
+    this.grounded = true;
+    this.hp = this.stats.maxHp;
+    /** @type {AttackAction|null} */
+    this.attack = null;
+    this.dodgeCooldown = 0;
+    this.dodgeDirection = { x: 0, z: 1 };
+  }
+
+  get isAlive() {
+    return !this.state.is(C.DEFEATED);
+  }
+
+  get isInvulnerable() {
+    const t = this.state.time;
+    return this.state.is(C.DODGING) && t >= DODGE.invulnerableFrom && t <= DODGE.invulnerableTo;
+  }
+
+  get forward() {
+    return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+  }
+
+  get canAct() {
+    return this.grounded && this.state.is(C.IDLE, C.MOVING);
+  }
+
+  get canDodge() {
+    const cancellable = this.state.is(C.ATTACKING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
+    return this.grounded && this.dodgeCooldown <= 0 && (this.canAct || cancellable);
+  }
+
+  /** 每步更新：先處理指令，再推進狀態，最後計算期望速度。 */
+  update(dt) {
+    this.previousPosition.x = this.position.x;
+    this.previousPosition.y = this.position.y;
+    this.previousPosition.z = this.position.z;
+    this.previousYaw = this.yaw;
+
+    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+    this.state.tick(dt);
+    if (this.isAlive) this.#handleActions();
+    this.#updateState(dt);
+    this.#updateFacing(dt);
+    this.#updateHorizontalVelocity(dt);
+    this.velocity.y -= PHYSICS.gravity * dt;
+  }
+
+  #handleActions() {
+    const { command } = this;
+    if (command.dodge && this.canDodge) this.#startDodge();
+    else if (command.jump && this.canAct) this.#startJump();
+    else if (command.attack && this.canAct) this.#startAttack();
+  }
+
+  #startAttack() {
+    if (!this.state.change(C.ATTACKING)) return;
+    this.attack = new AttackAction(this.weapon.attacks[0], this.stats.attackSpeed);
+    this.events.emit('attackStarted', { character: this, attack: this.attack });
+  }
+
+  #startDodge() {
+    if (!this.state.change(C.DODGING)) return;
+    this.attack = null;
+    const { moveX, moveZ } = this.command;
+    const length = Math.hypot(moveX, moveZ);
+    const forward = this.forward;
+    // 沒有方向輸入時向後閃避
+    this.dodgeDirection =
+      length > 0.01 ? { x: moveX / length, z: moveZ / length } : { x: -forward.x, z: -forward.z };
+    this.dodgeCooldown = DODGE.cooldown;
+    this.events.emit('dodged', { character: this });
+  }
+
+  #startJump() {
+    if (!this.state.change(C.JUMPING)) return;
+    this.velocity.y = MOVEMENT.jumpSpeed;
+    this.grounded = false;
+    this.events.emit('jumped', { character: this });
+  }
+
+  #updateState(dt) {
+    const { state } = this;
+    if (this.attack) {
+      this.attack.tick(dt);
+      if (this.attack.phase === ATTACK_PHASE.DONE) {
+        this.attack = null;
+        state.change(C.IDLE);
+      }
+    } else if (state.is(C.DODGING) && state.time >= DODGE.duration) {
+      state.change(C.IDLE);
+    } else if (state.is(C.HIT) && state.time >= HIT_REACTION.duration) {
+      state.change(C.IDLE);
+    }
+
+    if (state.is(C.IDLE, C.MOVING)) {
+      const wantsMove = Math.hypot(this.command.moveX, this.command.moveZ) > 0.01;
+      if (!this.grounded) state.change(C.JUMPING);
+      else if (wantsMove && state.is(C.IDLE)) state.change(C.MOVING);
+      else if (!wantsMove && state.is(C.MOVING)) state.change(C.IDLE);
+    }
+  }
+
+  #updateFacing(dt) {
+    const { state, command } = this;
+    const steering =
+      state.is(C.IDLE, C.MOVING, C.JUMPING) || (this.attack && this.attack.phase === ATTACK_PHASE.WINDUP);
+    if (!steering) return;
+    let target = command.faceYaw;
+    if (target === null && Math.hypot(command.moveX, command.moveZ) > 0.01) {
+      target = yawOf(command.moveX, command.moveZ);
+    }
+    if (target !== null) this.yaw = turnTowards(this.yaw, target, MOVEMENT.turnSpeed * dt);
+  }
+
+  #updateHorizontalVelocity(dt) {
+    const { state, velocity } = this;
+    if (state.is(C.DODGING)) {
+      // 線性減速，積分後的總位移等於 DODGE.distance
+      const progress = clamp(state.time / DODGE.duration, 0, 1);
+      const speed = ((2 * DODGE.distance) / DODGE.duration) * (1 - progress);
+      velocity.x = this.dodgeDirection.x * speed;
+      velocity.z = this.dodgeDirection.z * speed;
+      return;
+    }
+    if (state.is(C.HIT, C.STUNNED, C.DEFEATED)) {
+      const keep = Math.exp(-HIT_REACTION.knockbackDamping * dt);
+      velocity.x *= keep;
+      velocity.z *= keep;
+      return;
+    }
+    if (this.attack) {
+      const { lunge, windup } = this.attack.def;
+      const speed = this.attack.phase === ATTACK_PHASE.WINDUP ? (lunge / windup) * this.attack.speed : 0;
+      const forward = this.forward;
+      velocity.x = forward.x * speed;
+      velocity.z = forward.z * speed;
+      return;
+    }
+    this.#accelerate(dt);
+  }
+
+  #accelerate(dt) {
+    const { command, velocity } = this;
+    const length = Math.hypot(command.moveX, command.moveZ);
+    const scale = length > 1 ? 1 / length : 1; // 斜向移動不會比較快
+    const goalX = command.moveX * scale * this.stats.moveSpeed;
+    const goalZ = command.moveZ * scale * this.stats.moveSpeed;
+    let rate = length > 0.01 ? MOVEMENT.groundAccel : MOVEMENT.groundDecel;
+    if (!this.grounded) rate = MOVEMENT.airAccel;
+    const dx = goalX - velocity.x;
+    const dz = goalZ - velocity.z;
+    const gap = Math.hypot(dx, dz);
+    const change = Math.min(gap, rate * dt);
+    if (gap > 1e-6) {
+      velocity.x += (dx / gap) * change;
+      velocity.z += (dz / gap) * change;
+    }
+  }
+
+  /** 物理移動後的著地處理 */
+  applyGrounding(grounded) {
+    const landed = grounded && !this.grounded;
+    this.grounded = grounded;
+    if (grounded && this.velocity.y < 0) this.velocity.y = 0;
+    if (landed) {
+      if (this.state.is(C.JUMPING)) this.state.change(C.IDLE);
+      this.events.emit('landed', { character: this });
+    }
+  }
+
+  /** 只應由 CombatSystem 呼叫 */
+  receiveHit({ damage, direction, knockback }) {
+    if (!this.isAlive) return;
+    this.hp = Math.max(0, this.hp - damage);
+    this.attack = null;
+    this.velocity.x = direction.x * knockback;
+    this.velocity.z = direction.z * knockback;
+    this.state.change(this.hp <= 0 ? C.DEFEATED : C.HIT);
+  }
+}
