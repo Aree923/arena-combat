@@ -1,6 +1,6 @@
 /**
  * 穿模稽核：用真實 AI 對戰與真實動畫姿勢，逐幀量測身體體積的穿入深度（公分）。
- * 用法：node tools/clipAudit.mjs [每場秒數] [melee|ai] [six]；six 只測六名專屬角色；melee 為其中一方貼身連打，模擬玩家打法
+ * 用法：node tools/clipAudit.mjs [每場秒數] [melee|ai] [own|屬性]；own 只測專屬角色，填屬性（例如 fire）則只測該屬性，每人配三名對手；melee 為其中一方貼身連打，模擬玩家打法
  */
 import * as THREE from 'three';
 import { BattleSimulation } from '../src/combat/BattleSimulation.js';
@@ -17,12 +17,13 @@ import { initPhysics } from '../src/physics/PhysicsWorld.js';
 await initPhysics();
 const seconds = +(process.argv[2] ?? 25);
 const melee = process.argv[3] === 'melee';
-const six = process.argv[4] === 'six';
+const scope = process.argv[4]; // own 或屬性名稱
 const pairs = [];
 const all = allChoices();
-if (six) {
+if (scope) {
   const own = all.filter((c) => createCharacterConfig(c).exclusive);
-  for (const p of own) for (const q of own) if (p !== q) pairs.push([p, q]);
+  const mine = scope === 'own' ? own : own.filter((c) => c.element === scope);
+  for (const [i, p] of mine.entries()) for (const k of [1, 5, 9]) pairs.push([p, own[(own.indexOf(p) + k + i % 2) % own.length]]);
 } else for (let i = 0; i < all.length; i += 3) pairs.push([all[i], all[(i * 7 + 11) % all.length]]);
 
 const a = new THREE.Vector3(), b = new THREE.Vector3();

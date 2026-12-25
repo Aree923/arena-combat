@@ -77,6 +77,8 @@ export class AttackAction {
     return {
       ...def,
       base: this.def,
+      charge,
+      power: (1 + CHARGE.damage * charge) * multiplier * this.power,
       multiplier: def.multiplier * (1 + CHARGE.damage * charge) * multiplier * this.power,
       poise: def.poise * (1 + CHARGE.poise * charge) * poiseScale,
       status,

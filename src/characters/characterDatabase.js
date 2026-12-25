@@ -1,4 +1,6 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
+import { arrow, bullet, define, deg, slash } from './define.js';
+import { FIRE_CHARACTERS } from './fireCharacters.js';
 
 /**
  * 角色資料庫。每筆為一名「專屬設計已完成」的角色；
@@ -9,23 +11,7 @@ import { SWING } from '../weapons/weaponDefinitions.js';
  *   dodge   專屬閃避參數
  *   skills  skill1（Q）、skill2（E）、ultimate（R），各自獨立冷卻
  */
-const define = (o) => Object.freeze({
-  ...o, skills: Object.freeze(o.skills), passive: Object.freeze(o.passive), look: Object.freeze(o.look), dodge: Object.freeze(o.dodge),
-  combo: Object.freeze(o.combo.map((a) => Object.freeze({ height: 1.9, dodgeable: true, ...a }))),
-});
-
-const deg = (d) => (d * Math.PI) / 180;
-const { RIGHT_TO_LEFT, LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
-
-/** 近戰與射擊連段的共用預設；每段只寫出不同的部分 */
-const slash = (o) => ({ swing: RIGHT_TO_LEFT, chainAfter: 0.08, reaction: 'light', knockback: 2, poise: 14, lunge: 0.5, ...o });
-const shot = (style) => ({ projectile, ...o }) => ({
-  kind: 'projectile', animation: style === 'arrow' ? 'bow1' : 'pistol1', height: 1.8, range: projectile.range, chainAfter: 0.06,
-  reaction: 'flinch', knockback: 1.5, poise: 8, lunge: 0, moveScale: 0.5, ...o,
-  projectile: Object.freeze({ style, thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.14, ...projectile }),
-});
-const arrow = shot('arrow');
-const bullet = shot('bullet');
+const { LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
 
 export const CHARACTER_DATABASE = Object.freeze({
   fire_sword_male: define({
@@ -37,7 +23,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '爆發連段',
     difficulty: '中等',
     playstyle: '用突襲切入、以五段連擊累積熱能，趁附刃時間打滿連段，再以火焰領域封鎖場地。',
-    stats: { maxHp: 4300, attack: 82 },
+    stats: { maxHp: 4500, attack: 90 },
     // 節奏：快、快、雙連刺、橫掃、爆裂下劈
     combo: [
       { id: 'alder_1', animation: 'attack1', swing: SWING.RIGHT_TO_LEFT, multiplier: 0.59, windup: 0.16, active: 0.1, recovery: 0.28, chainAfter: 0.05, range: 2.3, arc: deg(130), reaction: 'light', knockback: 2, poise: 14, lunge: 0.7 },
@@ -62,7 +48,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '遠程爆發',
     difficulty: '中等',
     playstyle: '用連射疊滿三層雷印，再以傳雷箭一次引爆；被貼近時用羽躍後撤，留下雷羽陣阻擋追擊。',
-    stats: { maxHp: 3900, attack: 74 },
+    stats: { maxHp: 3900, attack: 83 },
     // 節奏：快、快、雙箭、貫雷
     combo: [
       arrow({ id: 'ethan_1', multiplier: 0.3, windup: 0.26, active: 0.05, recovery: 0.3, projectile: { speed: 30, range: 18 } }),
@@ -167,4 +153,6 @@ export const CHARACTER_DATABASE = Object.freeze({
     passive: { id: 'war_song', name: '戰歌', description: '重攻擊命中額外獲得 18 戰意；戰意達 50 以上時，削韌 +25%。閃避成功後的反擊時間較長。' },
     look: { face: { eyeTilt: 0.18, browTilt: 0.18, eyeOpen: 0.051, browThickness: 0.0052, mouthWidth: 0.037 },  design: 'leia', hair: 0x63636f, hairDark: 0x42424d, eyes: '#c8323a', coat: 0x2b2024, coatTrim: 0xb0232c, inner: 0x181316, legs: 0x2a2125, boots: 0x2e2226, metal: 0xaab0bd },
   }),
+
+  ...FIRE_CHARACTERS,
 });

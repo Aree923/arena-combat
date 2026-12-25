@@ -75,5 +75,18 @@ export const STATUS_EFFECTS = Object.freeze({
   regen: Object.freeze({ name: '回復', duration: 5, interval: 0.5, heal: 12, buff: true }),
   thunder_mark: Object.freeze({ name: '雷印', duration: 8, maxStacks: 3 }),
   wind_shadow: Object.freeze({ name: '風影', duration: 3, buff: true }),
+  // 火屬性角色。perStack 為每層都造成一份傷害
+  hunter: Object.freeze({ name: '獵焰', duration: 2.6, buff: true }),
+  lava: Object.freeze({ name: '熔岩', duration: 1, speed: 0.7 }),
+  molten: Object.freeze({ name: '熔核', duration: 14, maxStacks: 3, buff: true }),
+  cinder: Object.freeze({ name: '燼痕', duration: 6, interval: 0.5, damage: 2.4, perStack: true, maxStacks: 5 }),
+  cinder_form: Object.freeze({ name: '燼影', duration: 6, speed: 1.2, basicDamage: 1.18, buff: true }),
+  brand: Object.freeze({ name: '獄火烙印', duration: 5, interval: 0.5, damage: 11 }),
+  blaze: Object.freeze({ name: '焰紋', duration: 9, maxStacks: 5, buff: true }),
+  rekindle: Object.freeze({ name: '浴火', duration: 5, interval: 0.5, heal: 13, buff: true }),
+  tempo: Object.freeze({ name: '舞步', duration: 3, maxStacks: 5, buff: true }),
+  fire_dance: Object.freeze({ name: '焰舞', duration: 6, speed: 1.22, basicDamage: 1.16, basicStatus: 'burn', buff: true }),
+  calibrated: Object.freeze({ name: '校準', duration: 3, maxStacks: 6, buff: true }),
+  magma: Object.freeze({ name: '熔晶', duration: 16, maxStacks: 3, buff: true }),
   ember_edge: Object.freeze({ name: '焰心附刃', duration: 6, basicDamage: 1.22, basicStatus: 'burn', buff: true }),
 });

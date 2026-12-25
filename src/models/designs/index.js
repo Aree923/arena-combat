@@ -1,5 +1,16 @@
 import { ALDER } from './alder.js';
 import { AMY } from './amy.js';
+import { BRUK } from './bruk.js';
+import { CALO } from './calo.js';
+import { DELO } from './delo.js';
+import { REIN } from './rein.js';
+import { THORNE } from './thorne.js';
+import { AINA } from './aina.js';
+import { EVI } from './evi.js';
+import { LINA } from './lina.js';
+import { PHIL } from './phil.js';
+import { RIKA } from './rika.js';
+import { VAYNE } from './vayne.js';
 import { DORN } from './dorn.js';
 import { ETHAN } from './ethan.js';
 import { LEIA } from './leia.js';
@@ -13,4 +24,4 @@ import { LISE } from './lise.js';
  *   weapons   { right, left } 建模函式；握把沿 +Z、原點在握把中心
  *   hair、body 建模函式，參數為 MeshKit
  */
-export const DESIGNS = Object.freeze({ alder: ALDER, ethan: ETHAN, dorn: DORN, lise: LISE, amy: AMY, leia: LEIA });
+export const DESIGNS = Object.freeze({ alder: ALDER, ethan: ETHAN, dorn: DORN, lise: LISE, amy: AMY, leia: LEIA, bruk: BRUK, calo: CALO, delo: DELO, rein: REIN, thorne: THORNE, aina: AINA, evi: EVI, lina: LINA, phil: PHIL, rika: RIKA, vayne: VAYNE });

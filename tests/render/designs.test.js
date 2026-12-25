@@ -42,7 +42,7 @@ function silhouette(model) {
 }
 
 describe('專屬造型', () => {
-  it('六名專屬角色都有設計檔，每個設計檔也都有角色使用', () => {
+  it('專屬角色都有設計檔，每個設計檔也都有角色使用', () => {
     expect(designed.map((a) => a.design).sort()).toEqual(Object.keys(DESIGNS).sort());
   });
 
@@ -73,7 +73,7 @@ describe('專屬造型', () => {
     expect(disposed.size).toBe(all.size);
   });
 
-  // 門檻依實測訂出，用來防止日後的角色撞型：現有六人（不含武器）最接近的一對為 23.6%
+  // 門檻依實測訂出，用來防止日後的角色撞型：最初六人（不含武器）最接近的一對為 23.6%
   it('兩兩之間的剪影至少有兩成不同', () => {
     const shapes = designed.map((a) => [a.design, silhouette(createCharacterModel(a))]);
     for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {

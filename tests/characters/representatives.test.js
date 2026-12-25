@@ -27,15 +27,17 @@ const wait = (seconds, enemy = {}) => run(sim, seconds, () => { setCommand(sim.p
 const count = (id) => hits.filter((h) => h.attack.id === id).length;
 const gap = () => Math.hypot(sim.enemy.position.x - sim.player.position.x, sim.enemy.position.z - sim.player.position.z);
 
-describe('六名代表角色', () => {
+describe('已完成的專屬角色', () => {
   const all = Object.values(CHARACTER_DATABASE);
-  it('六種屬性、六種武器各一名，三男三女，招式與被動互不共用', () => {
-    expect(all.map((c) => c.number)).toEqual([19, 8, 27, 40, 53, 72]);
-    for (const part of [0, 1]) expect(new Set(all.map((c) => c.id.split('_')[part])).size).toBe(6);
-    expect(all.filter((c) => c.id.endsWith('_male'))).toHaveLength(3);
-    expect(new Set(all.flatMap((c) => Object.values(c.skills))).size).toBe(18);
-    expect(new Set(all.map((c) => c.passive.id)).size).toBe(6);
-    expect(new Set(all.map((c) => c.dodge.name)).size).toBe(6);
+  it('火屬性十二名全部完成；招式、連段、被動與閃避互不共用', () => {
+    expect(all.map((c) => c.number)).toEqual([19, 8, 27, 40, 53, 72, 20, 21, 22, 23, 24, 55, 56, 57, 58, 59, 60]);
+    expect(all.filter((c) => c.id.startsWith('fire_'))).toHaveLength(12);
+    expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
+    expect(new Set(all.flatMap((c) => Object.values(c.skills))).size).toBe(all.length * 3);
+    expect(new Set(all.flatMap((c) => c.combo.map((a) => a.id))).size).toBe(all.reduce((n, c) => n + c.combo.length, 0));
+    for (const key of ['name', 'playstyle', 'role']) expect(new Set(all.map((c) => c[key])).size, key).toBe(all.length);
+    expect(new Set(all.map((c) => c.passive.id)).size).toBe(all.length);
+    expect(new Set(all.map((c) => c.dodge.name)).size).toBe(all.length);
     for (const c of all) for (const id of Object.values(c.skills)) expect(SKILLS[id].summary, id).toBeTruthy();
   });
   it.each(all)('$name：整套連段每一段都打得出來且命中', ({ id, combo: attacks }) => {

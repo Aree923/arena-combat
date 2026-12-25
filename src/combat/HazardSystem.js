@@ -1,5 +1,6 @@
 import { ARENA } from '../config/gameConfig.js';
 import { horizontalDistance, turnTowards, yawOf } from '../core/math.js';
+import { SKILLS } from '../skills/skillDefinitions.js';
 
 const STRIKE_LOCK = 0.3;
 
@@ -85,6 +86,16 @@ export class HazardSystem {
     p.caught = Math.hypot(dx, dz) < 0.7;
   }
 
+  /** 投射物沿路留下區域 */
+  #leaveTrail(p, step) {
+    const { trail } = p.def.projectile;
+    if (!trail) return;
+    p.sinceTrail = (p.sinceTrail ?? 0) + step;
+    if (p.sinceTrail < trail.spacing || Math.hypot(p.position.x, p.position.z) > ARENA.radius) return;
+    p.sinceTrail = 0;
+    this.spawnZone(p.owner, SKILLS[trail.skill], p.position);
+  }
+
   /**
    * @param {(p:object, step:number)=>void} onProjectile 每步檢查；step 為本步移動距離
    * @param {(z:object, ticked:boolean)=>void} onZone 每步呼叫；ticked 表示本步造成傷害
@@ -98,6 +109,7 @@ export class HazardSystem {
       p.position.x += p.direction.x * step;
       p.position.z += p.direction.z * step;
       p.travelled += step;
+      this.#leaveTrail(p, step);
       onProjectile(p, step);
     }
     this.projectiles = this.projectiles.filter(
@@ -105,7 +117,8 @@ export class HazardSystem {
         && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
     );
     for (const z of this.zones) {
-      this.#chase(z, z.def.zone.follow, dt, characters);
+      if (z.def.zone.attach) Object.assign(z.position, { x: z.owner.position.x, z: z.owner.position.z });
+      else this.#chase(z, z.def.zone.follow, dt, characters);
       z.remaining -= dt;
       z.tick -= dt;
       const ticked = z.tick <= 1e-9;

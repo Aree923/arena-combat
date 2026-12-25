@@ -32,7 +32,7 @@ function pairs(a) {
     main: [shift(a.coat, 0.022), shift(a.coat, -0.03)], inner: [shift(a.inner, 0.02), shift(a.inner, -0.02)], legs: [shift(a.legs, 0.022), shift(a.legs, -0.02)],
     trim: [shift(a.coatTrim, 0.05), shift(a.coatTrim, -0.06)], light: [color(a.light).lerp(color(0xffffff), 0.45), color(a.light)],
     boots: [shift(a.boots, 0.04), shift(a.boots, -0.03)], sole: [color(a.boots).lerp(INK, 0.6), color(a.boots).lerp(INK, 0.7)],
-    metal: [shift(a.metal, 0.09), shift(a.metal, -0.12)], glow: [shift(a.glow, 0.1), color(a.glow)],
+    metal: [shift(a.metal, 0.09), shift(a.metal, -0.12)], glow: [color(a.glow).lerp(color(a.light), 0.3), color(a.glow)],
     accent: [shift(accent, 0.03), shift(accent, -0.05)], sheer: [color(a.light).lerp(color(0xffffff), 0.6), color(a.glow).lerp(color(a.light), 0.35)],
   };
 }

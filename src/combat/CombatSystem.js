@@ -86,13 +86,14 @@ export class CombatSystem {
     const isEarly = def.early && def.waves && index < count - 1;
     const hit = action.empower(isEarly ? { ...def, ...def.early } : def);
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
+    const from = { ...attacker.position };
     if (def.blink && index === 0) this.#blink(attacker, target, def.blink);
     if (def.projectile) this.hazards.spawnProjectile(attacker, hit, def.projectile.spread?.[index]);
     if (def.strike) {
       const base = def.strike.skill ? action.empower(SKILLS[def.strike.skill]) : hit;
       const { growth } = def.strike;
       const strikeDef = growth ? { ...base, strike: { ...base.strike, radius: base.strike.radius + growth * index } } : base;
-      this.hazards.spawnStrike(attacker, strikeDef, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
+      this.hazards.spawnStrike(attacker, strikeDef, def.strike.place === 'trace' ? from : this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
     }
     if (index > 0) return;
     if (def.zone) this.hazards.spawnZone(attacker, action.empower(def), def.zone.place === 'target' ? target.position : attacker.position);
@@ -181,7 +182,15 @@ export class CombatSystem {
     target.skills.gainEnergy(ENERGY.onHurt);
     this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter });
     if (staggered) this.events.emit('staggered', { attacker, target });
+    if (def.blast) this.#detonate(attacker, target, def);
     this.#checkDefeated(target, attacker);
+  }
+
+  /** 命中引爆：爆炸威力隨原本的蓄力與資源加成一起放大 */
+  #detonate(attacker, target, def) {
+    const blast = SKILLS[def.blast];
+    const power = def.power ?? 1;
+    this.hazards.spawnStrike(attacker, { ...blast, multiplier: blast.multiplier * power }, target.position);
   }
 
   /** 火焰領域：每次跳動在敵人腳下引爆，結束時再補一次終結 */

@@ -28,6 +28,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel('對手元素').selectOption('fire');
   await page.getByLabel('對手武器').selectOption('sword');
   await page.getByRole('radio', { name: '女性' }).check(); // 通用技能角色作為基準
+  await page.getByRole('radio', { name: '風' }).check();
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -231,6 +232,7 @@ test('介面與操作說明沒有任何防禦字樣，E 標示為技能二', asy
 
 test('焰心・阿爾：以鍵鼠完成連段、閃避、Q、E、R', async ({ page }) => {
   await page.getByRole('radio', { name: '男性' }).check();
+  await page.getByRole('radio', { name: '火' }).check();
   await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
   await expect(page.locator('.tag')).toHaveText('專屬設計');
   await start(page);
@@ -328,15 +330,26 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
 });
 
 const REPRESENTATIVES = [
-  { name: '雷羽・伊森', range: 7, ids: ['ethan_1', 'ethan_2', 'ethan_3', 'ethan_4', 'ethan_chain', 'ethan_leap', 'ethan_storm'] },
-  { name: '山嶽・多恩', range: 2.6, ids: ['dorn_1', 'dorn_2', 'dorn_3', 'dorn_pillars', 'dorn_charge', 'dorn_colossus'] },
-  { name: '幻風・莉絲', range: 1.9, ids: ['lise_1', 'lise_2', 'lise_3', 'lise_4', 'lise_5', 'lise_6', 'lise_twins', 'lise_blink', 'lise_myriad'] },
-  { name: '雨星・艾米', range: 6, ids: ['amy_1', 'amy_2', 'amy_3', 'amy_4', 'amy_5', 'amy_pool', 'amy_bubble', 'amy_downpour'] },
-  { name: '戰歌・蕾雅', range: 2.4, ids: ['leia_1', 'leia_2', 'leia_3', 'leia_4', 'leia_warcry', 'leia_throw', 'leia_anthem'] },
+  { name: '雷羽・伊森', weapon: '弓', range: 7, ids: ['ethan_1', 'ethan_2', 'ethan_3', 'ethan_4', 'ethan_chain', 'ethan_leap', 'ethan_storm'] },
+  { name: '山嶽・多恩', weapon: '大劍', range: 2.6, ids: ['dorn_1', 'dorn_2', 'dorn_3', 'dorn_pillars', 'dorn_charge', 'dorn_colossus'] },
+  { name: '幻風・莉絲', weapon: '雙匕首', range: 1.9, ids: ['lise_1', 'lise_2', 'lise_3', 'lise_4', 'lise_5', 'lise_6', 'lise_twins', 'lise_blink', 'lise_myriad'] },
+  { name: '雨星・艾米', weapon: '手槍', range: 6, ids: ['amy_1', 'amy_2', 'amy_3', 'amy_4', 'amy_5', 'amy_pool', 'amy_bubble', 'amy_downpour'] },
+  { name: '戰歌・蕾雅', weapon: '戰斧', range: 2.4, ids: ['leia_1', 'leia_2', 'leia_3', 'leia_4', 'leia_warcry', 'leia_throw', 'leia_anthem'] },
+  { name: '赤羽・索恩', weapon: '弓', range: 7, ids: ['thorne_1', 'thorne_2', 'thorne_3', 'thorne_4', 'thorne_blaze', 'thorne_rain', 'thorne_bird'] },
+  { name: '熔岩・德洛', weapon: '大劍', range: 2.6, ids: ['delo_1', 'delo_2', 'delo_3', 'delo_pillar', 'delo_drag', 'delo_tide'] },
+  { name: '燼影・卡洛', weapon: '雙匕首', range: 1.9, ids: ['calo_1', 'calo_2', 'calo_3', 'calo_4', 'calo_5', 'calo_trace', 'calo_ignite', 'calo_eclipse'] },
+  { name: '日耀・雷恩', weapon: '手槍', range: 6, ids: ['rein_1', 'rein_2', 'rein_3', 'rein_4', 'rein_orb', 'rein_slide', 'rein_sun'] },
+  { name: '炎獄・布魯克', weapon: '戰斧', range: 2.4, ids: ['bruk_1', 'bruk_2', 'bruk_3', 'bruk_quake', 'bruk_chain', 'bruk_volcano'] },
+  { name: '赤焰・艾娜', weapon: '單手劍', range: 2.2, ids: ['aina_1', 'aina_2', 'aina_3', 'aina_4', 'aina_5', 'aina_crest', 'aina_moons', 'aina_finale'] },
+  { name: '鳳羽・菲爾', weapon: '弓', range: 7, ids: ['phil_1', 'phil_2', 'phil_3', 'phil_4', 'phil_plumes', 'phil_bath', 'phil_phoenix'] },
+  { name: '熾陽・薇恩', weapon: '大劍', range: 2.6, ids: ['vayne_1', 'vayne_2', 'vayne_3', 'vayne_surge', 'vayne_leap', 'vayne_core'] },
+  { name: '焰舞・莉娜', weapon: '雙匕首', range: 1.9, ids: ['lina_1', 'lina_2', 'lina_3', 'lina_4', 'lina_5', 'lina_6', 'lina_whirl', 'lina_beats', 'lina_dance'] },
+  { name: '日炎・艾薇', weapon: '手槍', range: 6, ids: ['evi_1', 'evi_2', 'evi_3', 'evi_4', 'evi_5', 'evi_barrage', 'evi_cores', 'evi_corona'] },
+  { name: '火山・芮卡', weapon: '戰斧', range: 2.4, ids: ['rika_1', 'rika_2', 'rika_3', 'rika_4', 'rika_fissure', 'rika_mines', 'rika_eruption'] },
 ];
-for (const { name, range, ids } of REPRESENTATIVES) {
+for (const { name, weapon, range, ids } of REPRESENTATIVES) {
   test(`${name}：以鍵鼠完成整套連段、閃避、Q、E、R，結束後資源釋放`, async ({ page }) => {
-    await page.getByRole('button', { name }).click();
+    await page.getByLabel('專屬角色').selectOption({ label: `${name}・${weapon}` });
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await expect(page.locator('.tag')).toHaveText('專屬設計');
     await page.getByRole('radio', { name: '簡單' }).check(); // 對手少打斷，才能驗證整套連段

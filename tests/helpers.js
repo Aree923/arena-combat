@@ -9,11 +9,14 @@ import { createCommand } from '../src/entities/Character.js';
 /** 測試基準：屬性通用技能的火＋單手劍 */
 const DEFAULT_CHOICE = { gender: 'female', element: 'fire', weapon: 'sword' };
 
+/** 沒有完整指定性別、屬性與武器時，一律使用通用版本，測試不會隨角色完成度改變 */
+const resolve = (c) => ({ generic: !(c.gender && c.element && c.weapon), ...DEFAULT_CHOICE, ...c });
+
 export function createBattle(options = {}) {
   const { player = {}, enemy = {} } = options;
   return new BattleSimulation({
-    playerConfig: createCharacterConfig({ ...DEFAULT_CHOICE, ...player }),
-    enemyConfig: createCharacterConfig({ ...DEFAULT_CHOICE, ...enemy, rival: true }),
+    playerConfig: createCharacterConfig(resolve(player)),
+    enemyConfig: createCharacterConfig({ ...resolve(enemy), rival: true }),
   });
 }
 

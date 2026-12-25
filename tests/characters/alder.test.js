@@ -36,7 +36,7 @@ describe('角色資料庫', () => {
   });
   it('未收錄的角色標示為非專屬，不會冒充完成', () => {
     expect(createCharacterConfig(ALDER)).toMatchObject({ exclusive: true, name: '焰心・阿爾' });
-    expect(createCharacterConfig({ ...ALDER, gender: 'female' }).exclusive).toBe(false);
+    expect(createCharacterConfig({ gender: 'female', element: 'wind', weapon: 'sword' }).exclusive).toBe(false);
   });
 });
 
@@ -80,7 +80,7 @@ describe('19 焰心・阿爾', () => {
     sim.player.status.apply('ember_edge', sim.player);
     hits.length = 0;
     combo(2.7);
-    expect(hits[0].damage).toBe(Math.round(82 * 0.59 * 1.22));
+    expect(hits[0].damage).toBe(Math.round(90 * 0.59 * 1.22));
     expect(hits.some((h) => h.attack.id === 'ember_burst')).toBe(true);
   });
   it('專屬連段：五段六擊，節奏與標準單手劍不同', () => {

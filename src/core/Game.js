@@ -80,7 +80,7 @@ export class Game {
       input: this.input,
       camera: this.camera,
       playerConfig: createCharacterConfig(this.choice),
-      enemyConfig: createCharacterConfig({ ...this.rival, rival: true, mirror: this.rival.element === this.choice.element }),
+      enemyConfig: createCharacterConfig({ ...this.rival, rival: true, mirror: this.rival.element === this.choice.element, twin: ['gender', 'element', 'weapon'].every((k) => this.rival[k] === this.choice[k]) }),
       difficulty: this.difficulty,
     });
     this.accumulator.reset();

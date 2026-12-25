@@ -8,7 +8,7 @@ import { createBattle, place, setCommand } from '../helpers.js';
 beforeAll(initPhysics);
 
 const KITS = [
-  ...Object.keys(ELEMENTS).map((element) => ({ name: element, element, weapon: 'sword', gender: 'female' })),
+  ...Object.keys(ELEMENTS).map((element) => ({ name: element, element, weapon: 'sword', gender: 'female', generic: true })),
   ...Object.values(CHARACTER_DATABASE).map(({ id, name }) => {
     const [element, weapon, gender] = id.split('_');
     return { name, element, weapon, gender };

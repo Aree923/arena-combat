@@ -30,7 +30,7 @@ const RIVAL = Object.freeze({ hair: 0xdfe4f2, hairDark: 0xb7c1e2, coat: 0x343a63
 /** 雙方同元素時，對手改用洋紅色特效，才能分辨是誰的招式 */
 const MIRROR_GLOW = Object.freeze({ glow: 0xff3f8f, light: 0xffd6e6 });
 
-function createAppearance(gender, element, rival, mirror, look) {
+function createAppearance(gender, element, rival, mirror, twin, look) {
   const p = PALETTES[element.id];
   const base = {
     gender, skin: gender === 'male' ? 0xf7d3b8 : 0xffe0cc, hair: p.hair, hairDark: p.hairDark, eyes: p.eyes,
@@ -39,8 +39,9 @@ function createAppearance(gender, element, rival, mirror, look) {
     hairStyle: gender === 'male' ? 'short' : 'ponytail', ...look,
     face: Object.freeze({ ...ELEMENT_FACES[element.id], ...look?.face }),
   };
-  // 專屬角色當對手時保留自己的外觀；雙方同屬性才換成銀髮深衣以便分辨
+  // 專屬角色當對手時保留自己的外觀：同屬性只換特效色，同一名角色才換成銀髮深衣
   if (!rival || (look && !mirror)) return Object.freeze(base);
+  if (look && !twin) return Object.freeze({ ...base, ...MIRROR_GLOW });
   return Object.freeze({ ...base, ...RIVAL, ...(mirror && MIRROR_GLOW), blade: 0xdfe8ff, hairStyle: gender === 'male' ? 'short' : 'bob' });
 }
 
@@ -62,14 +63,15 @@ function createDodge(elementId, weaponId, own) {
 /**
  * 角色工廠。資料庫有收錄的角色使用專屬技能、被動與能力值；
  * 其餘組合以屬性通用技能組成（exclusive: false），仍可完整遊玩。
- * @param {{gender:string, element:string, weapon:string, rival?:boolean, mirror?:boolean}} choice
+ * @param {{gender:string, element:string, weapon:string, rival?:boolean, mirror?:boolean, twin?:boolean, generic?:boolean}} choice
+ *   mirror 雙方同屬性；twin 雙方是同一名角色；generic 忽略專屬設計，只用屬性通用技能（測試基準）
  */
-export function createCharacterConfig({ gender, element: elementId, weapon: weaponId, rival = false, mirror = false }) {
+export function createCharacterConfig({ gender, element: elementId, weapon: weaponId, rival = false, mirror = false, twin = false, generic = false }) {
   if (!GENDERS[gender]) throw new Error(`Unknown gender: ${gender}`);
   const element = getElement(elementId);
   const weapon = getWeapon(weaponId);
   const id = `${elementId}_${weaponId}_${gender}`;
-  const entry = CHARACTER_DATABASE[id];
+  const entry = generic ? undefined : CHARACTER_DATABASE[id];
   const genericName = rival ? '暮衛' : NAMES[elementId][gender === 'male' ? 1 : 0];
   return Object.freeze({
     id, exclusive: !!entry, gender, element: elementId, weapon: weaponId,
@@ -82,7 +84,7 @@ export function createCharacterConfig({ gender, element: elementId, weapon: weap
     combo: entry?.combo ?? null,
     dodge: createDodge(elementId, weaponId, entry?.dodge),
     stats: Object.freeze({ ...BASE_STATS, ...entry?.stats }),
-    appearance: createAppearance(gender, element, rival, mirror, entry?.look),
+    appearance: createAppearance(gender, element, rival, mirror, twin, entry?.look),
   });
 }
 

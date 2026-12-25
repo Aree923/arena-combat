@@ -48,6 +48,14 @@ export class StatusEffects {
     return this.#active.get(id)?.stacks ?? 0;
   }
 
+  /** 消耗一層；用完就移除 */
+  consume(id) {
+    const effect = this.#active.get(id);
+    if (!effect) return;
+    effect.stacks -= 1;
+    if (effect.stacks <= 0) this.#active.delete(id);
+  }
+
   /** 移除狀態，回傳移除前的層數 */
   remove(id) {
     const count = this.stacks(id);
@@ -63,7 +71,7 @@ export class StatusEffects {
         effect.tick -= dt;
         if (effect.tick <= 1e-9) {
           effect.tick += effect.def.interval;
-          onTick((effect.def.damage ?? 0) - (effect.def.heal ?? 0), effect.source, id);
+          onTick((effect.def.damage ?? 0) * (effect.def.perStack ? effect.stacks : 1) - (effect.def.heal ?? 0), effect.source, id);
         }
       }
       if (effect.remaining <= 1e-9) this.#active.delete(id);

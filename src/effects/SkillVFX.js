@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
+import { isFireStyle } from './FireVFX.js';
 
 const POOL = 6; // 雙方各三波
-const SMALL_POOL = 12;
-const STRIKE_POOL = 12;
+const ZONE_POOL = 16; // 沿路留火的招式會同時存在多個區域
+const SMALL_POOL = 16;
+const STRIKE_POOL = 16;
 const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb', 'bubble']);
-const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, thunder_mark: 0xb58cff, wind_shadow: 0x9ff5cf, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e });
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, thunder_mark: 0xb58cff, wind_shadow: 0x9ff5cf, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e, cinder: 0xff4a2a, brand: 0xff2a12, cinder_form: 0xff5a30, fire_dance: 0xffa04a, rekindle: 0xffd27a });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -59,7 +61,7 @@ export class SkillVFX {
     Object.assign(this, { views, hazards, particles });
     const disc = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.telegraphs = views.map(() => this.#createTelegraph(disc()));
-    this.zones = Array.from({ length: POOL }, () => this.#createZone(disc()));
+    this.zones = Array.from({ length: ZONE_POOL }, () => this.#createZone(disc()));
     this.waves = Array.from({ length: POOL }, () => this.#createWave());
     this.strikes = Array.from({ length: STRIKE_POOL }, () => this.#createTelegraph(disc()));
     this.small = Array.from({ length: SMALL_POOL }, () => this.#createSmall());
@@ -183,9 +185,10 @@ export class SkillVFX {
   }
 
   #updateZones(bursts) {
+    const shown = this.hazards.zones.filter((z) => !z.def.zone.hidden);
     this.zones.forEach((mesh, i) => {
-      const zone = this.hazards.zones[i];
-      mesh.visible = !!zone && !zone.def.zone.hidden;
+      const zone = shown[i];
+      mesh.visible = !!zone;
       if (!mesh.visible) return;
       const { glow, light } = zone.owner.config.appearance;
       if (zone.def.zone.pull) this.#swirl(zone, glow, light, bursts);
@@ -193,12 +196,12 @@ export class SkillVFX {
       mesh.scale.setScalar(zone.radius);
       mesh.material.uniforms.color.value.set(glow);
       mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2);
-      for (let k = 0; k < bursts; k++) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35, 0.3, light);
+      for (let k = 0; k < bursts; k += i < 4 ? 1 : 3) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35, 0.3, light);
     });
   }
 
   #updateWaves(bursts) {
-    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style) && p.def.projectile.style !== 'axe'); // 飛斧由 CharacterVFX 繪製
+    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style) && p.def.projectile.style !== 'axe' && !isFireStyle(p.def.projectile.style)); // 飛斧與火鳥等由專屬特效繪製
     this.waves.forEach((mesh, i) => {
       const wave = large[i];
       mesh.visible = !!wave;

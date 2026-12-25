@@ -1,6 +1,7 @@
 import { RESOURCE_RULES } from '../elements/elementDefinitions.js';
 import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
+import { FIRE_PASSIVES } from './firePassives.js';
 
 const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
 
@@ -110,6 +111,7 @@ const PASSIVES = {
       owner.bonus.poise = owner.resource.value >= 50 ? 1.25 : 1;
     },
   }),
+  ...FIRE_PASSIVES,
 };
 
 /** 為雙方角色掛上屬性資源規則與專屬被動 */
@@ -129,14 +131,14 @@ export class PassiveSystem {
       a.passive.onHit?.({ owner: attacker, target, def, hazards });
       const t = of(target);
       t.owner.resource.gain(t.rules.hurt ?? 0);
-      t.passive.onHurt?.({ owner: target });
+      t.passive.onHurt?.({ owner: target, foe: t.foe, hazards, def });
     });
     events.on('evaded', ({ target }) => {
       const t = of(target);
       t.owner.resource.gain(t.rules.evade ?? 0);
       t.passive.onEvade?.({ owner: target, foe: t.foe, hazards });
     });
-    events.on('dodged', ({ character }) => of(character).passive.onDodge?.({ owner: character, hazards }));
+    events.on('dodged', ({ character }) => of(character).passive.onDodge?.({ owner: character, foe: of(character).foe, hazards }));
   }
 
   #hitGain({ owner, rules }, def) {

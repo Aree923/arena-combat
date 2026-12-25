@@ -17,12 +17,13 @@
 | 移除防禦、雙技能、每名角色獨立的連段與閃避設定、技能音效 | 完成 |
 | 19 焰心・阿爾（完整專屬設計） | 完成，待使用者試玩確認 |
 | 08 伊森、27 多恩、40 莉絲、53 艾米、72 蕾雅（完整專屬設計） | 完成，待使用者試玩確認 |
-| 72 名資料庫與其餘角色專屬設計，每批六名 | 未開始 |
+| 火屬性其餘 11 名：20 索恩、21 德洛、22 卡洛、23 雷恩、24 布魯克、55 艾娜、56 菲爾、57 薇恩、58 莉娜、59 艾薇、60 芮卡（完整專屬設計） | 完成（0.12.0），待使用者試玩確認 |
+| 其餘五種屬性，每種 11 名 | 未開始 |
 | 共用臉部系統套用到 72 名角色 | 完成（0.9.0），九項量測全數通過 |
 | 六名代表的專屬模型（剪影、服裝、髮型、武器各自獨立） | 完成（0.11.0），待使用者確認 |
 | 全體平衡 | 未開始 |
 
-**專屬設計完成：6 / 72。** 其餘 66 種組合使用屬性通用的 Q、E、R，普攻來自武器，閃避由屬性與武器組合，沒有被動技能。選擇畫面標示「專屬設計開發中」。
+**專屬設計完成：17 / 72（火屬性 12 / 12）。** 其餘 55 種組合使用屬性通用的 Q、E、R，普攻來自武器，閃避由屬性與武器組合，沒有被動技能。選擇畫面標示「專屬設計開發中」。
 
 ## 需要重新設計的角色
 
@@ -37,12 +38,12 @@
 
 ## 新增一名角色
 
-1. 在 `src/characters/characterDatabase.js` 加入資料：能力值、`combo`、`dodge`、`skills`（skill1、skill2、ultimate）、被動 id、外觀。臉部比例寫在 `look.face`，只填與預設不同的項目。
-2. 在 `src/skills/skillDefinitions.js` 加入技能，包含冷卻、傷害、範圍、`pose`、`fx`、`sound`。
-3. 在 `src/characters/passives.js` 加入被動；需要新音效時在 `src/audio/soundDefinitions.js` 加入配方。
+1. 在 `src/characters/` 加入資料（火屬性在 `fireCharacters.js`，其他屬性可比照新增一檔，再併入 `characterDatabase.js`）：能力值、`combo`、`dodge`、`skills`（skill1、skill2、ultimate）、被動 id、外觀。臉部比例寫在 `look.face`，只填與預設不同的項目。
+2. 在 `src/skills/` 加入技能（比照 `fireSkills.js`），包含冷卻、傷害、範圍、`pose`、`fx`、`sound`。
+3. 加入被動（比照 `firePassives.js`）；需要新音效時在 `src/audio/soundDefinitions.js` 加入配方。
 4. 在 `src/models/designs/` 新增造型檔並登記於 `designs/index.js`，資料的 `look.design` 填同一個名稱。
 5. 在 `tests/characters/` 加入測試：連段、閃避、兩個技能、終極、被動、AI 能使用。造型的面數、骨骼、權重與剪影差異由 `tests/render/designs.test.js` 自動檢查。
 
 ## 可直接用資料組合的機制
 
-`strike.lead`（預判）、`strike.growth`（逐波擴大）、`strike.zone`（落下後留下區域）、`strike.phantom`（殘影揮擊）、`zone.follow`（追人）、`zone.pull`（牽引）、`zone.cage`（牢籠）、`zone.eruption` / `finale`、`projectile.returns`（飛回）、`projectile.spread`（扇形）、`blink`（瞬移）、`dash` 負值（後躍）、狀態 `maxStacks`（疊層）、`spend`（消耗資源）、`wants`（AI 等疊層）、被動 `owner.bonus`（傷害與削韌倍率）。
+`blast`（命中引爆）、`projectile.trail`（沿路留下區域）、`zone.attach`（跟著自己走的區域）、`strike.place: 'trace'`（瞬移前的位置）、負的 `knockback`（拉近對手）、狀態 `perStack`（每層各造成傷害）、`strike.lead`（預判）、`strike.growth`（逐波擴大）、`strike.zone`（落下後留下區域）、`strike.phantom`（殘影揮擊）、`zone.follow`（追人）、`zone.pull`（牽引）、`zone.cage`（牢籠）、`zone.eruption` / `finale`、`projectile.returns`（飛回）、`projectile.spread`（扇形）、`blink`（瞬移）、`dash` 負值（後躍）、狀態 `maxStacks`（疊層）、`spend`（消耗資源）、`wants`（AI 等疊層）、被動 `owner.bonus`（傷害與削韌倍率）。

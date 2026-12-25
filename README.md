@@ -1,6 +1,6 @@
 # 雲上試煉（arena-combat）
 
-3D 動漫風即時競技場戰鬥遊戲。目前進度：72 種組合全部可玩，其中 **6 名已有完整專屬設計（19 阿爾、08 伊森、27 多恩、40 莉絲、53 艾米、72 蕾雅）**，其餘暫用屬性通用技能。詳見 [角色計畫](docs/CHARACTER_PLAN.md)。
+3D 動漫風即時競技場戰鬥遊戲。目前進度：72 種組合全部可玩，其中 **17 名已有完整專屬設計（火屬性 12 名全部完成，另有 08 伊森、27 多恩、40 莉絲、53 艾米、72 蕾雅）**，其餘暫用屬性通用技能。詳見 [角色計畫](docs/CHARACTER_PLAN.md)。
 玩家可進入競技場、鎖定敵人、移動、閃避、攻擊，並擊敗會主動進攻的 AI。
 
 ## 安裝與啟動
@@ -75,6 +75,8 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 npm test                          # 單元與整合測試（不需瀏覽器）
 npx playwright install chromium   # 第一次執行 E2E 前
 npm run test:e2e                  # 真實瀏覽器測試
+node tools/balance.mjs 2          # 專屬角色 AI 對戰勝率
+node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性或 own）
 ```
 
 已安裝 Chrome 時，可用環境變數 `CHROME_PATH` 指定執行檔。
@@ -84,7 +86,8 @@ npm run test:e2e                  # 真實瀏覽器測試
 
 - [架構說明](docs/ARCHITECTURE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
-- [六名角色建模與場景測試報告（0.11.0，最新）](docs/TEST_REPORT_ART.md)
+- [火屬性全角色測試報告（0.12.0，最新）](docs/TEST_REPORT_FIRE.md)
+- [六名角色建模與場景測試報告（0.11.0）](docs/TEST_REPORT_ART.md)
 - [六名代表角色測試報告](docs/TEST_REPORT_C3.md)
 - [姿勢歪斜修正測試報告](docs/TEST_REPORT_POSE.md)
 - [穿模修正測試報告](docs/TEST_REPORT_CLIPPING.md)
