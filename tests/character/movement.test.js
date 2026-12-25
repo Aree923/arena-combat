@@ -59,12 +59,21 @@ describe('移動', () => {
   it('角色之間不會互相穿透', () => {
     place(sim, sim.player, 0, -3);
     place(sim, sim.enemy, 0, 0);
-    run(sim, 2, () => {
-      setCommand(sim.player, { moveZ: 1 });
-      setCommand(sim.enemy, { moveZ: -1 });
+    let closest = Infinity;
+    const track = () => {
+      const { position: p } = sim.player;
+      const { position: e } = sim.enemy;
+      closest = Math.min(closest, Math.hypot(e.x - p.x, e.z - p.z));
+    };
+    // 正面互推最終會沿著彼此滑開，因此檢查全程最短距離，而不是最後的前後順序
+    run(sim, 2, (i) => {
+      track();
+      setCommand(sim.player, { moveZ: 1, dodge: i % 60 === 20 });
+      setCommand(sim.enemy, { moveZ: -1, dodge: i % 60 === 20 });
     });
-    const gap = sim.enemy.position.z - sim.player.position.z;
-    expect(gap).toBeGreaterThan(PHYSICS.capsuleRadius * 2 - 0.05);
+    track();
+    expect(closest).toBeLessThan(0.8);
+    expect(closest).toBeGreaterThan(PHYSICS.capsuleRadius * 2 - 0.01);
   });
 });
 
