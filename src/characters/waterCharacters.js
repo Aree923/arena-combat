@@ -32,7 +32,7 @@ export const WATER_CHARACTERS = {
   water_daggers_male: entry('water_daggers_male', 'milo', 16, '雨燕・米洛', {
     personality: '調皮的信差少年，總在雨停前趕到。', description: '湖藍髮、輕型白衣、透明水晶飾件。', role: '分身協同', difficulty: '中等',
     playstyle: '每次閃避都存下水影，之後的普攻會由水影補刀；閃避成功一次拿滿三層，抓準時機最賺。',
-    stats: { maxHp: 4100, attack: 76.1 },
+    stats: { maxHp: 4000, attack: 73.3 },
     combo: melee('milo', 'daggers', [['attack1', 0.54, 0.1, 0.07, 0.18, 1.9, 120], ['dagger2', 0.54, 0.09, 0.07, 0.18, 1.9, 120], ['dagger4', 0.38, 0.1, 0.18, 0.19, 2, 260, { multiHit: { count: 2, interval: 0.09 }, energyGain: 3 }], ['dagger2', 0.58, 0.09, 0.07, 0.19, 1.9, 130], ['dagger5', 1.3, 0.17, 0.1, 0.35, 2.2, 90]]),
     dodge: { name: '點水', distance: 4.8, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.78 },
     passive: { id: 'milo_shadow', name: '水影', description: '閃避獲得一層水影，閃避成功再得兩層（最多三層）；每次普攻命中消耗一層，由水影補上一刀。' },
