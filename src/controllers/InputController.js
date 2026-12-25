@@ -1,4 +1,4 @@
-const KEY_ACTIONS = Object.freeze({ Space: 'dodge', Tab: 'lock', KeyQ: 'skill1', KeyE: 'guard', KeyR: 'ultimate' });
+const KEY_ACTIONS = Object.freeze({ Space: 'dodge', Tab: 'lock', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'ultimate' });
 const AXIS_KEYS = Object.freeze({
   KeyW: ['y', 1], ArrowUp: ['y', 1], KeyS: ['y', -1], ArrowDown: ['y', -1],
   KeyD: ['x', 1], ArrowRight: ['x', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1],
@@ -79,7 +79,7 @@ export class InputController {
     return axis;
   }
 
-  /** 是否仍按住（蓄力、防禦） */
+  /** 是否仍按住（蓄力） */
   isHeld(action) {
     return this.#heldActions.has(action);
   }

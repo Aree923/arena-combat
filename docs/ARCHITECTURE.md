@@ -28,6 +28,7 @@
 | `physics/` | Rapier 環境碰撞、角色間分離、場地邊界 |
 | `models/` | 程序化骨架模型、賽璐璐材質、描邊 |
 | `animation/` | 姿勢資料、片段產生、狀態對應動畫 |
+| `audio/` | 音效配方（程式合成）、播放與戰鬥事件對應 |
 | `effects/` | 固定容量的粒子池、刀光、衝擊環 |
 | `scene/`、`ui/`、`config/` | 場景、介面、所有可調數值 |
 
@@ -38,7 +39,7 @@
 3. **重新開始＝銷毀並重建 session。** 不逐項重置，所以不會殘留投射物、特效或計時器。
 4. **狀態轉換表。** 不在表中的轉換一律拒絕，例如 Hit → Attacking。
 
-5. **受擊反應資料化。** 攻擊只指定 `reaction` 名稱與削韌值，時間、滑行與命中停頓都在 `HIT_REACTIONS`。擊退與破防後有恢復保護，用來保證不會出現無限連段。
+5. **受擊反應資料化。** 攻擊只指定 `reaction` 名稱與削韌值，時間、滑行與命中停頓都在 `HIT_REACTIONS`。擊退與失衡後有恢復保護，用來保證不會出現無限連段。
 6. **冷卻集中於 `CooldownManager`。** 閃避已使用，技能與脫身沿用。
 
 7. **技能就是帶條件的攻擊。** 技能沿用 `AttackAction` 的三階段時間；近戰、範圍、投射物都走 `CombatSystem` 同一條結算流程。
@@ -50,9 +51,11 @@
 11. **角色由資料庫與工廠組成。** 資料庫收錄的角色有專屬技能、被動與能力值；其餘以屬性通用技能補上並標示 `exclusive: false`。
 12. **被動是事件掛勾。** `PassiveSystem` 把命中、受擊、閃避、防禦事件轉給各角色的被動，新增角色不必修改核心戰鬥程式。
 
+13. **沒有防禦機制。** 傷害只等於攻擊力 × 倍率；`tests/characters/roster.test.js` 會檢查資料中不得出現防禦欄位。
+
 ## 擴充方式
 
 - **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `weaponModels.js` 加入模型；需要新動作時在 `poses.js` 加姿勢並於 `animationClips.js` 登記。
 - **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapons / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。
-- **元素與技能：** 新元素在 `elementDefinitions.js` 登記，並在 `skillDefinitions.js` 加入三筆技能資料；`pose` 選用現成動作。`audio/` 尚未建立，於 Milestone 6 實作時才加入。
+- **元素與技能：** 新元素在 `elementDefinitions.js` 登記，並在 `skillDefinitions.js` 加入三筆技能資料；`pose` 選用現成動作。
 - **多目標：** `LockOnSystem` 已接受候選清單並可循環切換。`BattleSimulation` 目前固定為 1 對 1。

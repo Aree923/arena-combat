@@ -1,6 +1,7 @@
 import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
 import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../characters/characterFactory.js';
+import { AudioManager } from '../audio/AudioManager.js';
 import { CameraController } from '../controllers/CameraController.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
@@ -30,6 +31,7 @@ export class Game {
     this.scene = new SceneManager(canvas);
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
+    this.audio = new AudioManager();
     this.accumulator = new FixedStepAccumulator();
     this.loop = new GameLoop((delta) => this.#frame(delta));
     this.ui = new UIManager(ui, {
@@ -44,8 +46,19 @@ export class Game {
       onResume: () => this.resume(),
       onDifficulty: (id) => (this.difficulty = id),
       onQuit: () => this.quitToMenu(),
+      volume: this.audio.volume,
+      onVolume: (value) => {
+        this.audio.setVolume(value);
+        this.audio.play('ui_click');
+      },
       onSensitivity: (value) => (this.input.sensitivity = value),
     });
+    // 所有按鈕共用點擊音；同時藉由使用者手勢解鎖音效
+    ui.addEventListener('click', (e) => {
+      if (!e.target.closest('button, label')) return;
+      this.audio.unlock();
+      this.audio.play('ui_click');
+    }, { capture: true });
     this.state.onChange((next) => {
       this.input.setEnabled(next === G.BATTLE);
       if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
@@ -111,10 +124,12 @@ export class Game {
       this.camera.shake((target === simulation.player ? 0.09 : 0.05) * heavy);
     });
     this.ui.hud.bind(this.session);
+    this.audio.bind(simulation);
     this.session.start();
     this.camera.snap(simulation.player.position, simulation.enemy.position);
     this.state.change(G.BATTLE);
     this.ui.hud.announce('開戰');
+    this.audio.play('battle_start');
   }
 
   resume() {

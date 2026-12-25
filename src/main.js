@@ -1,4 +1,6 @@
 import { allChoices } from './characters/characterFactory.js';
+import { SOUNDS } from './audio/soundDefinitions.js';
+import { playRecipe } from './audio/synth.js';
 import { Game } from './core/Game.js';
 import { el } from './ui/dom.js';
 
@@ -16,7 +18,7 @@ try {
   // 供自動化測試與除錯讀取狀態；一般遊玩不會暴露
   if (new URLSearchParams(location.search).has('debug')) {
     window.__arena = game;
-    window.__arenaTools = { allChoices };
+    window.__arenaTools = { allChoices, SOUNDS, playRecipe };
   }
   game.init().catch(fail);
 } catch (error) {

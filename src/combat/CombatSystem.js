@@ -1,4 +1,4 @@
-import { COUNTER, ENERGY, GUARD } from '../config/balanceConfig.js';
+import { COUNTER, ENERGY } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
 import { computeDamage } from './DamageSystem.js';
@@ -75,7 +75,8 @@ export class CombatSystem {
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
     if (def.projectile) this.hazards.spawnProjectile(attacker, hit);
     if (def.strike) {
-      this.hazards.spawnStrike(attacker, hit, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
+      const strikeDef = def.strike.skill ? action.empower(SKILLS[def.strike.skill]) : hit;
+      this.hazards.spawnStrike(attacker, strikeDef, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
     }
     if (index > 0) return;
     if (def.zone) this.hazards.spawnZone(attacker, action.empower(def), def.zone.place === 'target' ? target.position : attacker.position);
@@ -87,6 +88,7 @@ export class CombatSystem {
 
   #strikePoint(attacker, target, strike, index) {
     if (strike.place === 'target') return target.position;
+    if (strike.place === 'self') return attacker.position; // 突進時沿路落下
     const reach = strike.spacing * (index + 1);
     const { x, z } = attacker.forward;
     return { x: attacker.position.x + x * reach, z: attacker.position.z + z * reach };
@@ -106,7 +108,8 @@ export class CombatSystem {
     if (record.def.dodgeable && target.isInvulnerable) {
       if (!record.evadedIds.has(target.id)) {
         record.evadedIds.add(target.id);
-        target.counterTimer = COUNTER.window;
+        target.counterTimer = target.dodge.counterWindow ?? COUNTER.window;
+        target.resource.gain(target.dodge.evadeResource ?? 0);
         target.skills.gainEnergy(ENERGY.onEvade);
         this.events.emit('evaded', { attacker, target });
       }
@@ -126,21 +129,16 @@ export class CombatSystem {
     record.hitIds.add(target.id);
     if (!target.isAlive) return;
     const direction = this.#direction(attacker, target, origin, fallback);
-    if (target.guards(direction)) {
-      this.#resolveBlock({ attacker, target, def, direction, melee: record === attacker.attack });
-      return;
-    }
     const basic = !def.slot && !def.heavy;
     const counter = attacker.counterTimer > 0;
     attacker.counterTimer = 0;
-    const raw = computeDamage({
-      attack: attacker.stats.attack,
-      multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1),
-      defense: target.stats.defense,
-    });
-    const shielded = target.status.shield > 0;
-    const reduced = Math.round(raw * target.status.damageTakenScale);
-    const damage = Math.min(target.hp, target.status.absorb(reduced));
+    const damage = Math.min(
+      target.hp,
+      computeDamage({
+        attack: attacker.stats.attack,
+        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1),
+      }),
+    );
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
       damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1),
@@ -149,26 +147,8 @@ export class CombatSystem {
     if (status && target.isAlive) target.status.apply(status, attacker);
     attacker.skills.gainEnergy(def.energyGain ?? ENERGY.onHit);
     target.skills.gainEnergy(ENERGY.onHurt);
-    this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter, blocked: shielded ? reduced - damage : 0 });
+    this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter });
     if (staggered) this.events.emit('staggered', { attacker, target });
-    this.#checkDefeated(target, attacker);
-  }
-
-  /** 防禦：一般防禦減傷並消耗韌性；完美防禦無傷，近戰攻擊者會被彈開 */
-  #resolveBlock({ attacker, target, def, direction, melee }) {
-    const perfect = target.isPerfectGuard;
-    const raw = computeDamage({ attack: attacker.stats.attack, multiplier: def.multiplier, defense: target.stats.defense });
-    const damage = perfect ? 0 : Math.min(target.hp, target.status.absorb(Math.round(raw * GUARD.damageTaken * target.status.damageTakenScale)));
-    const broken = target.receiveBlock({ damage, direction, poise: def.poise * (def.heavy ? GUARD.heavyCrush : 1), perfect });
-    target.skills.gainEnergy(perfect ? ENERGY.onPerfectBlock : ENERGY.onBlock);
-    if (perfect) {
-      target.counterTimer = COUNTER.window;
-      if (melee && !attacker.attack?.hasArmor) {
-        attacker.receiveHit({ damage: 0, direction: { x: -direction.x, z: -direction.z }, knockback: 3, reaction: 'heavy', poise: 25 });
-      }
-    }
-    this.events.emit('blocked', { attacker, target, damage, perfect, attack: def });
-    if (broken) this.events.emit('staggered', { attacker, target });
     this.#checkDefeated(target, attacker);
   }
 
@@ -193,7 +173,9 @@ export class CombatSystem {
       if (target === zone.owner || !target.isAlive || target.isProtected || target.isInvulnerable) continue;
       if (!circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
       if (pull) this.#pull(target, zone.position, pull);
-      if (ticked) this.#damageOverTime(target, damage, zone.owner, 'zone');
+      if (!ticked) continue;
+      if (zone.def.zone.status) target.status.apply(zone.def.zone.status, zone.owner);
+      if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone');
     }
   }
 
@@ -213,11 +195,10 @@ export class CombatSystem {
     }
   }
 
-  /** 持續傷害：不受防禦影響、不造成硬直，但會被護盾與減傷抵銷 */
+  /** 持續傷害：不造成硬直 */
   #damageOverTime(target, amount, attacker, source) {
     if (!target.isAlive) return;
-    const reduced = Math.round(amount * target.status.damageTakenScale);
-    const damage = Math.min(target.hp, target.status.absorb(reduced));
+    const damage = Math.min(target.hp, amount);
     if (damage <= 0) return;
     target.receiveTick(damage);
     this.events.emit('tick', { attacker, target, damage, source });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DODGE, ENERGY, ESCAPE, POISE, STATUS_EFFECTS } from '../config/balanceConfig.js';
+import { ENERGY, ESCAPE, POISE, STATUS_EFFECTS } from '../config/balanceConfig.js';
 import { BURST_COST, RESOURCE_RULES } from '../elements/elementDefinitions.js';
 import { el, keyList } from './dom.js';
 
@@ -21,7 +21,7 @@ function createBar() {
   };
 }
 
-const SLOT_KEYS = Object.freeze({ skill1: 'Q', ultimate: 'R' });
+const SLOT_KEYS = Object.freeze({ skill1: 'Q', skill2: 'E', ultimate: 'R' });
 
 function createSkillSlot(slot) {
   const name = el('span');
@@ -129,13 +129,9 @@ export class HUD {
       if (counter && target === enemy) this.announce('反擊！');
     });
     events.on('tick', ({ target, damage }) => this.#showNumber(target, damage, target === player, false, true));
-    events.on('blocked', ({ target, damage, perfect }) => {
-      if (damage > 0) this.#showNumber(target, damage, target === player, false, true);
-      if (perfect) this.announce(target === player ? '完美防禦' : '被彈開');
-    });
     events.on('burst', ({ character, burst }) => character === player && this.announce(burst.name));
     events.on('escaped', ({ character }) => this.announce(character === player ? '脫身' : '對手脫身'));
-    events.on('staggered', ({ target }) => this.announce(target === player ? '架勢崩潰' : '破防'));
+    events.on('staggered', ({ target }) => this.announce(target === player ? '失去平衡' : '對手失衡'));
     events.on('evaded', ({ target }) => {
       if (target === player) this.announce('閃避成功，反擊強化');
     });
@@ -169,7 +165,7 @@ export class HUD {
     const { player, enemy } = simulation;
     this.enemy.update(enemy);
     this.player.update(player);
-    this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / DODGE.cooldown) * 50) / 50);
+    this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / player.dodge.cooldown) * 50) / 50);
     this.resourceBar.set(Math.round(player.resource.ratio * 100) / 100);
     this.resourceBar.root.classList.toggle('burst', player.resource.canSpend(BURST_COST));
     this.escapeBar.set(Math.round((1 - player.cooldowns.remaining('escape') / ESCAPE.cooldown) * 50) / 50);

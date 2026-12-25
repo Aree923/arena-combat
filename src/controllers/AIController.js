@@ -91,18 +91,6 @@ export class AIController {
           return undefined;
         },
       },
-      [A.GUARD]: {
-        enter: () => {
-          this.timer = 0.35 + this.random() * 0.25;
-        },
-        update: (dt) => {
-          this.timer -= dt;
-          const threatened = this.target.attack && this.target.attack.phase !== ATTACK_PHASE.RECOVERY;
-          if (this.timer <= 0 && !threatened) return this.random() < profile.punishChance && this.distance < attackRange * 1.5 ? A.ATTACK : A.MAINTAIN;
-          character.command.guard = true;
-          return undefined;
-        },
-      },
       [A.ATTACK]: {
         enter: () => {
           this.didAttack = false;
@@ -237,22 +225,14 @@ export class AIController {
       this.yaw = yawOf(target.position.x - character.position.x, target.position.z - character.position.z);
     }
     character.command.faceYaw = this.yaw ?? character.yaw;
-    if (this.sensor.update(dt)) this.#react();
+    if (this.sensor.update(dt) && character.canDodge) {
+      this.#dodge();
+      machine.change(A.DODGE);
+    }
     this.decide.tick(dt);
     if (!character.command.dodge) {
       machine.update(dt);
       this.#leaveFire();
-    }
-  }
-
-  /** 看見攻擊後的應對：防禦或閃避 */
-  #react() {
-    const { character, machine } = this;
-    if (this.decide.prefersGuard()) {
-      if (character.canAct) machine.change(A.GUARD);
-    } else {
-      this.#dodge();
-      machine.change(A.DODGE);
     }
   }
 

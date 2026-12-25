@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { DODGE } from '../config/balanceConfig.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 
-const LOOPING = new Set(['idle', 'walk', 'run', 'guard_walk']);
+const LOOPING = new Set(['idle', 'walk', 'run']);
 const RUN_THRESHOLD = 3.6;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -22,7 +21,7 @@ export class AnimationController {
     this.character = character;
     this.mixer = new THREE.AnimationMixer(model.group);
     this.actions = {};
-    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list])) {
+    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list], character.dodge)) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);
@@ -44,10 +43,6 @@ export class AnimationController {
         return { name: attack.def.id, time: attack.elapsed, fade: 30 };
       case C.DODGING:
         return { name: 'dodge', time: state.time, fade: 35 };
-      case C.GUARDING: {
-        const speed = Math.hypot(velocity.x, velocity.z);
-        return speed > 0.4 ? { name: 'guard_walk', rate: speed / 2, fade: 16 } : { name: 'guard', time: Math.min(0.5, state.time), fade: 30 };
-      }
       case C.HIT:
         return { name: `hit_${this.character.reaction}`, time: state.time, fade: 45 };
       case C.STUNNED:
@@ -99,10 +94,10 @@ export class AnimationController {
   /** 移動方向相對於身體朝向；向後走時倒放步態 */
   #localHeading() {
     const { velocity, yaw, state } = this.character;
-    const moving = state.is(C.MOVING, C.DODGING, C.GUARDING) && Math.hypot(velocity.x, velocity.z) > 0.4;
+    const moving = state.is(C.MOVING, C.DODGING) && Math.hypot(velocity.x, velocity.z) > 0.4;
     if (!moving) return { yaw: 0, backwards: false };
     const angle = wrapAngle(yawOf(velocity.x, velocity.z) - yaw);
-    const backwards = Math.abs(angle) > 1.9 && state.is(C.MOVING, C.GUARDING);
+    const backwards = Math.abs(angle) > 1.9 && state.is(C.MOVING);
     return { yaw: backwards ? wrapAngle(angle + Math.PI) : angle, backwards };
   }
 
@@ -138,7 +133,7 @@ export class AnimationController {
   /** 閃避時身體傾斜的方向（供外層套用） */
   get dodgeLean() {
     const { state } = this.character;
-    return state.is(C.DODGING) ? Math.sin(clamp(state.time / DODGE.duration, 0, 1) * Math.PI) * 0.22 : 0;
+    return state.is(C.DODGING) ? Math.sin(clamp(state.time / this.character.dodge.duration, 0, 1) * Math.PI) * 0.22 : 0;
   }
 
   dispose() {

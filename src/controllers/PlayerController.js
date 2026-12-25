@@ -4,7 +4,7 @@ const BUFFER = 0.18; // 指令預輸入時間：在後搖末段按下攻擊也�
 
 /** 將輸入轉成角色指令。鎖定時以目標方向為前方，否則以鏡頭為前方。 */
 export class PlayerController {
-  #buffer = { attack: 0, heavy: 0, dodge: 0, skill1: 0, ultimate: 0 };
+  #buffer = { attack: 0, heavy: 0, dodge: 0, skill1: 0, skill2: 0, ultimate: 0 };
   #forwardYaw = 0;
 
   /**
@@ -38,7 +38,6 @@ export class PlayerController {
     command.faceYaw = target ? this.#forwardYaw : null;
     for (const action of Object.keys(this.#buffer)) this.#applyBuffered(action, dt);
     command.heavyHold = input.isHeld('heavy');
-    command.guard = input.isHeld('guard');
   }
 
   #updateForward(target) {

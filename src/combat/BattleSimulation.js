@@ -30,7 +30,7 @@ export class BattleSimulation {
     this.elapsed = 0;
     this.hitStop = 0;
     this.outcome = null;
-    this.report = { damageDealt: 0, damageTaken: 0, hits: 0, evades: 0, perfectBlocks: 0 };
+    this.report = { damageDealt: 0, damageTaken: 0, hits: 0, evades: 0 };
     this.#listen();
     this.passives = new PassiveSystem(this.events, this.characters, this.combat.hazards);
   }
@@ -42,12 +42,6 @@ export class BattleSimulation {
         this.report.damageDealt += damage;
         this.report.hits += 1;
       } else this.report.damageTaken += damage;
-    });
-    this.events.on('blocked', ({ attacker, target, damage, perfect }) => {
-      this.hitStop = perfect ? DODGE.evadePause : HIT_REACTIONS.flinch.hitStop;
-      if (attacker === this.player) this.report.damageDealt += damage;
-      else this.report.damageTaken += damage;
-      if (perfect && target === this.player) this.report.perfectBlocks += 1;
     });
     this.events.on('tick', ({ attacker, damage }) => {
       if (attacker === this.player) this.report.damageDealt += damage;

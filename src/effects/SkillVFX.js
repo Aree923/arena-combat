@@ -5,7 +5,7 @@ const POOL = 6; // 雙方各三波
 const SMALL_POOL = 12;
 const STRIKE_POOL = 12;
 const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb']);
-const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, guard: 0xf0b45a, ember_edge: 0xff5a1e });
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -63,12 +63,11 @@ export class SkillVFX {
     this.waves = Array.from({ length: POOL }, () => this.#createWave());
     this.strikes = Array.from({ length: STRIKE_POOL }, () => this.#createTelegraph(disc()));
     this.small = Array.from({ length: SMALL_POOL }, () => this.#createSmall());
-    this.shields = views.map((v) => this.#createShield(v.character.config.appearance.glow));
     scene.add(...this.#meshes());
   }
 
   #meshes() {
-    return [...this.telegraphs, ...this.zones, ...this.waves, ...this.strikes, ...this.small, ...this.shields];
+    return [...this.telegraphs, ...this.zones, ...this.waves, ...this.strikes, ...this.small];
   }
 
   #createTelegraph(geometry) {
@@ -115,16 +114,6 @@ export class SkillVFX {
     return mesh;
   }
 
-  #createShield(color) {
-    const mesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.05, 2),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, wireframe: false }),
-    );
-    mesh.visible = false;
-    mesh.renderOrder = 2;
-    return mesh;
-  }
-
   #flame(position, color, spread, size = 0.3, light = 0xffe2a0) {
     this.#p.set(position.x + (Math.random() - 0.5) * spread, position.y + 0.1 + Math.random() * 0.5, position.z + (Math.random() - 0.5) * spread);
     this.#v.set((Math.random() - 0.5) * 0.8, 1.6 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8);
@@ -160,15 +149,13 @@ export class SkillVFX {
     if (attack?.charging && attack.chargeTime > 0) {
       for (let k = 0; k < bursts * (1 + attack.chargeRatio * 3); k++) this.#flame(view.position, glow, 0.8, 0.16 + attack.chargeRatio * 0.12, light);
     }
-    const shield = this.shields[this.views.indexOf(view)];
-    shield.visible = character.isAlive && character.status.shield > 0;
-    if (shield.visible) shield.position.copy(view.position).setY(view.position.y + 0.92);
 
     const warning = skill && attack.elapsed < skill.windup && (skill.kind === HIT_KIND.AREA || skill.kind === HIT_KIND.PROJECTILE);
     mesh.visible = !!warning;
     if (warning) this.#placeTelegraph(mesh, view, skill, attack.elapsed / skill.windup, glow);
     if (!skill || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return;
-    for (let k = 0; k < bursts * 3; k++) this.#flame(view.position, glow, skill.radius && !warning ? skill.radius * 1.6 : 0.9, 0.3, light);
+    const { density = 1, color = glow, light: tint = light } = skill.fx ?? {};
+    for (let k = 0; k < bursts * 3 * density; k++) this.#flame(view.position, color, skill.radius && !warning ? skill.radius * 1.6 : 0.9, 0.3, tint);
   }
 
   #placeTelegraph(mesh, view, skill, progress, glow) {

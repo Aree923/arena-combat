@@ -1,11 +1,11 @@
 import { ENERGY } from '../config/balanceConfig.js';
 import { SKILLS } from './skillDefinitions.js';
 
-export const SKILL_SLOTS = Object.freeze(['skill1', 'ultimate']);
+export const SKILL_SLOTS = Object.freeze(['skill1', 'skill2', 'ultimate']);
 
 /** 技能的使用條件、冷卻與大招能量。玩家與 AI 各持有一份，規則相同。 */
 export class SkillManager {
-  /** @param {{skill1:string, ultimate:string}} skillIds */
+  /** @param {{skill1:string, skill2:string, ultimate:string}} skillIds */
   constructor(skillIds, cooldowns) {
     this.cooldowns = cooldowns;
     this.energy = 0;

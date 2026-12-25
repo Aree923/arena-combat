@@ -5,7 +5,7 @@ const read = (page) =>
   page.evaluate(() => {
     const { state, session, scene, input } = window.__arena;
     const { player, enemy, elapsed, report } = session.simulation;
-    const pick = (c) => ({ hp: c.hp, state: c.state.current, ...c.position });
+    const pick = (c) => ({ hp: c.hp, maxHp: c.stats.maxHp, state: c.state.current, ...c.position });
     return {
       flow: state.current, elapsed, report, player: pick(player), enemy: pick(enemy),
       ai: session.ai?.state, locked: !!session.lockOn.target, pointerLocked: input.isLocked,
@@ -63,14 +63,14 @@ test('從主選單進入戰鬥，以四段連擊擊敗 AI，看到結算並重�
   const end = await read(page);
   expect(end.flow).toBe('VICTORY');
   expect(end.enemy.hp).toBe(0);
-  expect(end.report.damageDealt).toBe(4500);
+  expect(end.report.damageDealt).toBeGreaterThanOrEqual(end.enemy.maxHp); // 對手可能回血
   await expect(page.getByRole('heading', { name: '勝利' })).toBeVisible();
 
   await page.getByRole('button', { name: '再戰一場' }).click();
   const again = await read(page);
   expect(again.flow).toBe('BATTLE');
-  expect(again.player.hp).toBe(4500);
-  expect(again.enemy.hp).toBe(4500);
+  expect(again.player.hp).toBe(again.player.maxHp);
+  expect(again.enemy.hp).toBe(again.enemy.maxHp);
   expect(again.elapsed).toBeLessThan(1);
   expect(again.report.damageDealt).toBe(0);
 });
@@ -146,7 +146,7 @@ test('結算後可以更換角色再開戰', async ({ page }) => {
   expect(await page.evaluate(() => window.__arena.session.simulation.player.weapon.id)).toBe('greatsword');
 });
 
-test('72 種組合都能建立、渲染並使出普攻、重攻擊、技能與大招', async ({ page }) => {
+test('72 種組合都能建立、渲染並使出普攻、重攻擊、兩個技能與大招', async ({ page }) => {
   await start(page);
   const failures = await page.evaluate(async () => {
     const g = window.__arena;
@@ -164,7 +164,7 @@ test('72 種組合都能建立、渲染並使出普攻、重攻擊、技能與�
       const seen = new Set();
       simulation.events.on('skillStarted', ({ skill }) => seen.add(skill.slot));
       simulation.events.on('attackStarted', ({ attack }) => seen.add(attack.def.heavy ? 'heavy' : 'attack'));
-      for (const slot of ['attack', 'heavy', 'skill1', 'ultimate']) {
+      for (const slot of ['attack', 'heavy', 'skill1', 'skill2', 'ultimate']) {
         player.skills.gainEnergy(100);
         player.command[slot] = true;
         for (let i = 0; i < 200 && !seen.has(slot); i++) simulation.step(1 / 60);
@@ -177,49 +177,111 @@ test('72 種組合都能建立、渲染並使出普攻、重攻擊、技能與�
       g.scene.renderer.render(g.scene.scene, g.scene.camera);
       const bones = Object.values(g.session.views[0].model.bones);
       const finite = bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x));
-      if (seen.size !== 4 || !finite) failed.push({ choice, seen: [...seen], finite });
+      if (seen.size !== 5 || !finite) failed.push({ choice, seen: [...seen], finite });
     }
     return { failed, count: all.length };
   });
   expect(failures).toEqual({ failed: [], count: 72 });
 });
 
-test('Q 施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {
+test('Q 與 E 可各自施放、各自冷卻；能量不足時 R 無效', async ({ page }) => {
   await start(page);
-  const ready = (slot) => page.evaluate((k) => window.__arena.session.simulation.player.skills.isReady(k), slot);
-  expect([await ready('skill1'), await ready('ultimate')]).toEqual([true, false]);
+  const ready = () => page.evaluate(() => {
+    const { skills } = window.__arena.session.simulation.player;
+    return { q: skills.isReady('skill1'), e: skills.isReady('skill2'), r: skills.isReady('ultimate') };
+  });
+  expect(await ready()).toEqual({ q: true, e: true, r: false });
   await page.keyboard.press('KeyR');
   await page.waitForTimeout(300);
   expect((await read(page)).player.state).not.toBe('Casting');
   await page.keyboard.press('KeyQ');
-  await expect.poll(() => ready('skill1')).toBe(false);
+  await expect.poll(async () => (await ready()).q).toBe(false);
+  expect((await ready()).e).toBe(true);
+  await expect.poll(async () => {
+    if ((await ready()).e) await page.keyboard.press('KeyE');
+    return (await ready()).e;
+  }).toBe(false);
   await expect(page.locator('.slot.skill1')).not.toHaveClass(/ready/);
+  await expect(page.locator('.slot.skill2')).not.toHaveClass(/ready/);
 });
 
-test('E 按住防禦、放開解除；右鍵按住蓄力、放開出手', async ({ page }) => {
+test('右鍵按住蓄力、放開出手', async ({ page }) => {
   await start(page);
-  const player = () => page.evaluate(() => {
-    const { state, attack } = window.__arena.session.simulation.player;
-    return { state: state.current, id: attack?.def.id, charge: attack?.chargeRatio ?? 0, charging: !!attack?.charging };
+  const attack = () => page.evaluate(() => {
+    const { attack: a } = window.__arena.session.simulation.player;
+    return { charge: a?.chargeRatio ?? 0, charging: !!a?.charging };
   });
-  await page.keyboard.down('KeyE');
-  await expect.poll(async () => (await player()).state, { intervals: [20] }).toBe('Guarding');
-  await page.keyboard.up('KeyE');
-  await expect.poll(async () => (await player()).state, { intervals: [20] }).not.toBe('Guarding');
   await page.mouse.down({ button: 'right' });
-  await expect.poll(async () => (await player()).charge, { intervals: [20] }).toBeGreaterThan(0.1);
+  await expect.poll(async () => (await attack()).charge, { intervals: [20] }).toBeGreaterThan(0.1);
   await page.mouse.up({ button: 'right' });
-  await expect.poll(async () => (await player()).charging, { intervals: [10] }).toBe(false);
+  await expect.poll(async () => (await attack()).charging, { intervals: [10] }).toBe(false);
 });
 
-test('焰心・阿爾：選擇畫面標示專屬技能，Q 會附刃並顯示熱能', async ({ page }) => {
+test('介面與操作說明沒有任何防禦字樣，E 標示為技能二', async ({ page }) => {
+  const clean = async () => expect(await page.evaluate(() => document.body.textContent)).not.toMatch(/防禦|格擋|護盾|破防|彈開/);
+  await clean();
+  await start(page);
+  await clean();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.dialog .keys')).toContainText('技能二');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const box = await page.locator('.dialog .keys').boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(720);
+});
+
+test('焰心・阿爾：以鍵鼠完成連段、閃避、Q、E、R', async ({ page }) => {
   await page.getByRole('radio', { name: '男性' }).check();
   await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
-  await expect(page.locator('.tag')).toHaveText('專屬技能');
+  await expect(page.locator('.tag')).toHaveText('專屬設計');
   await start(page);
   await expect(page.locator('.resource-row')).toContainText('熱能');
-  await page.keyboard.press('KeyQ');
-  await expect(page.locator('.player .chips')).toContainText('焰心附刃');
+  await page.evaluate(() => {
+    window.__seen = new Set();
+    const { events, player, enemy } = window.__arena.session.simulation;
+    enemy.hp = player.hp = 1e6; // 只延長戰鬥，操作仍由鍵鼠完成
+    events.on('attackStarted', (e) => e.character === player && window.__seen.add(e.attack.def.id));
+    events.on('skillStarted', (e) => e.character === player && window.__seen.add(e.skill.id));
+    events.on('dodged', (e) => e.character === player && window.__seen.add('dodge'));
+  });
+  const wanted = ['alder_1', 'alder_2', 'alder_3', 'alder_4', 'alder_5', 'dodge', 'ember_edge', 'ember_rush', 'blazing_domain'];
+  const seen = () => page.evaluate(() => [...window.__seen]);
+  await page.keyboard.down('KeyW');
+  let step = 0;
+  await expect.poll(async () => {
+    const s = await read(page);
+    const done = await seen();
+    if (s.distance < 2.4) await page.mouse.click(480, 270);
+    step += 1;
+    if (step % 25 === 0 && !done.includes('ember_edge')) await page.keyboard.press('KeyQ');
+    if (step % 25 === 8 && !done.includes('ember_rush')) await page.keyboard.press('KeyE');
+    if (step % 25 === 16) await page.keyboard.press('KeyR');
+    if (!done.includes('dodge') && step % 25 === 20) await page.keyboard.press('Space');
+    return wanted.filter((id) => !done.includes(id));
+  }, { timeout: 200_000, intervals: [50] }).toEqual([]);
+});
+
+test('音效：每個配方都真的發出聲音且不破音；音量可調並記住', async ({ page }) => {
+  const report = await page.evaluate(async () => {
+    const { SOUNDS, playRecipe } = window.__arenaTools;
+    const bad = [];
+    for (const [name, recipe] of Object.entries(SOUNDS)) {
+      const context = new OfflineAudioContext(1, 44100 * 1.5, 44100);
+      playRecipe(context, context.destination, recipe, { when: 0 });
+      const data = (await context.startRendering()).getChannelData(0);
+      let peak = 0;
+      for (const v of data) peak = Math.max(peak, Math.abs(v));
+      if (!(peak > 0.02 && peak < 1.5)) bad.push([name, peak]);
+    }
+    return { bad, count: Object.keys(SOUNDS).length };
+  });
+  expect(report.bad).toEqual([]);
+  expect(report.count).toBeGreaterThan(30);
+  await start(page);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('音量').fill('0.25');
+  expect(await page.evaluate(() => window.__arena.audio.volume)).toBe(0.25);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => window.__arena?.audio.volume)).toBe(0.25);
 });
 
 test('Esc 暫停時模擬完全停止，繼續後恢復', async ({ page }) => {

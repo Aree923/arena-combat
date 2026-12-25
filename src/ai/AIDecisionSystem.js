@@ -54,7 +54,8 @@ export class AIDecisionSystem {
     const holdUltimate = this.profile.savesUltimate && !this.#targetIsVulnerable;
     const usable = (slot) => skills.isReady(slot) && this.#inRange(slot, distance);
     if (!holdUltimate && usable('ultimate')) return 'ultimate';
-    return usable('skill1') && this.#worthSpending('skill1') ? 'skill1' : null;
+    const options = ['skill1', 'skill2'].filter((slot) => usable(slot) && this.#worthSpending(slot));
+    return options.length ? options[Math.floor(this.random() * options.length)] : null;
   }
 
   /** 消耗型技能：懂得資源管理的 AI 會等資源累積過半 */
@@ -64,22 +65,17 @@ export class AIDecisionSystem {
     return !this.chance(this.profile.resourceSense);
   }
 
-  /** 應對攻擊時防禦或閃避；不能閃避時一律防禦 */
-  prefersGuard() {
-    return !this.character.canDodge || this.chance(this.profile.guardChance);
-  }
-
   /**
    * 是否改用重攻擊；回傳蓄力秒數，不用則為 null。
-   * 對手防禦或硬直時最適合蓄力：前者會被削破韌性，後者來不及躲。
+   * 對手失衡時來不及躲，最適合蓄滿。
    */
   considerHeavy() {
     const { target, profile, character } = this;
     const stunned = target.state.is(C.STUNNED);
-    const chance = target.isGuarding || stunned ? 0.25 + profile.resourceSense * 0.5 : profile.heavyChance;
+    const chance = stunned ? 0.25 + profile.resourceSense * 0.5 : profile.heavyChance;
     if (!this.chance(chance)) return null;
     const wantsBurst = character.resource.canSpend(BURST_COST) && this.chance(profile.resourceSense);
-    return stunned || wantsBurst ? 2 : this.between(target.isGuarding ? [0.3, 0.7] : [0, 0.4]);
+    return stunned || wantsBurst ? 2 : this.between([0, 0.4]);
   }
 
   #inRange(slot, distance) {
@@ -100,15 +96,18 @@ export class AIDecisionSystem {
   comboSkill(distance) {
     const { skills } = this.character;
     if (!this.chance(this.profile.comboSkillChance)) return null;
-    const { kind, ai } = skills.skills.skill1;
-    if (!skills.isReady('skill1') || kind === HIT_KIND.SELF) return null;
-    // 連段後雙方貼近，突進與投射類不必顧慮最短距離
-    return this.#inRange('skill1', kind === HIT_KIND.AREA ? distance : Math.max(distance, ai[0])) ? 'skill1' : null;
+    const options = ['skill1', 'skill2'].filter((slot) => {
+      const { kind, ai } = skills.skills[slot];
+      if (!skills.isReady(slot) || kind === HIT_KIND.SELF) return false;
+      // 連段後雙方貼近，突進與投射類不必顧慮最短距離
+      return this.#inRange(slot, kind === HIT_KIND.AREA ? distance : Math.max(distance, ai[0]));
+    });
+    return options.length ? options[Math.floor(this.random() * options.length)] : null;
   }
 
   /**
    * 抓空檔：玩家進入後搖或原地蓄力時判斷一次，經過反應時間後才出手。
-   * @returns {'attack'|'skill1'|null}
+   * @returns {'attack'|'skill1'|'skill2'|null}
    */
   considerOpening(dt, distance) {
     const { attack } = this.target;
@@ -126,7 +125,7 @@ export class AIDecisionSystem {
     this.#opening = null;
     if (seen !== attack || seen.duration - seen.elapsed < MIN_OPENING) return null;
     if (distance < this.character.weapon.preferredRange + 1.3) return 'attack';
-    return this.character.skills.isReady('skill1') && this.#inRange('skill1', distance) ? 'skill1' : null;
+    return ['skill1', 'skill2'].find((slot) => this.character.skills.isReady(slot) && this.#inRange(slot, distance)) ?? null;
   }
 
   /** 處於劣勢且沒有脫身可用時，拉開距離等韌性與冷卻回復 */

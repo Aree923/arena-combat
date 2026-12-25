@@ -1,21 +1,21 @@
-import { DASH_ATTACK, DODGE, ESCAPE, GUARD, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
+import { DASH_ATTACK, ESCAPE, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
 import { PHYSICS } from '../config/gameConfig.js';
 import { BURSTS, BURST_COST } from '../elements/elementDefinitions.js';
 import { ElementResource } from '../combat/ElementResource.js';
 import { AttackAction, ATTACK_PHASE } from '../combat/AttackAction.js';
 import { CooldownManager } from '../combat/CooldownManager.js';
 import { COMBAT_STATE as C, CombatStateMachine } from '../combat/CombatState.js';
-import { clamp, turnTowards, wrapAngle, yawOf } from '../core/math.js';
+import { clamp, turnTowards, yawOf } from '../core/math.js';
 import { SKILL_SLOTS, SkillManager } from '../skills/SkillManager.js';
 import { StatusEffects } from '../combat/StatusEffectSystem.js';
 import { getWeapon } from '../weapons/weaponDefinitions.js';
 
 /**
  * 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。
- * heavy 為起手，heavyHold 為持續按住（蓄力）；guard 為按住防禦。
+ * heavy 為起手，heavyHold 為持續按住（蓄力）。
  */
 export const createCommand = () => ({
-  moveX: 0, moveZ: 0, faceYaw: null, attack: false, heavy: false, heavyHold: false, guard: false, dodge: false, skill1: false, ultimate: false,
+  moveX: 0, moveZ: 0, faceYaw: null, attack: false, heavy: false, heavyHold: false, dodge: false, skill1: false, skill2: false, ultimate: false,
 });
 
 /**
@@ -26,7 +26,10 @@ export class Character {
   constructor({ id, config, spawn, events }) {
     this.id = id;
     this.config = config;
-    this.weapon = getWeapon(config.weapon);
+    // 角色可用自己的連段取代武器的標準連段
+    const weapon = getWeapon(config.weapon);
+    this.weapon = config.combo ? { ...weapon, attacks: config.combo } : weapon;
+    this.dodge = config.dodge;
     this.stats = { ...config.stats, moveSpeed: config.stats.moveSpeed * this.weapon.moveSpeed };
     /** 外力位移（公尺/秒），每步由戰鬥系統寫入、移動後清除 */
     this.push = { x: 0, z: 0 };
@@ -70,14 +73,14 @@ export class Character {
     return this.cooldowns.remaining('dodge');
   }
 
-  /** 被擊退或破防後的恢復保護（與閃避無敵分開計算） */
+  /** 被擊退或失衡後的恢復保護（與閃避無敵分開計算） */
   get isProtected() {
     return this.protection > 0;
   }
 
   get isInvulnerable() {
     const t = this.state.time;
-    return this.state.is(C.DODGING) && t >= DODGE.invulnerableFrom && t <= DODGE.invulnerableTo;
+    return this.state.is(C.DODGING) && t >= this.dodge.invulnerableFrom && t <= this.dodge.invulnerableTo;
   }
 
   get forward() {
@@ -85,21 +88,7 @@ export class Character {
   }
 
   get canAct() {
-    return this.grounded && this.state.is(C.IDLE, C.MOVING, C.GUARDING);
-  }
-
-  get isGuarding() {
-    return this.state.is(C.GUARDING);
-  }
-
-  get isPerfectGuard() {
-    return this.isGuarding && this.state.time <= GUARD.perfectWindow;
-  }
-
-  /** 是否擋得下來自 direction（攻擊行進方向）的攻擊 */
-  guards(direction) {
-    if (!this.isGuarding) return false;
-    return Math.abs(wrapAngle(yawOf(-direction.x, -direction.z) - this.yaw)) <= GUARD.arc / 2;
+    return this.grounded && this.state.is(C.IDLE, C.MOVING);
   }
 
   /** 可以起手，或正處於可接續下一段的後搖 */
@@ -156,7 +145,7 @@ export class Character {
       if (this.comboTimer === 0) this.comboIndex = 0;
     }
     this.poiseDelay = Math.max(0, this.poiseDelay - dt);
-    if (this.poiseDelay === 0 && !this.isGuarding) this.poise = Math.min(POISE.max, this.poise + POISE.regenPerSecond * dt);
+    if (this.poiseDelay === 0) this.poise = Math.min(POISE.max, this.poise + POISE.regenPerSecond * dt);
   }
 
   #resetCombo() {
@@ -171,20 +160,6 @@ export class Character {
     else if (slot) this.#startSkill(slot);
     else if (command.heavy && this.canAttack) this.#startHeavy();
     else if (command.attack && this.canAttack) this.#startAttack();
-    else this.#updateGuard(command.guard);
-  }
-
-  #updateGuard(wants) {
-    if (this.isGuarding && !wants) {
-      this.cooldowns.start('guard', GUARD.cooldown);
-      this.state.change(C.IDLE);
-    } else if (wants && !this.isGuarding && this.cooldowns.isReady('guard')) {
-      const free = this.canAct || (this.state.is(C.ATTACKING) && this.attack?.phase === ATTACK_PHASE.RECOVERY);
-      if (!free || !this.state.change(C.GUARDING)) return;
-      this.attack = null;
-      this.#resetCombo();
-      this.events.emit('guardRaised', { character: this });
-    }
   }
 
   #startHeavy() {
@@ -196,6 +171,7 @@ export class Character {
 
   /** 放開蓄力的瞬間：滿蓄力且資源足夠就觸發屬性爆發 */
   #releaseHeavy() {
+    this.events.emit('heavyReleased', { character: this });
     if (this.attack.chargeRatio < 1 || !this.resource.canSpend(BURST_COST)) return;
     this.resource.drain(BURST_COST);
     const burst = BURSTS[this.config.element];
@@ -244,7 +220,7 @@ export class Character {
     // 沒有方向輸入時向後閃避
     this.dodgeDirection =
       length > 0.01 ? { x: moveX / length, z: moveZ / length } : { x: -forward.x, z: -forward.z };
-    this.cooldowns.start('dodge', DODGE.cooldown);
+    this.cooldowns.start('dodge', this.dodge.cooldown);
     this.events.emit('dodged', { character: this });
   }
 
@@ -260,7 +236,7 @@ export class Character {
         this.attack = null;
         state.change(C.IDLE);
       }
-    } else if (state.is(C.DODGING) && state.time >= DODGE.duration) {
+    } else if (state.is(C.DODGING) && state.time >= this.dodge.duration) {
       this.dashTimer = DASH_ATTACK.window;
       state.change(C.IDLE);
     } else if (state.is(C.HIT) && state.time >= HIT_REACTIONS[this.reaction].duration) {
@@ -281,7 +257,7 @@ export class Character {
   #updateFacing(dt) {
     const { state, command } = this;
     const steering =
-      state.is(C.IDLE, C.MOVING, C.GUARDING) || (this.attack &&
+      state.is(C.IDLE, C.MOVING) || (this.attack &&
         (this.attack.phase === ATTACK_PHASE.WINDUP ||
           (this.attack.def.steerActive && this.attack.phase === ATTACK_PHASE.ACTIVE)));
     if (!steering) return;
@@ -295,9 +271,9 @@ export class Character {
   #updateHorizontalVelocity(dt) {
     const { state, velocity } = this;
     if (state.is(C.DODGING)) {
-      // 線性減速，積分後的總位移等於 DODGE.distance
-      const progress = clamp(state.time / DODGE.duration, 0, 1);
-      const speed = ((2 * DODGE.distance) / DODGE.duration) * (1 - progress);
+      // 線性減速，積分後的總位移等於 dodge.distance
+      const progress = clamp(state.time / this.dodge.duration, 0, 1);
+      const speed = ((2 * this.dodge.distance) / this.dodge.duration) * (1 - progress);
       velocity.x = this.dodgeDirection.x * speed;
       velocity.z = this.dodgeDirection.z * speed;
       return;
@@ -327,7 +303,7 @@ export class Character {
       velocity.z = forward.z * speed;
       return;
     }
-    this.#accelerate(dt, this.isGuarding ? GUARD.moveScale : 1);
+    this.#accelerate(dt, 1);
   }
 
   #accelerate(dt, factor) {
@@ -356,12 +332,12 @@ export class Character {
 
   /**
    * 只應由 CombatSystem 呼叫。
-   * @returns {boolean} 這一擊是否造成破防
+   * @returns {boolean} 這一擊是否造成失衡
    */
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(0, this.hp - damage);
-    if (this.hp > 0 && (this.attack?.hasArmor || (this.status.hasArmor && !this.state.is(C.HIT, C.STUNNED)))) return false; // 霸體：只受傷，不中斷
+    if (this.hp > 0 && this.attack?.hasArmor) return false; // 霸體：只受傷，不中斷
     // 擊退途中被追打只受傷：若重設反應，恢復保護會失效而形成無限連段
     if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
     this.attack = null;
@@ -385,28 +361,6 @@ export class Character {
       return false;
     }
     this.poise = POISE.max;
-    this.state.change(C.STUNNED);
-    return true;
-  }
-
-  /**
-   * 防禦成功：扣少量 HP，以韌性承受；韌性歸零則破防。
-   * @returns {boolean} 是否破防
-   */
-  receiveBlock({ damage, direction, poise, perfect }) {
-    if (perfect) return false;
-    this.hp = Math.max(0, this.hp - damage);
-    if (this.hp <= 0) {
-      this.#die();
-      return false;
-    }
-    this.velocity.x = direction.x * GUARD.pushback;
-    this.velocity.z = direction.z * GUARD.pushback;
-    this.poiseDelay = POISE.regenDelay;
-    this.poise = Math.max(0, this.poise - poise * GUARD.poiseCost);
-    if (this.poise > 0) return false;
-    this.poise = POISE.max;
-    this.reaction = 'heavy';
     this.state.change(C.STUNNED);
     return true;
   }

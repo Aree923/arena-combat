@@ -7,7 +7,7 @@ const PROJECTILE_REACT_TIME = 0.19; // 投射物抵達前多久察覺
 const DODGE_LEAD = 0.1; // 在攻擊生效前多久閃避
 
 /**
- * 判斷「現在該不該應對攻擊」（閃避或防禦由 AIDecisionSystem 決定）。只使用玩家也看得到的資訊（對手動作、投射物、地面火焰），
+ * 判斷「現在該不該閃避」。只使用玩家也看得到的資訊（對手動作、投射物、地面火焰），
  * 且必須經過反應時間；每次攻擊只擲骰一次，不會反覆重試直到成功。
  */
 export class ThreatSensor {
@@ -23,7 +23,7 @@ export class ThreatSensor {
     return def.range + (def.lunge ?? 0) + (def.dash ?? 0) + 0.4;
   }
 
-  /** @returns {boolean} 本步是否應該應對 */
+  /** @returns {boolean} 本步是否應該閃避 */
   update(dt) {
     this.#noticeAttack();
     this.#noticeProjectiles();

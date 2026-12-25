@@ -6,7 +6,7 @@ const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
 /**
  * 被動技能。每個被動是一組事件掛勾，由 PassiveSystem 呼叫：
  *   onHit({ owner, target, def, hazards })
- *   onHurt / onEvade / onBlock({ owner })
+ *   onHurt / onEvade / onDodge({ owner, hazards })
  *   update({ owner, dt })
  * 只能透過角色與戰場的公開方法作用，不改動核心戰鬥程式。
  */
@@ -27,6 +27,10 @@ const PASSIVES = {
       },
       onHurt() {
         chain = 0;
+      },
+      /** 閃避特色「焰步」：起步處留下火焰 */
+      onDodge({ owner, hazards }) {
+        hazards.spawnZone(owner, SKILLS.ember_step, owner.position);
       },
       update({ dt }) {
         timer = Math.max(0, timer - dt);
@@ -55,13 +59,9 @@ export class PassiveSystem {
     events.on('evaded', ({ target }) => {
       const t = of(target);
       t.owner.resource.gain(t.rules.evade ?? 0);
-      t.passive.onEvade?.({ owner: target });
+      t.passive.onEvade?.({ owner: target, hazards });
     });
-    events.on('blocked', ({ target, perfect }) => {
-      const t = of(target);
-      t.owner.resource.gain((t.rules.block ?? 0) * (perfect ? 2 : 1));
-      t.passive.onBlock?.({ owner: target, perfect });
-    });
+    events.on('dodged', ({ character }) => of(character).passive.onDodge?.({ owner: character, hazards }));
   }
 
   #hitGain({ owner, rules }, def) {

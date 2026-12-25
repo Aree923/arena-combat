@@ -1,6 +1,6 @@
-import { ELEMENTS, genericSkills, getElement } from '../elements/elementDefinitions.js';
+import { ELEMENTS, ELEMENT_DODGE, genericSkills, getElement } from '../elements/elementDefinitions.js';
 import { WEAPONS, getWeapon } from '../weapons/weaponDefinitions.js';
-import { BASE_STATS } from '../config/balanceConfig.js';
+import { BASE_STATS, DODGE } from '../config/balanceConfig.js';
 import { CHARACTER_DATABASE } from './characterDatabase.js';
 
 export const GENDERS = Object.freeze({
@@ -41,6 +41,21 @@ function createAppearance(gender, element, rival, mirror, look) {
   return Object.freeze({ ...base, ...RIVAL, ...(mirror && MIRROR_GLOW), blade: 0xdfe8ff, hairStyle: gender === 'male' ? 'short' : 'bob' });
 }
 
+/** 武器重量對閃避的影響 */
+const WEAPON_DODGE = Object.freeze({
+  sword: {}, bow: {}, pistol: { distance: 1.05 },
+  daggers: { cooldown: 0.8, distance: 1.05 }, greatsword: { cooldown: 1.15, distance: 0.95 }, axe: { cooldown: 1.1 },
+});
+
+/** 閃避參數：基準 → 屬性特色 → 武器重量；專屬角色可再完全覆寫 */
+function createDodge(elementId, weaponId, own) {
+  const base = { ...DODGE, ...ELEMENT_DODGE[elementId] };
+  const scale = WEAPON_DODGE[weaponId];
+  return Object.freeze({
+    ...base, distance: base.distance * (scale.distance ?? 1), cooldown: base.cooldown * (scale.cooldown ?? 1), ...own,
+  });
+}
+
 /**
  * 角色工廠。資料庫有收錄的角色使用專屬技能、被動與能力值；
  * 其餘組合以屬性通用技能組成（exclusive: false），仍可完整遊玩。
@@ -60,7 +75,9 @@ export function createCharacterConfig({ gender, element: elementId, weapon: weap
     role: entry?.role ?? `${element.role}・${weapon.role}`,
     playstyle: entry?.playstyle ?? null,
     passive: entry?.passive ?? null,
-    skills: entry?.skills ?? genericSkills(elementId, weaponId),
+    skills: entry?.skills ?? genericSkills(elementId),
+    combo: entry?.combo ?? null,
+    dodge: createDodge(elementId, weaponId, entry?.dodge),
     stats: Object.freeze({ ...BASE_STATS, ...entry?.stats }),
     appearance: createAppearance(gender, element, rival, mirror, entry?.look),
   });

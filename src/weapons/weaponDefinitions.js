@@ -85,14 +85,14 @@ export const WEAPONS = Object.freeze({
   daggers: Object.freeze({
     id: 'daggers', name: '雙匕首', role: '高速', summary: '五段快速連擊，移動最快；單擊輕、距離短。',
     preferredRange: 1.5, comboWindow: 0.25, moveSpeed: 1.14,
-    heavy: heavyAttack({ id: 'daggers_heavy', animation: 'dagger5', swing: THRUST, multiplier: 1.25, windup: 0.3, active: 0.14, recovery: 0.4, range: 2, arc: degrees(90), dash: 2.4, poise: 34 }),
-    dash: dashAttack({ id: 'daggers_dash', animation: 'dagger5', multiplier: 1.0, windup: 0.08, dash: 2, range: 2, chainAfter: 0.05 }),
+    heavy: heavyAttack({ id: 'daggers_heavy', animation: 'dagger5', swing: THRUST, multiplier: 1.40, windup: 0.3, active: 0.14, recovery: 0.4, range: 2, arc: degrees(90), dash: 2.4, poise: 34 }),
+    dash: dashAttack({ id: 'daggers_dash', animation: 'dagger5', multiplier: 1.12, windup: 0.08, dash: 2, range: 2, chainAfter: 0.05 }),
     attacks: Object.freeze([
-      melee({ id: 'daggers_1', animation: 'attack1', multiplier: 0.56, windup: 0.11, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
-      melee({ id: 'daggers_2', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.56, windup: 0.1, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
-      melee({ id: 'daggers_3', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 0.61, windup: 0.1, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
-      melee({ id: 'daggers_4', animation: 'dagger4', multiplier: 0.61, windup: 0.1, active: 0.08, recovery: 0.22, chainAfter: 0.05, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
-      melee({ id: 'daggers_5', animation: 'dagger5', swing: THRUST, multiplier: 1.4, windup: 0.18, active: 0.1, recovery: 0.4, chainAfter: null, range: 2.1, arc: degrees(80), reaction: 'knockback', knockback: 9, poise: 25, lunge: 1.2 }),
+      melee({ id: 'daggers_1', animation: 'attack1', multiplier: 0.63, windup: 0.11, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
+      melee({ id: 'daggers_2', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.63, windup: 0.1, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
+      melee({ id: 'daggers_3', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 0.68, windup: 0.1, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
+      melee({ id: 'daggers_4', animation: 'dagger4', multiplier: 0.68, windup: 0.1, active: 0.08, recovery: 0.22, chainAfter: 0.05, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
+      melee({ id: 'daggers_5', animation: 'dagger5', swing: THRUST, multiplier: 1.57, windup: 0.18, active: 0.1, recovery: 0.4, chainAfter: null, range: 2.1, arc: degrees(80), reaction: 'knockback', knockback: 9, poise: 25, lunge: 1.2 }),
     ]),
   }),
   axe: Object.freeze({
@@ -120,11 +120,11 @@ export const WEAPONS = Object.freeze({
   pistol: Object.freeze({
     id: 'pistol', name: '手槍', role: '中距', summary: '四連射，子彈極快；單發輕，射程中等。',
     preferredRange: 6, keepDistance: 4.8, comboWindow: 0.3, moveSpeed: 0.92,
-    heavy: heavyShot({ id: 'pistol_heavy', animation: 'pistol1', multiplier: 1.15, windup: 0.42, active: 0.05, recovery: 0.46, poise: 34, projectile: { style: 'bullet', speed: 40, range: 14, halfWidth: 0.3 } }),
-    dash: shot({ id: 'pistol_dash', animation: 'pistol1', multiplier: 0.5, windup: 0.08, active: 0.05, recovery: 0.24, projectile: { style: 'bullet', speed: 38, range: 11 } }),
+    heavy: heavyShot({ id: 'pistol_heavy', animation: 'pistol1', multiplier: 1.01, windup: 0.42, active: 0.05, recovery: 0.46, poise: 34, projectile: { style: 'bullet', speed: 40, range: 14, halfWidth: 0.3 } }),
+    dash: shot({ id: 'pistol_dash', animation: 'pistol1', multiplier: 0.44, windup: 0.08, active: 0.05, recovery: 0.24, projectile: { style: 'bullet', speed: 38, range: 11 } }),
     attacks: Object.freeze([
-      ...[1, 2, 3].map((n) => shot({ id: `pistol_${n}`, animation: 'pistol1', multiplier: 0.22, windup: n === 1 ? 0.18 : 0.1, active: 0.05, recovery: 0.26, chainAfter: 0.07, knockback: 1.2, projectile: { style: 'bullet', speed: 38, range: 11 } })),
-      shot({ id: 'pistol_4', animation: 'pistol1', multiplier: 0.71, windup: 0.26, active: 0.05, recovery: 0.55, chainAfter: null, reaction: 'heavy', knockback: 6, poise: 22, projectile: { style: 'bullet', speed: 38, range: 12, halfWidth: 0.2 } }),
+      ...[1, 2, 3].map((n) => shot({ id: `pistol_${n}`, animation: 'pistol1', multiplier: 0.19, windup: n === 1 ? 0.18 : 0.1, active: 0.05, recovery: 0.26, chainAfter: 0.07, knockback: 1.2, projectile: { style: 'bullet', speed: 38, range: 11 } })),
+      shot({ id: 'pistol_4', animation: 'pistol1', multiplier: 0.62, windup: 0.26, active: 0.05, recovery: 0.55, chainAfter: null, reaction: 'heavy', knockback: 6, poise: 22, projectile: { style: 'bullet', speed: 38, range: 12, halfWidth: 0.2 } }),
     ]),
   }),
 });

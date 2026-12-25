@@ -83,10 +83,10 @@ export class CharacterSelect {
   /** 由 Game 在建立預覽後告知目前角色 */
   setCharacter(config) {
     this.name.textContent = config.name;
-    this.tag.textContent = config.exclusive ? '專屬技能' : '通用技能・專屬技能開發中';
+    this.tag.textContent = config.exclusive ? '專屬設計' : '屬性通用技能・專屬設計開發中';
     this.tag.classList.toggle('done', config.exclusive);
     if (config.playstyle) this.elementLine.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
-    const rows = [['Q', SKILLS[config.skills.skill1].name], ['R', SKILLS[config.skills.ultimate].name]];
+    const rows = [['Q', SKILLS[config.skills.skill1].name], ['E', SKILLS[config.skills.skill2].name], ['R', SKILLS[config.skills.ultimate].name], ['閃避', config.dodge.name]];
     if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
     this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
   }
