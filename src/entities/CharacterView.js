@@ -11,7 +11,7 @@ export class CharacterView {
 
   constructor(character, scene) {
     this.character = character;
-    this.model = createCharacterModel(character.config.appearance);
+    this.model = createCharacterModel(character.config.appearance, character.weapon.id);
     this.animation = new AnimationController(this.model, character);
     /** 內插後的畫面位置，供鏡頭與 UI 使用 */
     this.position = new THREE.Vector3();

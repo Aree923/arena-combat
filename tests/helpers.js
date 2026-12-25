@@ -1,5 +1,5 @@
 import { BattleSimulation } from '../src/combat/BattleSimulation.js';
-import { CHARACTERS } from '../src/config/characterConfig.js';
+import { DEFAULT_CHOICE, createCharacterConfig } from '../src/config/characterConfig.js';
 import { TIME } from '../src/config/gameConfig.js';
 import { AIController } from '../src/controllers/AIController.js';
 import { DIFFICULTY } from '../src/ai/difficultyProfiles.js';
@@ -7,7 +7,11 @@ import { createRng } from '../src/core/math.js';
 import { createCommand } from '../src/entities/Character.js';
 
 export function createBattle(options = {}) {
-  return new BattleSimulation({ playerConfig: CHARACTERS.emberBlade, enemyConfig: CHARACTERS.duskWarden, ...options });
+  const { player = {}, enemy = {} } = options;
+  return new BattleSimulation({
+    playerConfig: createCharacterConfig({ ...DEFAULT_CHOICE, ...player }),
+    enemyConfig: createCharacterConfig({ ...DEFAULT_CHOICE, ...enemy, rival: true }),
+  });
 }
 
 export function run(sim, seconds, onStep) {

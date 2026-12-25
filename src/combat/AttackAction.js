@@ -14,8 +14,10 @@ export class AttackAction {
     this.elapsed = 0;
     this.hitIds = new Set();
     this.evadedIds = new Set();
-    /** 已放出的波數（投射物）或區域數 */
+    /** 已放出的波數（投射物、打擊） */
     this.releases = 0;
+    /** 多段命中目前的段次 */
+    this.round = 0;
   }
 
   get duration() {
@@ -29,6 +31,23 @@ export class AttackAction {
     if (this.elapsed < windup + active) return ATTACK_PHASE.ACTIVE;
     if (this.elapsed < this.duration) return ATTACK_PHASE.RECOVERY;
     return ATTACK_PHASE.DONE;
+  }
+
+  /** 多段命中：進入下一段時允許再次命中同一目標 */
+  advanceRound() {
+    const { multiHit, windup } = this.def;
+    if (!multiHit) return;
+    const round = Math.min(multiHit.count - 1, Math.floor((this.elapsed - windup) / multiHit.interval + 1e-6));
+    if (round <= this.round) return;
+    this.round = round;
+    this.hitIds.clear();
+    this.evadedIds.clear();
+  }
+
+  /** 目前這一段的命中資料；最後一段之前套用 early 覆寫 */
+  get currentHit() {
+    const { multiHit, early } = this.def;
+    return multiHit && early && this.round < multiHit.count - 1 ? { ...this.def, ...early } : this.def;
   }
 
   /** 霸體：受擊不會中斷 */

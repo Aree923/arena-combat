@@ -90,7 +90,7 @@ describe('三種難度', () => {
     });
     sim.events.on('skillStarted', ({ character, skill }) => {
       if (character !== sim.enemy) return;
-      if (skill === SKILLS.fire_wave) expect(energy).toBe(ENERGY.max);
+      if (skill === SKILLS.fire_3) expect(energy).toBe(ENERGY.max);
       else spaced(skill.slot, skill.cooldown);
     });
     run(sim, 120, (i) => {

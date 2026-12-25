@@ -19,8 +19,10 @@ export class Character {
   constructor({ id, config, spawn, events }) {
     this.id = id;
     this.config = config;
-    this.stats = config.stats;
     this.weapon = getWeapon(config.weapon);
+    this.stats = { ...config.stats, moveSpeed: config.stats.moveSpeed * this.weapon.moveSpeed };
+    /** 外力位移（公尺/秒），每步由戰鬥系統寫入、移動後清除 */
+    this.push = { x: 0, z: 0 };
     this.events = events;
     this.spawn = spawn;
     this.body = { radius: PHYSICS.capsuleRadius, height: PHYSICS.capsuleHeight };
@@ -262,8 +264,9 @@ export class Character {
     const { command, velocity } = this;
     const length = Math.hypot(command.moveX, command.moveZ);
     const scale = length > 1 ? 1 / length : 1; // 斜向移動不會比較快
-    const goalX = command.moveX * scale * this.stats.moveSpeed;
-    const goalZ = command.moveZ * scale * this.stats.moveSpeed;
+    const speed = this.stats.moveSpeed * this.status.speedScale;
+    const goalX = command.moveX * scale * speed;
+    const goalZ = command.moveZ * scale * speed;
     let rate = length > 0.01 ? MOVEMENT.groundAccel : MOVEMENT.groundDecel;
     if (!this.grounded) rate = MOVEMENT.airAccel;
     const dx = goalX - velocity.x;
@@ -294,7 +297,7 @@ export class Character {
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(0, this.hp - damage);
-    if (this.hp > 0 && this.attack?.hasArmor) return false; // 霸體：只受傷，不中斷
+    if (this.hp > 0 && (this.attack?.hasArmor || (this.status.hasArmor && !this.state.is(C.HIT, C.STUNNED)))) return false; // 霸體：只受傷，不中斷
     // 擊退途中被追打只受傷：若重設反應，恢復保護會失效而形成無限連段
     if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
     this.attack = null;
@@ -320,6 +323,13 @@ export class Character {
     this.poise = POISE.max;
     this.state.change(C.STUNNED);
     return true;
+  }
+
+  /** @returns {number} 實際回復量 */
+  heal(amount) {
+    const before = this.hp;
+    this.hp = Math.min(this.stats.maxHp, this.hp + amount);
+    return this.hp - before;
   }
 
   /** 持續傷害：不影響動作，但可以致死 */

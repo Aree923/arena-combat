@@ -1,43 +1,84 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 
 /** 命中方式。每一種在 CombatSystem 有各自的判定。 */
-export const HIT_KIND = Object.freeze({ MELEE: 'melee', AREA: 'area', PROJECTILE: 'projectile' });
+export const HIT_KIND = Object.freeze({
+  MELEE: 'melee', // 身前扇形
+  AREA: 'area', // 以自身為中心
+  PROJECTILE: 'projectile',
+  STRIKE: 'strike', // 延遲落下的定點打擊
+  SELF: 'self', // 強化自身，不直接造成傷害
+});
 
 /**
  * 技能定義。沿用攻擊的三階段時間，因此與動畫、判定同步的方式完全相同。
- * 額外欄位：
+ *   ai           AI 考慮使用的距離範圍 [最近, 最遠]
  *   cooldown / energyCost  使用條件
- *   dash        有效時間內的突進距離
- *   radius      範圍技半徑
- *   projectile  投射物速度、寬度與最遠距離
- *   waves       投射物波數與間隔；每一波都會重新瞄準
- *   zone        施放後留在地面的持續區域
- *   armor       前搖與有效時間內受擊不會中斷（仍會受傷）
- *   status      命中附加的狀態
+ *   dash         有效時間內的突進距離
+ *   waves        重複放出投射物或打擊的次數與間隔；每次重新瞄準
+ *   multiHit     有效時間內的重複命中次數與間隔
+ *   early        最後一次之前的覆寫：若提早擊退，恢復保護會讓後面的段數失效
+ *   strike       落點（target 目標腳下 / forward 往前推進）、延遲與半徑
+ *   zone         持續區域；pull 為每秒牽引距離
+ *   buffs        施放時給自己的狀態
+ *   armor        前搖與有效時間內受擊不會中斷（仍會受傷）
+ *   status       命中附加的狀態
  */
-export const SKILLS = Object.freeze({
-  fire_dash: Object.freeze({
-    id: 'fire_dash', name: '焰突', slot: 'skill1', animation: 'skill1', kind: HIT_KIND.MELEE,
-    swing: SWING.THRUST, multiplier: 1.3, windup: 0.24, active: 0.22, recovery: 0.36, chainAfter: null,
-    range: 2.2, arc: 2.0, height: 1.9, reaction: 'heavy', knockback: 4, poise: 25,
-    lunge: 0, dash: 5, dodgeable: true, cooldown: 7, energyGain: 10, status: 'burn',
-  }),
-  fire_ring: Object.freeze({
-    id: 'fire_ring', name: '熾環', slot: 'skill2', animation: 'skill2', kind: HIT_KIND.AREA,
-    multiplier: 1.1, windup: 0.52, active: 0.1, recovery: 0.42, chainAfter: null,
-    radius: 3.4, height: 0.9, reaction: 'knockback', knockback: 9, poise: 35,
-    lunge: 0, dodgeable: true, cooldown: 12, energyGain: 10, status: 'burn',
-    zone: Object.freeze({ duration: 4, interval: 0.5, damage: 14, height: 0.8 }),
-  }),
-  fire_wave: Object.freeze({
-    id: 'fire_wave', name: '緋焰天墜', slot: 'ultimate', animation: 'ultimate', kind: HIT_KIND.PROJECTILE,
-    multiplier: 1.35, windup: 0.85, active: 0.9, recovery: 0.55, chainAfter: null,
-    range: 20, height: 2.4, reaction: 'knockback', knockback: 14, poise: 60,
-    lunge: 0, dodgeable: true, armor: true, cooldown: 1, energyCost: 100, energyGain: 0, status: 'burn',
-    // 三波間隔短於閃避冷卻：一次閃避躲不掉全部，要靠閃避的位移和時機配合
-    waves: Object.freeze({ count: 3, interval: 0.4 }), steerActive: true,
-    /** 最後一波之前的覆寫：若提早擊退，恢復保護會讓後面的波次失效 */
-    earlyWave: Object.freeze({ reaction: 'heavy', knockback: 3, poise: 15 }),
-    projectile: Object.freeze({ speed: 16, turnRate: 0.9, halfWidth: 1.9, thickness: 0.5, range: 20, spawnDistance: 0.9 }),
-  }),
+const skill = (slot, o) => Object.freeze({
+  slot, animation: o.id, chainAfter: null, height: 1.9, reaction: 'heavy', knockback: 4, poise: 25, lunge: 0,
+  dodgeable: true, energyGain: slot === 'ultimate' ? 0 : 10,
+  ...(slot === 'ultimate' && { energyCost: 100, cooldown: 1, armor: true }),
+  ...o,
 });
+const { MELEE, AREA, PROJECTILE, STRIKE, SELF } = HIT_KIND;
+const wave = (o) => Object.freeze({ style: 'wave', thickness: 0.5, range: 20, spawnDistance: 0.9, ...o });
+
+const FIRE = [
+  skill('skill1', { id: 'fire_1', name: '焰突', pose: 'dash', kind: MELEE, swing: SWING.THRUST, multiplier: 1.3, windup: 0.24, active: 0.22, recovery: 0.36, range: 2.2, arc: 2.0, dash: 5, cooldown: 7, status: 'burn', ai: [3, 6] }),
+  skill('skill2', { id: 'fire_2', name: '熾環', pose: 'ground', kind: AREA, multiplier: 1.1, windup: 0.52, active: 0.1, recovery: 0.42, radius: 3.4, height: 0.9, reaction: 'knockback', knockback: 9, poise: 35, cooldown: 12, status: 'burn', ai: [0, 2.8], zone: { duration: 4, interval: 0.5, damage: 14, height: 0.8 } }),
+  skill('ultimate', { id: 'fire_3', name: '緋焰天墜', pose: 'waves', kind: PROJECTILE, multiplier: 1.35, windup: 0.85, active: 0.9, recovery: 0.55, range: 20, height: 2.4, reaction: 'knockback', knockback: 14, poise: 60, status: 'burn', steerActive: true, ai: [1.5, 9],
+    waves: { count: 3, interval: 0.4 }, early: { reaction: 'heavy', knockback: 3, poise: 15 },
+    projectile: wave({ speed: 16, turnRate: 0.9, halfWidth: 1.9 }) }),
+];
+
+const WIND = [
+  skill('skill1', { id: 'wind_1', name: '裂空', pose: 'cast', kind: PROJECTILE, multiplier: 0.75, windup: 0.22, active: 0.26, recovery: 0.34, range: 14, height: 1.7, reaction: 'heavy', knockback: 5, poise: 14, steerActive: true, cooldown: 6, ai: [2.5, 10],
+    waves: { count: 2, interval: 0.2 }, early: { reaction: 'light', knockback: 1, poise: 8 },
+    projectile: wave({ style: 'blade', speed: 21, halfWidth: 1.0, range: 14 }) }),
+  skill('skill2', { id: 'wind_2', name: '御風', pose: 'self', kind: AREA, multiplier: 0.7, windup: 0.26, active: 0.1, recovery: 0.22, radius: 2.8, height: 1.9, reaction: 'knockback', knockback: 12, poise: 15, cooldown: 12, buffs: ['haste'], refreshDodge: true, ai: [0, 3.2] }),
+  skill('ultimate', { id: 'wind_3', name: '颶風之眼', pose: 'waves1', kind: STRIKE, multiplier: 2.4, windup: 0.7, active: 0.15, recovery: 0.5, height: 2.2, reaction: 'knockback', knockback: 13, poise: 60, ai: [0, 10],
+    strike: { place: 'target', delay: 2.6, radius: 3.6 },
+    zone: { place: 'target', radius: 4.6, duration: 2.6, interval: 0.3, damage: 25, height: 2.2, pull: 3.4 } }),
+];
+
+const THUNDER = [
+  skill('skill1', { id: 'thunder_1', name: '雷閃', pose: 'dash', kind: MELEE, swing: SWING.THRUST, multiplier: 1.25, windup: 0.16, active: 0.2, recovery: 0.36, range: 2.0, arc: 2.0, dash: 6.6, cooldown: 6.5, status: 'shock', ai: [3, 7.5] }),
+  skill('skill2', { id: 'thunder_2', name: '落雷', pose: 'cast', kind: STRIKE, multiplier: 1.35, windup: 0.3, active: 0.08, recovery: 0.34, height: 3, poise: 30, cooldown: 10, status: 'shock', ai: [1.5, 11], strike: { place: 'target', delay: 0.42, radius: 1.8 } }),
+  skill('ultimate', { id: 'thunder_3', name: '紫電連鎖', pose: 'waves1', kind: STRIKE, multiplier: 0.95, windup: 0.75, active: 1.4, recovery: 0.5, height: 3, reaction: 'knockback', knockback: 11, poise: 40, status: 'shock', ai: [0, 12],
+    waves: { count: 5, interval: 0.32 }, early: { reaction: 'heavy', knockback: 1.5, poise: 12 }, strike: { place: 'target', delay: 0.36, radius: 1.75 } }),
+];
+
+const WATER = [
+  skill('skill1', { id: 'water_1', name: '流彈', pose: 'cast', kind: PROJECTILE, multiplier: 1.15, windup: 0.3, active: 0.1, recovery: 0.36, range: 15, height: 1.7, status: 'soaked', cooldown: 6.5, ai: [2, 10], projectile: wave({ style: 'orb', speed: 13, turnRate: 1.3, halfWidth: 0.7, range: 15 }) }),
+  skill('skill2', { id: 'water_2', name: '水幕', pose: 'self', kind: SELF, windup: 0.3, active: 0.1, recovery: 0.25, cooldown: 15, buffs: ['shield', 'regen'], energyGain: 0, ai: [0, 12] }),
+  skill('ultimate', { id: 'water_3', name: '滄海雙潮', pose: 'waves', kind: PROJECTILE, multiplier: 1.7, windup: 0.85, active: 0.6, recovery: 0.55, height: 2.4, range: 20, reaction: 'knockback', knockback: 14, poise: 45, status: 'soaked', steerActive: true, ai: [1.5, 9],
+    waves: { count: 2, interval: 0.5 }, early: { reaction: 'heavy', knockback: 3, poise: 25 }, projectile: wave({ speed: 13, turnRate: 0.7, halfWidth: 3.0 }) }),
+];
+
+const EARTH = [
+  skill('skill1', { id: 'earth_1', name: '岩突', pose: 'ground', kind: STRIKE, multiplier: 1.7, windup: 0.26, active: 0.36, recovery: 0.36, height: 1.1, poise: 35, reaction: 'heavy', cooldown: 7, ai: [1.5, 7],
+    waves: { count: 4, interval: 0.1 }, shareHits: true, strike: { place: 'forward', spacing: 1.8, delay: 0.12, radius: 1.3 } }),
+  skill('skill2', { id: 'earth_2', name: '磐石', pose: 'self', kind: SELF, windup: 0.28, active: 0.1, recovery: 0.2, cooldown: 14, buffs: ['guard'], energyGain: 0, ai: [0, 4.5] }),
+  skill('ultimate', { id: 'earth_3', name: '大地崩裂', pose: 'slam', kind: AREA, multiplier: 3.8, windup: 0.85, active: 0.12, recovery: 0.65, radius: 6, height: 0.9, reaction: 'knockback', knockback: 13, poise: 120, ai: [0, 5] }),
+];
+
+const PHYSICAL = [
+  skill('skill1', { id: 'physical_1', name: '破陣', pose: 'dash', kind: MELEE, swing: SWING.THRUST, multiplier: 1.9, windup: 0.24, active: 0.2, recovery: 0.4, range: 2.3, arc: 2.0, dash: 4.4, poise: 45, knockback: 6, cooldown: 7, ai: [2.6, 5.4] }),
+  skill('skill2', { id: 'physical_2', name: '旋刃', pose: 'spin', kind: AREA, multiplier: 0.85, windup: 0.26, active: 0.6, recovery: 0.36, radius: 2.7, height: 1.9, reaction: 'knockback', knockback: 9, poise: 20, cooldown: 11, ai: [0, 2.6],
+    multiHit: { count: 3, interval: 0.2 }, early: { reaction: 'heavy', knockback: 0.5, poise: 14 } }),
+  skill('ultimate', { id: 'physical_3', name: '無雙', pose: 'flurry', kind: MELEE, swing: SWING.THRUST, multiplier: 0.95, windup: 0.6, active: 1.2, recovery: 0.55, range: 3.4, arc: 2.6, height: 2.2, dash: 6, reaction: 'knockback', knockback: 14, poise: 45, steerActive: true, ai: [0, 4.6],
+    multiHit: { count: 6, interval: 0.2 }, early: { reaction: 'heavy', knockback: 1.5, poise: 12 } }),
+];
+
+export const SKILLS = Object.freeze(
+  Object.fromEntries([FIRE, WIND, THUNDER, WATER, EARTH, PHYSICAL].flat().map((s) => [s.id, s])),
+);

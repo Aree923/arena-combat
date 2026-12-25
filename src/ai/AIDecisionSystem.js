@@ -1,6 +1,7 @@
 import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { POISE } from '../config/balanceConfig.js';
+import { HIT_KIND } from '../skills/skillDefinitions.js';
 import { lerp } from '../core/math.js';
 
 const RETREAT_COOLDOWN = 7;
@@ -48,10 +49,14 @@ export class AIDecisionSystem {
   pickSkill(distance) {
     const { skills } = this.character;
     const holdUltimate = this.profile.savesUltimate && !this.#targetIsVulnerable;
-    if (skills.isReady('ultimate') && !holdUltimate && distance > 1.5 && distance < 9) return 'ultimate';
-    if (skills.isReady('skill2') && distance < 2.8) return 'skill2';
-    if (skills.isReady('skill1') && distance > 3 && distance < 6) return 'skill1';
-    return null;
+    const usable = (slot) => skills.isReady(slot) && this.#inRange(slot, distance);
+    if (!holdUltimate && usable('ultimate')) return 'ultimate';
+    return ['skill2', 'skill1'].find(usable) ?? null;
+  }
+
+  #inRange(slot, distance) {
+    const [min, max] = this.character.skills.skills[slot].ai;
+    return distance >= min && distance <= max;
   }
 
   /** 定期考慮施放技能，而不是一轉好就放 */
@@ -64,10 +69,17 @@ export class AIDecisionSystem {
   }
 
   /** 連段打中後要不要接技能 */
-  comboSkill() {
+  comboSkill(distance) {
     const { skills } = this.character;
     if (!this.chance(this.profile.comboSkillChance)) return null;
-    return ['skill2', 'skill1'].find((slot) => skills.isReady(slot)) ?? null;
+    return (
+      ['skill2', 'skill1'].find((slot) => {
+        const { kind } = skills.skills[slot];
+        if (!skills.isReady(slot) || kind === HIT_KIND.SELF) return false;
+        // 連段後雙方貼近，突進與投射類不必顧慮最短距離
+        return this.#inRange(slot, kind === HIT_KIND.AREA ? distance : Math.max(distance, skills.skills[slot].ai[0]));
+      }) ?? null
+    );
   }
 
   /**
@@ -88,8 +100,8 @@ export class AIDecisionSystem {
     const { attack: seen } = this.#opening;
     this.#opening = null;
     if (seen !== attack || seen.duration - seen.elapsed < MIN_OPENING) return null;
-    if (distance < 3.2) return 'attack';
-    return distance < 6 && this.character.skills.isReady('skill1') ? 'skill1' : null;
+    if (distance < this.character.weapon.preferredRange + 1.3) return 'attack';
+    return this.character.skills.isReady('skill1') && this.#inRange('skill1', distance) ? 'skill1' : null;
   }
 
   /** 處於劣勢且沒有脫身可用時，拉開距離等韌性與冷卻回復 */

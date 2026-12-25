@@ -20,6 +20,19 @@ export class SlashArc {
     return [Math.sin(angle) * r, (0.5 - t) * (r / def.range), Math.cos(angle) * r];
   }
 
+  /** 多段攻擊每段左右交替；旋轉攻擊畫成完整一圈 */
+  static shape(def, round) {
+    if (!def.multiHit) return def;
+    if (def.kind === HIT_KIND.AREA) return { id: `${def.id}_ring`, arc: 6.1, range: def.radius };
+    return { id: `${def.id}_${round % 2}`, arc: def.arc, range: def.range, swing: round % 2 ? SWING.LEFT_TO_RIGHT : SWING.RIGHT_TO_LEFT };
+  }
+
+  static progress(attack) {
+    const { multiHit, windup } = attack.def;
+    if (!multiHit) return attack.sweep;
+    return Math.min(1, Math.max(0, (attack.elapsed - windup - attack.round * multiHit.interval) / (multiHit.interval * 0.75)));
+  }
+
   constructor(scene, color) {
     this.uniforms = {
       head: { value: 0 },
@@ -83,15 +96,18 @@ export class SlashArc {
   /** 每幀由角色目前的攻擊狀態推導，不需額外計時同步 */
   update(dt, view) {
     const { attack } = view.character;
-    const slashes = attack && (attack.def.kind ?? HIT_KIND.MELEE) === HIT_KIND.MELEE;
+    const slashes = attack && (attack.def.multiHit || (attack.def.kind ?? HIT_KIND.MELEE) === HIT_KIND.MELEE);
     if (slashes && attack.elapsed >= attack.def.windup) {
-      if (this.attack !== attack) {
+      const round = attack.def.multiHit ? attack.round : 0;
+      if (this.attack !== attack || this.round !== round) {
         this.attack = attack;
-        this.mesh.geometry = this.#geometry(attack.def);
+        this.round = round;
+        this.mesh.geometry = this.#geometry(SlashArc.shape(attack.def, round));
         this.after = 0;
       }
-      this.uniforms.head.value = attack.sweep * 1.02;
-      if (attack.sweep >= 1) this.after += dt;
+      const sweep = SlashArc.progress(attack);
+      this.uniforms.head.value = sweep * 1.02;
+      if (sweep >= 1) this.after += dt;
     } else this.after += dt;
     this.uniforms.fade.value = Math.max(0, 1 - this.after / FADE);
     this.mesh.visible = this.uniforms.fade.value > 0;

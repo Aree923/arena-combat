@@ -65,7 +65,10 @@ export class BattleSimulation {
     for (const controller of this.controllers) controller.update(dt);
     for (const c of this.characters) c.update(dt);
     for (const c of this.characters) {
-      const { x, y, z } = c.velocity;
+      const { x: vx, y, z: vz } = c.velocity;
+      const x = vx + c.push.x;
+      const z = vz + c.push.z;
+      c.push.x = c.push.z = 0;
       c.applyGrounding(this.physics.moveCharacter(c.id, c.position, { x: x * dt, y: y * dt, z: z * dt }));
     }
     separateCharacters(this.player, this.enemy);

@@ -1,3 +1,4 @@
+import { allChoices } from './config/characterConfig.js';
 import { Game } from './core/Game.js';
 import { el } from './ui/dom.js';
 
@@ -13,7 +14,10 @@ function fail(error) {
 try {
   const game = new Game({ canvas: document.getElementById('scene'), ui });
   // 供自動化測試與除錯讀取狀態；一般遊玩不會暴露
-  if (new URLSearchParams(location.search).has('debug')) window.__arena = game;
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.__arena = game;
+    window.__arenaTools = { allChoices };
+  }
   game.init().catch(fail);
 } catch (error) {
   fail(error);

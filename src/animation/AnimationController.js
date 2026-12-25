@@ -46,7 +46,7 @@ export class AnimationController {
     switch (state.current) {
       case C.ATTACKING:
       case C.CASTING:
-        return { name: attack.def.animation, time: attack.elapsed, fade: 30 };
+        return { name: attack.def.id, time: attack.elapsed, fade: 30 };
       case C.DODGING:
         return { name: 'dodge', time: state.time, fade: 35 };
       case C.HIT:

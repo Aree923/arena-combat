@@ -5,7 +5,7 @@ import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { createBattle, place, run, setCommand } from '../helpers.js';
 
-const { fire_dash: DASH, fire_ring: RING, fire_wave: WAVE } = SKILLS;
+const { fire_1: DASH, fire_2: RING, fire_3: WAVE } = SKILLS;
 let sim;
 let hits;
 let ticks;
@@ -28,7 +28,7 @@ describe('Q 焰突', () => {
   it('突進後命中一次並附加燃燒', () => {
     setup(5);
     cast('skill1', 0.6);
-    expect(hits.map((h) => h.attack.id)).toEqual(['fire_dash']);
+    expect(hits.map((h) => h.attack.id)).toEqual(['fire_1']);
     expect(sim.player.position.z).toBeGreaterThan(3);
     expect(sim.enemy.status.has('burn')).toBe(true);
   });

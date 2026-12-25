@@ -1,10 +1,11 @@
 import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
-import { CHARACTERS } from '../config/characterConfig.js';
+import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../config/characterConfig.js';
 import { CameraController } from '../controllers/CameraController.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
 import { SceneManager } from '../scene/SceneManager.js';
+import { RANDOM } from '../ui/CharacterSelect.js';
 import { UIManager } from '../ui/UIManager.js';
 import { BattleSession } from './BattleSession.js';
 import { FixedStepAccumulator, GameLoop } from './GameLoop.js';
@@ -24,13 +25,21 @@ export class Game {
   constructor({ canvas, ui }) {
     this.state = new GameState();
     this.difficulty = DEFAULT_DIFFICULTY;
+    this.choice = { ...DEFAULT_CHOICE };
+    this.rival = { ...DEFAULT_CHOICE };
     this.scene = new SceneManager(canvas);
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
     this.accumulator = new FixedStepAccumulator();
     this.loop = new GameLoop((delta) => this.#frame(delta));
     this.ui = new UIManager(ui, {
-      onStart: () => this.startBattle(),
+      onSelect: () => this.openSelect(),
+      onBack: () => this.quitToMenu(),
+      onChoice: (choice) => this.#changeChoice(choice),
+      onStart: ({ rival }) => {
+        this.#drawRival(rival);
+        this.startBattle();
+      },
       onRestart: () => this.startBattle(),
       onResume: () => this.resume(),
       onDifficulty: (id) => (this.difficulty = id),
@@ -57,12 +66,39 @@ export class Game {
       scene: this.scene.scene,
       input: this.input,
       camera: this.camera,
-      playerConfig: CHARACTERS.emberBlade,
-      enemyConfig: CHARACTERS.duskWarden,
+      playerConfig: createCharacterConfig(this.choice),
+      enemyConfig: createCharacterConfig({ ...this.rival, rival: true, mirror: this.rival.element === this.choice.element }),
       difficulty: this.difficulty,
     });
     this.accumulator.reset();
     this.#finishTimer = 0;
+  }
+
+  openSelect() {
+    if (!this.state.change(G.CHARACTER_SELECT)) return;
+    this.#createSession();
+    this.ui.select.setName(this.session.simulation.player.config);
+  }
+
+  #changeChoice(choice) {
+    this.choice = choice;
+    this.#createSession();
+    this.ui.select.setName(this.session.simulation.player.config);
+  }
+
+  /** 開戰時才抽選隨機項目；再戰一場會保留同一個對手 */
+  #drawRival({ element, weapon }) {
+    const drawn = randomChoice();
+    this.rival = {
+      gender: drawn.gender,
+      element: element === RANDOM ? drawn.element : element,
+      weapon: weapon === RANDOM ? drawn.weapon : weapon,
+    };
+  }
+
+  /** 主選單與角色選擇共用的展示鏡頭 */
+  get #isShowcase() {
+    return this.state.is(G.MENU) || this.state.is(G.CHARACTER_SELECT);
   }
 
   startBattle() {
@@ -71,7 +107,7 @@ export class Game {
     this.#createSession();
     const { simulation } = this.session;
     simulation.events.on('hit', ({ target, attack }) => {
-      const heavy = attack.id === 'fire_wave' ? 3 : attack.reaction === 'knockback' ? 2 : 1;
+      const heavy = attack.slot === 'ultimate' ? 2.5 : attack.reaction === 'knockback' ? 2 : 1;
       this.camera.shake((target === simulation.player ? 0.09 : 0.05) * heavy);
     });
     this.ui.hud.bind(this.session);
@@ -121,12 +157,12 @@ export class Game {
 
   #timeScale() {
     const finishing = this.session.simulation.outcome && this.#finishTimer < FINISH_SLOWDOWN.duration;
-    return finishing && !this.state.is(G.MENU) ? FINISH_SLOWDOWN.scale : 1;
+    return finishing && !this.#isShowcase ? FINISH_SLOWDOWN.scale : 1;
   }
 
   #updateCamera(dt) {
     const [player] = this.session.views;
-    if (this.state.is(G.MENU)) {
+    if (this.#isShowcase) {
       this.#updateMenuCamera(dt, player.position);
       return;
     }
@@ -146,7 +182,7 @@ export class Game {
     const wide = camera.aspect > 1.1;
     camera.position.set(focus.x + Math.sin(angle) * 3.3, 1.25, focus.z + Math.cos(angle) * 3.3);
     // 寬螢幕時讓角色偏右，避開左側選單
-    const shift = wide ? -0.85 : 0;
+    const shift = !wide ? 0 : this.state.is(G.CHARACTER_SELECT) ? -0.3 : -0.85;
     camera.lookAt(focus.x + Math.cos(angle) * shift, 0.98, focus.z - Math.sin(angle) * shift);
   }
 

@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
 
 const POOL = 6; // 雙方各三波
+const SMALL_POOL = 12;
+const STRIKE_POOL = 12;
+const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb']);
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, guard: 0xf0b45a });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -57,11 +61,14 @@ export class SkillVFX {
     this.telegraphs = views.map(() => this.#createTelegraph(disc()));
     this.zones = Array.from({ length: POOL }, () => this.#createZone(disc()));
     this.waves = Array.from({ length: POOL }, () => this.#createWave());
+    this.strikes = Array.from({ length: STRIKE_POOL }, () => this.#createTelegraph(disc()));
+    this.small = Array.from({ length: SMALL_POOL }, () => this.#createSmall());
+    this.shields = views.map((v) => this.#createShield(v.character.config.appearance.glow));
     scene.add(...this.#meshes());
   }
 
   #meshes() {
-    return [...this.telegraphs, ...this.zones, ...this.waves];
+    return [...this.telegraphs, ...this.zones, ...this.waves, ...this.strikes, ...this.small, ...this.shields];
   }
 
   #createTelegraph(geometry) {
@@ -101,11 +108,28 @@ export class SkillVFX {
       }`, { time: this.#time, color: { value: new THREE.Color() } });
   }
 
-  #flame(position, color, spread, size = 0.3) {
+  #createSmall() {
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial());
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  #createShield(color) {
+    const mesh = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.05, 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, wireframe: false }),
+    );
+    mesh.visible = false;
+    mesh.renderOrder = 2;
+    return mesh;
+  }
+
+  #flame(position, color, spread, size = 0.3, light = 0xffe2a0) {
     this.#p.set(position.x + (Math.random() - 0.5) * spread, position.y + 0.1 + Math.random() * 0.5, position.z + (Math.random() - 0.5) * spread);
     this.#v.set((Math.random() - 0.5) * 0.8, 1.6 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8);
     this.particles.spawn({
-      position: this.#p, velocity: this.#v, color: Math.random() < 0.3 ? 0xffe2a0 : color,
+      position: this.#p, velocity: this.#v, color: Math.random() < 0.3 ? light : color,
       life: 0.3 + Math.random() * 0.3, size: size * (0.6 + Math.random() * 0.6), drag: 1.5, stretch: 0.3, soft: 0.7,
     });
   }
@@ -118,20 +142,29 @@ export class SkillVFX {
     this.views.forEach((view, i) => this.#updateCaster(view, this.telegraphs[i], bursts));
     this.#updateZones(bursts);
     this.#updateWaves(bursts);
+    this.#updateSmall(bursts);
+    this.#updateStrikes();
   }
 
   #updateCaster(view, mesh, bursts) {
     const { character } = view;
-    const { glow } = character.config.appearance;
+    const { glow, light } = character.config.appearance;
     const { attack } = character;
     const skill = attack?.def.slot ? attack.def : null;
-    if (character.status.has('burn') && character.isAlive) for (let k = 0; k < bursts; k += 2) this.#flame(view.position, 0xff7a2a, 0.55, 0.2);
+    if (character.isAlive) {
+      for (const id of character.status.ids) {
+        if (STATUS_COLORS[id]) for (let k = 0; k < bursts; k += 2) this.#flame(view.position, STATUS_COLORS[id], 0.6, 0.18, 0xffffff);
+      }
+    }
+    const shield = this.shields[this.views.indexOf(view)];
+    shield.visible = character.isAlive && character.status.shield > 0;
+    if (shield.visible) shield.position.copy(view.position).setY(view.position.y + 0.92);
 
-    const warning = skill && attack.elapsed < skill.windup && skill.kind !== HIT_KIND.MELEE;
+    const warning = skill && attack.elapsed < skill.windup && (skill.kind === HIT_KIND.AREA || skill.kind === HIT_KIND.PROJECTILE);
     mesh.visible = !!warning;
     if (warning) this.#placeTelegraph(mesh, view, skill, attack.elapsed / skill.windup, glow);
     if (!skill || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return;
-    for (let k = 0; k < bursts * 3; k++) this.#flame(view.position, glow, skill.radius && !warning ? skill.radius * 1.6 : 0.9);
+    for (let k = 0; k < bursts * 3; k++) this.#flame(view.position, glow, skill.radius && !warning ? skill.radius * 1.6 : 0.9, 0.3, light);
   }
 
   #placeTelegraph(mesh, view, skill, progress, glow) {
@@ -159,27 +192,79 @@ export class SkillVFX {
       const zone = this.hazards.zones[i];
       mesh.visible = !!zone;
       if (!zone) return;
-      const { glow } = zone.owner.config.appearance;
+      const { glow, light } = zone.owner.config.appearance;
+      if (zone.def.zone.pull) this.#swirl(zone, glow, light, bursts);
       mesh.position.set(zone.position.x, 0.025, zone.position.z);
       mesh.scale.setScalar(zone.radius);
       mesh.material.uniforms.color.value.set(glow);
       mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2);
-      for (let k = 0; k < bursts; k++) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35);
+      for (let k = 0; k < bursts; k++) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35, 0.3, light);
     });
   }
 
   #updateWaves(bursts) {
+    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style));
     this.waves.forEach((mesh, i) => {
-      const wave = this.hazards.projectiles[i];
+      const wave = large[i];
       mesh.visible = !!wave;
       if (!wave) return;
-      const { glow } = wave.owner.config.appearance;
+      const { glow, light } = wave.owner.config.appearance;
       mesh.position.copy(wave.position);
       mesh.rotation.y = wave.yaw;
-      mesh.scale.x = wave.def.projectile.halfWidth;
+      const { halfWidth, style } = wave.def.projectile;
+      mesh.scale.set(halfWidth, style === 'blade' ? 0.55 : 1, 1);
+      mesh.position.y = style === 'blade' ? 0.45 : 0;
       mesh.material.uniforms.color.value.set(glow);
-      for (let k = 0; k < bursts * 4; k++) this.#flame(wave.position, glow, wave.def.projectile.halfWidth * 1.7, 0.36);
+      for (let k = 0; k < bursts * 4; k++) this.#flame(wave.position, glow, wave.def.projectile.halfWidth * 1.7, 0.36, light);
     });
+  }
+
+  /** 箭、子彈與水彈：拉長的實體加上尾跡 */
+  #updateSmall(bursts) {
+    const list = this.hazards.projectiles.filter((p) => SMALL_STYLES.has(p.def.projectile.style));
+    this.small.forEach((mesh, i) => {
+      const shot = list[i];
+      mesh.visible = !!shot;
+      if (!shot) return;
+      const { glow, light } = shot.owner.config.appearance;
+      const { style, halfWidth } = shot.def.projectile;
+      const orb = style === 'orb';
+      const r = orb ? 0.42 : halfWidth * 0.3 + (style === 'bullet' ? 0.02 : 0);
+      mesh.scale.set(r, r, orb ? 0.5 : style === 'arrow' ? 0.5 : 0.22);
+      mesh.position.set(shot.position.x, shot.position.y + (orb ? 1.0 : 1.18), shot.position.z);
+      mesh.rotation.y = shot.yaw;
+      mesh.material.color.set(orb ? glow : light);
+      for (let k = 0; k < bursts; k++) {
+        this.#p.copy(mesh.position);
+        this.#v.set(shot.direction.x * 2, 0, shot.direction.z * 2);
+        this.particles.spawn({ position: this.#p, velocity: this.#v, color: glow, life: orb ? 0.3 : 0.16, size: orb ? 0.4 : 0.1 + halfWidth * 0.4, stretch: orb ? 0 : 1.2, soft: 0.7 });
+      }
+    });
+  }
+
+  #updateStrikes() {
+    this.strikes.forEach((mesh, i) => {
+      const strike = this.hazards.strikes[i];
+      mesh.visible = !!strike;
+      if (!strike) return;
+      const { uniforms } = mesh.material;
+      uniforms.progress.value = 1 - strike.remaining / strike.delay;
+      uniforms.line.value = 0;
+      uniforms.color.value.set(strike.owner.config.appearance.glow);
+      mesh.position.set(strike.position.x, 0.035, strike.position.z);
+      mesh.scale.setScalar(strike.radius);
+    });
+  }
+
+  /** 颶風：粒子繞中心旋轉上升 */
+  #swirl(zone, glow, light, bursts) {
+    for (let k = 0; k < bursts * 4; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = zone.radius * (0.25 + Math.random() * 0.75);
+      this.#p.set(zone.position.x + Math.sin(a) * r, 0.2 + Math.random() * 2.2, zone.position.z + Math.cos(a) * r);
+      this.#v.set(Math.cos(a) * 9 - Math.sin(a) * 3, 1.5, -Math.sin(a) * 9 - Math.cos(a) * 3);
+      this.particles.spawn({ position: this.#p, velocity: this.#v, color: k % 3 ? glow : light, life: 0.4, size: 0.1, drag: 1, stretch: 0.9 });
+    }
   }
 
   dispose() {

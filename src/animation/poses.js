@@ -439,3 +439,65 @@ export const FALLEN_POSE = pose({
   shinR: [0.35, 0, 0],
   footR: [1.2, 0, 0],
 });
+
+/** 左右鏡射：交換左右骨骼並反轉 y、z 旋轉 */
+export function mirror(source) {
+  const swap = (key) => key.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L'));
+  return Object.fromEntries(
+    Object.keys(source).map((key) => {
+      const [x, y, z] = source[swap(key)];
+      return [key, key === 'at' ? [-x, y, z] : [x, -y, -z]];
+    }),
+  );
+}
+const mirrorSet = (set) => Object.fromEntries(Object.entries(set).map(([k, v]) => [k, mirror(v)]));
+/** 雙匕首的左手段 */
+export const DAGGER2 = mirrorSet(ATTACK1);
+export const DAGGER4 = mirrorSet(ATTACK2);
+const CROSS = pose({
+  ...ATTACK1.contact,
+  at: [0, -0.2, 0.18],
+  hips: [0.35, 0, 0],
+  chest: [0.12, 0, 0],
+  armR: [-1.45, 0.25, 0],
+  foreR: [-0.1, 0, 0],
+  handR: [1.45, 0, 0],
+  armL: [-1.45, -0.25, 0],
+  foreL: [-0.1, 0, 0],
+  handL: [1.45, 0, 0],
+});
+export const DAGGER5 = {
+  windup: pose({ ...ATTACK1.windup, hips: [0, 0, 0], chest: [-0.1, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], armR: [0.5, 0, -0.5], foreR: [-1.6, 0, 0], handR: [1, 0, 0], armL: [0.5, 0, 0.5], foreL: [-1.6, 0, 0], handL: [1, 0, 0] }),
+  contact: CROSS,
+  finish: CROSS,
+};
+
+const AIM_LEGS = { thighL: [-0.4, 0.4, 0.1], shinL: [0.4, 0, 0], footL: [-0.02, 0, 0], thighR: [0.28, -0.3, -0.14], shinR: [0.25, 0, 0], footR: [-0.4, 0, 0] };
+/** 拉弓：側身，左臂持弓前伸，右手拉至臉側 */
+const DRAW = pose({
+  ...AIM_LEGS, at: [0, -0.05, 0], hips: [0, -0.6, 0], spine: [0, -0.25, 0], chest: [0, -0.35, 0], neck: [0, 0.5, 0], head: [0, 0.65, 0],
+  armL: [-1.52, 1.2, 0], foreL: [-0.04, 0, 0], handL: [0, 0, 0], armR: [-1.45, -0.35, 0], foreR: [-2.1, 0, 0], handR: [0, 0, 0],
+});
+const LOOSE = pose({ ...DRAW, armR: [-1.4, -1.15, 0], foreR: [-1.2, 0, 0], chest: [0, -0.42, 0] });
+export const BOW1 = { windup: DRAW, contact: LOOSE, finish: LOOSE };
+
+/** 手槍：單手平舉射擊，擊發後槍口上揚 */
+const AIM = pose({
+  ...AIM_LEGS, hips: [0, 0.35, 0], spine: [0, 0.1, 0], chest: [0, 0.2, 0], neck: [0, -0.25, 0], head: [0, -0.35, 0],
+  armR: [-1.5, -0.62, 0], foreR: [-0.08, 0, 0], handR: [0, 0, 0], armL: [0.3, 0, 0.45], foreL: [-1.1, 0, 0],
+});
+export const PISTOL1 = { windup: AIM, contact: pose({ ...AIM, armR: [-1.72, -0.62, 0], foreR: [-0.35, 0, 0], handR: [-0.3, 0, 0] }), finish: AIM };
+
+/** 施法：左手前推 */
+const PUSH = pose({
+  ...AIM_LEGS, at: [0, -0.08, 0.08], hips: [0.1, -0.45, 0], spine: [0.05, -0.2, 0], chest: [0.05, -0.25, 0], neck: [0, 0.4, 0], head: [0, 0.45, 0],
+  armL: [-1.5, 0.85, 0], foreL: [-0.08, 0, 0], handL: [-0.9, 0, 0], armR: [0.35, 0, -0.5],
+});
+export const CAST = { windup: pose({ ...PUSH, at: [0, -0.06, -0.06], hips: [0, 0.3, 0], chest: [0, 0.3, 0], neck: [0, -0.3, 0], head: [0, -0.35, 0], armL: [-0.8, 0.1, 0.3], foreL: [-1.9, 0, 0] }), contact: PUSH, finish: PUSH };
+
+/** 強化自身：收束後張開雙臂 */
+const BURST = pose({ at: [0, -0.02, 0], hips: [-0.05, 0, 0], spine: [-0.15, 0, 0], chest: [-0.2, 0, 0], head: [-0.2, 0, 0], armL: [-0.5, 0, 1.25], foreL: [-0.4, 0, 0], armR: [-0.5, 0, -1.25], foreR: [-0.4, 0, 0], handR: [0.6, 0, 0] });
+export const SELF = { windup: pose({ at: [0, -0.16, 0], spine: [0.25, 0, 0], chest: [0.2, 0, 0], armL: [-0.9, -0.5, 0], foreL: [-1.6, 0, 0], armR: [-0.9, 0.5, 0], foreR: [-1.6, 0, 0], thighL: [-0.8, 0, 0.12], shinL: [0.95, 0, 0], thighR: [-0.3, 0, -0.12], shinR: [0.8, 0, 0], footR: [-0.5, 0, 0] }), contact: BURST, finish: BURST };
+
+/** 旋身：持劍手平伸，由片段產生器轉動 hips */
+export const SPIN = pose({ at: [0, -0.12, 0], hips: [0.1, 0, 0], armR: [-0.15, 0, -1.45], foreR: [-0.05, 0, 0], handR: [1.4, 0, 0], armL: [-0.15, 0, 1.3], foreL: [-0.3, 0, 0] });

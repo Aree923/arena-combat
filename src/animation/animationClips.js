@@ -38,15 +38,17 @@ function bake(name, duration, sample) {
 }
 
 /** @param {[number, object, ((t:number)=>number)?][]} keys [時間, 姿勢, 進入此姿勢的緩動] */
-function keyed(name, keys) {
-  const duration = keys.at(-1)[0];
-  return bake(name, duration, (t) => {
-    const next = Math.max(1, keys.findIndex(([time]) => time >= t - 1e-6));
+function keyFrames(keys) {
+  return (t) => {
+    const found = keys.findIndex(([time]) => time >= t - 1e-6);
+    const next = Math.max(1, found < 0 ? keys.length - 1 : found);
     const [t0, from] = keys[next - 1];
     const [t1, to, ease = smooth] = keys[next];
-    return mix(from, to, ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))));
-  });
+    return mix(from, to, ease(Math.min(1, Math.max(0, (t - t0) / Math.max(1e-6, t1 - t0)))));
+  };
 }
+
+const keyed = (name, keys) => bake(name, keys.at(-1)[0], keyFrames(keys));
 
 function breathing(t) {
   const b = Math.sin((t / 2.4) * TAU);
@@ -111,27 +113,66 @@ function attackClip({ animation, windup, active, recovery }, poses) {
   ]);
 }
 
-/** 多波大招：下劈、右斬、左斬，每一劍都落在該波放出的時刻 */
-function waveClip({ animation, windup, active, recovery, waves }) {
-  const { interval } = waves;
-  const second = windup + interval;
-  const third = second + interval;
+/** 依節奏連續揮砍；times 為每一劍的命中時刻，第一劍可用下劈 */
+function sequenceClip({ animation, windup, active, recovery }, times, { overhead, lead, snap }) {
   const end = windup + active;
-  return keyed(animation, [
-    [0, P.STANCE],
-    [windup * 0.6, P.ULTIMATE.windup, easeOut],
-    [windup - 0.08, P.ULTIMATE.charged],
-    [windup, P.ULTIMATE.contact, easeIn],
-    [windup + 0.08, P.ULTIMATE.finish, easeOut],
-    [second - 0.1, P.ATTACK1.windup],
-    [second, P.ATTACK1.contact, easeIn],
-    [second + 0.08, P.ATTACK1.finish, easeOut],
-    [third - 0.1, P.ATTACK2.windup],
-    [third, P.ATTACK2.contact, easeIn],
-    [third + 0.08, P.ATTACK2.finish, easeOut],
-    [end + recovery * 0.4, P.ATTACK2.finish],
-    [end + recovery, P.STANCE],
+  const swings = [P.ATTACK1, P.ATTACK2];
+  const keys = [[0, P.STANCE], [windup * 0.6, P.ULTIMATE.windup, easeOut]];
+  let last = P.STANCE;
+  times.forEach((t, i) => {
+    const set = overhead && i === 0 ? P.ULTIMATE : swings[(overhead ? i + 1 : i) % 2];
+    keys.push([t - lead, set.charged ?? set.windup], [t, set.contact, easeIn], [t + snap, set.finish, easeOut]);
+    last = set.finish;
+  });
+  return keyed(animation, [...keys, [Math.max(end, keys.at(-1)[0] + 0.01) + recovery * 0.35, last], [end + recovery, P.STANCE]]);
+}
+
+const every = (start, { count, interval }) => Array.from({ length: count }, (_, i) => start + i * interval);
+
+function spinClip({ animation, windup, active, recovery, multiHit }) {
+  const total = windup + active + recovery;
+  const turns = multiHit.count;
+  const at = keyFrames([[0, P.STANCE], [windup, P.SPIN, easeOut], [windup + active, P.SPIN], [total, P.STANCE]]);
+  return bake(animation, total, (t) => {
+    const pose = at(t);
+    const k = Math.min(1, Math.max(0, (t - windup) / active));
+    return { ...pose, hips: [pose.hips[0], pose.hips[1] + k * turns * TAU, pose.hips[2]] };
+  });
+}
+
+/** 出招後維持姿勢直到有效時間結束（持續召喚類） */
+const holdClip = (def, poses) => {
+  const { windup, active, recovery } = def;
+  return keyed(def.animation, [
+    [0, P.STANCE], [windup * 0.7, poses.windup, easeOut], [windup, poses.charged ?? poses.windup],
+    [windup + 0.07, poses.contact, easeIn], [windup + 0.15, poses.finish, easeOut],
+    [windup + Math.max(active, 0.16) + recovery * 0.4, poses.finish], [windup + Math.max(active, 0.16) + recovery, P.STANCE],
   ]);
+};
+
+/** 技能姿勢與武器無關，因此六種武器都能使用六種元素 */
+const SKILL_CLIPS = {
+  dash: (def) => attackClip(def, P.SKILL1),
+  ground: (def) => holdClip(def, P.SKILL2),
+  cast: (def) => holdClip(def, P.CAST),
+  self: (def) => holdClip(def, P.SELF),
+  slam: (def) => holdClip(def, P.ATTACK3),
+  waves1: (def) => holdClip(def, P.ULTIMATE),
+  waves: (def) => sequenceClip(def, every(def.windup, def.waves), { overhead: true, lead: 0.1, snap: 0.08 }),
+  flurry: (def) => sequenceClip(def, every(def.windup + 0.05, def.multiHit), { overhead: false, lead: 0.05, snap: 0.05 }),
+  spin: spinClip,
+};
+
+const ATTACK_POSES = {
+  attack1: P.ATTACK1, attack2: P.ATTACK2, attack3: P.ATTACK3,
+  dagger2: P.DAGGER2, dagger4: P.DAGGER4, dagger5: P.DAGGER5, bow1: P.BOW1, pistol1: P.PISTOL1,
+};
+
+/** 同一個動畫可被多段攻擊使用但時間不同，因此片段以攻擊 id 命名 */
+function actionClip(def) {
+  const named = { ...def, animation: def.id };
+  if (def.pose) return SKILL_CLIPS[def.pose](named);
+  return attackClip(named, ATTACK_POSES[def.animation]);
 }
 
 export const LAND_DURATION = 0.22;
@@ -139,8 +180,7 @@ export const CLIP_SPEED = Object.freeze({ walk: 2.6, run: 5.2 }); // 播放速�
 
 /** @param {import('../weapons/weaponDefinitions.js').AttackDef[]} attacks */
 export function createClips(attacks) {
-  const attackPoses = { attack1: P.ATTACK1, attack2: P.ATTACK2, attack3: P.ATTACK3, skill1: P.SKILL1, skill2: P.SKILL2, ultimate: P.ULTIMATE };
-  const { light, heavy, knockback } = HIT_REACTIONS;
+  const { flinch, light, heavy, knockback } = HIT_REACTIONS;
   return [
     bake('idle', 2.4, breathing),
     bake('walk', 0.86, (t) => gait(t / 0.86, WALK)),
@@ -149,11 +189,12 @@ export function createClips(attacks) {
     keyed('fall', [[0, P.JUMP_POSE], [0.25, P.FALL_POSE], [0.6, P.FALL_POSE]]),
     keyed('land', [[0, P.LAND_POSE], [LAND_DURATION, P.STANCE]]),
     keyed('dodge', [[0, P.STANCE], [0.07, P.DODGE_POSE, easeOut], [DODGE.duration * 0.7, P.DODGE_POSE], [DODGE.duration, P.STANCE]]),
+    keyed('hit_flinch', [[0, P.STANCE], [0.04, mix(P.STANCE, P.HIT_POSE, 0.6), easeOut], [flinch.duration, P.STANCE]]),
     keyed('hit_light', [[0, P.STANCE], [0.05, P.HIT_POSE, easeOut], [0.16, P.HIT_POSE], [light.duration, P.STANCE]]),
     keyed('hit_heavy', [[0, P.HIT_POSE], [0.06, P.HEAVY_HIT_POSE, easeOut], [0.3, P.HEAVY_HIT_POSE], [heavy.duration, P.STANCE]]),
     keyed('hit_knockback', [[0, P.HIT_POSE], [0.07, P.LAUNCHED_POSE, easeOut], [0.28, P.LAUNCHED_POSE], [0.42, P.SKID_POSE], [0.6, P.SKID_POSE], [knockback.duration, P.STANCE]]),
     keyed('stunned', [[0, P.HIT_POSE], [0.22, P.DAZED_POSE], [0.5, { ...P.DAZED_POSE, head: [0.4, 0, -0.12], at: [0, -0.23, 0] }], [0.8, P.DAZED_POSE], [POISE.staggerDuration - 0.2, P.DAZED_POSE], [POISE.staggerDuration, P.STANCE]]),
     keyed('defeated', [[0, P.HIT_POSE], [0.45, P.KNEEL_POSE], [0.8, P.KNEEL_POSE], [1.25, P.FALLEN_POSE, easeIn]]),
-    ...attacks.map((def) => def.waves ? waveClip(def) : attackClip(def, attackPoses[def.animation])),
+    ...attacks.map(actionClip),
   ];
 }

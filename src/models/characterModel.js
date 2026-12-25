@@ -3,7 +3,7 @@ import { clamp } from '../core/math.js';
 import { createFaceTexture } from './faceTexture.js';
 import { SkinnedGeometryCollector, ellipsoid, loft, strand } from './geometryBuilder.js';
 import { BONE_NAMES, createSkeleton } from './skeleton.js';
-import { createSword } from './swordModel.js';
+import { createWeaponModels } from './weaponModels.js';
 import { createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
 const HEAD_CENTER = new THREE.Vector3(0, 1.555, 0.012);
@@ -60,6 +60,22 @@ function buildTorso(out, a) {
   out.add(loft([[1.33, 0.038, 0.038], [1.39, 0.034, 0.035], [1.46, 0.036, 0.037]], 12), a.skin, blendY('chest', 'head', 1.39, 0.04));
 }
 
+/** 男性：肩寬腰直、長外套，沒有胸部曲線 */
+function buildMaleTorso(out, a) {
+  out.add(loft([[0.8, 0.02, 0.02], [0.82, 0.118, 0.098], [0.9, 0.128, 0.104], [0.98, 0.118, 0.092], [1.06, 0.114, 0.088], [1.14, 0.126, 0.096], [1.24, 0.144, 0.106], [1.31, 0.138, 0.09], [1.35, 0.09, 0.066], [1.37, 0.05, 0.048], [1.38, 0.01, 0.01]], 20), a.inner, torsoWeights);
+  out.add(loft([[0.99, 0.124, 0.099], [1.0, 0.13, 0.104], [1.06, 0.126, 0.1], [1.14, 0.139, 0.108], [1.24, 0.158, 0.117], [1.315, 0.158, 0.1], [1.35, 0.112, 0.078], [1.362, 0.066, 0.058]], 20), a.coat, torsoWeights);
+  out.add(strand([[0, 1.35, 0.056], [0, 1.24, 0.122], [0, 1.12, 0.112], [0, 1.01, 0.105]], { width: 0.046, thickness: 0.008, out: [0, 0, 1], profile: (t) => 1.2 - t * 0.5 }), a.inner, torsoWeights);
+  for (const [, s] of SIDES) {
+    out.add(strand([[0.045 * s, 1.355, 0.058], [0.062 * s, 1.24, 0.119], [0.052 * s, 1.12, 0.111], [0.044 * s, 1.0, 0.103]], { width: 0.01, thickness: 0.01, out: [0, 0, 1], profile: () => 1 }), a.coatTrim, torsoWeights);
+  }
+  out.add(loft([[1.335, 0.076, 0.07], [1.35, 0.082, 0.076], [1.41, 0.07, 0.064, 0, -0.006], [1.415, 0.06, 0.054, 0, -0.006]], 16), a.coatTrim, 'chest');
+  out.add(loft([[0.95, 0.12, 0.097], [0.955, 0.133, 0.107], [0.99, 0.13, 0.105], [0.995, 0.115, 0.092]], 20), a.boots, 'hips');
+  out.add(ellipsoid([0, 0.972, 0.107], [0.03, 0.022, 0.012], 10), a.metal, 'hips');
+  // 斜背帶
+  out.add(strand([[-0.12, 1.3, 0.07], [-0.03, 1.2, 0.128], [0.06, 1.1, 0.116], [0.115, 1.0, 0.07]], { width: 0.016, thickness: 0.008, out: [0, 0, 1], profile: () => 1 }), a.boots, torsoWeights);
+  out.add(loft([[1.33, 0.046, 0.046], [1.39, 0.043, 0.044], [1.46, 0.043, 0.043]], 12), a.skin, blendY('chest', 'head', 1.39, 0.04));
+}
+
 function buildCoatTails(out, a) {
   const panel = (t) => 0.75 + 0.5 * t - (t > 0.9 ? (t - 0.9) * 3.5 : 0);
   for (const [side, s] of SIDES) {
@@ -75,23 +91,23 @@ function buildCoatTails(out, a) {
   }
 }
 
-function buildArms(out, a) {
+function buildArms(out, a, extra = 0) {
   for (const [side, s] of SIDES) {
     const elbow = blendY(`fore${side}`, `arm${side}`, 1.08, 0.04);
     const wrist = blendY(`hand${side}`, `fore${side}`, 0.86, 0.02);
     const shoulder = (p) => (p.y > 1.27 ? blendY(`arm${side}`, 'chest', 1.335, 0.05)(p) : elbow(p));
-    const x = (y) => (0.15 + ((1.31 - y) / 0.45) * 0.03) * s;
+    const x = (y) => (0.15 + ((1.31 - y) / 0.45) * 0.03 + extra) * s;
     const ring = (y, r, rz = r) => [y, r, rz, x(y)];
     out.add(loft([ring(0.93, 0.03), ring(0.98, 0.041), ring(1.08, 0.038), ring(1.18, 0.042), ring(1.27, 0.05), ring(1.33, 0.047), ring(1.36, 0.02)], 14), a.coat, shoulder);
     // 反摺袖口、護腕、手
     out.add(loft([ring(0.915, 0.035), ring(0.918, 0.05), ring(0.965, 0.047), ring(0.97, 0.036)], 14), a.coatTrim, `fore${side}`);
     out.add(loft([ring(0.85, 0.022), ring(0.88, 0.028), ring(0.94, 0.031)], 12), a.inner, wrist);
-    out.add(ellipsoid([0.18 * s, 0.815, 0.006], [0.021, 0.042, 0.032], 12), a.inner, `hand${side}`);
-    out.add(ellipsoid([0.168 * s, 0.825, 0.032], [0.011, 0.024, 0.012], 8), a.inner, `hand${side}`);
+    out.add(ellipsoid([(0.18 + extra) * s, 0.815, 0.006], [0.021, 0.042, 0.032], 12), a.inner, `hand${side}`);
+    out.add(ellipsoid([(0.168 + extra) * s, 0.825, 0.032], [0.011, 0.024, 0.012], 8), a.inner, `hand${side}`);
   }
   // 左肩甲：不對稱剪影
-  out.add(ellipsoid([0.168, 1.325, 0], [0.066, 0.052, 0.068], 14), a.metal, 'armL');
-  out.add(ellipsoid([0.186, 1.285, 0], [0.058, 0.042, 0.062], 14), a.coatTrim, 'armL');
+  out.add(ellipsoid([0.168 + extra, 1.325, 0], [0.066, 0.052, 0.068], 14), a.metal, 'armL');
+  out.add(ellipsoid([0.186 + extra, 1.285, 0], [0.058, 0.042, 0.062], 14), a.coatTrim, 'armL');
 }
 
 function buildLegs(out, a) {
@@ -113,6 +129,21 @@ function buildLegs(out, a) {
   }
 }
 
+/** 男性：長褲與厚底靴 */
+function buildTrousers(out, a) {
+  for (const [side, s] of SIDES) {
+    const knee = blendY(`shin${side}`, `thigh${side}`, 0.48, 0.05);
+    const hip = (p) => (p.y > 0.8 ? blendY(`thigh${side}`, 'hips', 0.88, 0.05)(p) : knee(p));
+    const x = 0.083 * s;
+    const ring = (y, r, rz = r, z = 0) => [y, r, rz, x, z];
+    out.add(loft([ring(0.3, 0.045), ring(0.38, 0.055, 0.058, -0.004), ring(0.48, 0.053, 0.056), ring(0.6, 0.063, 0.067), ring(0.75, 0.074, 0.08), ring(0.85, 0.078, 0.09), ring(0.91, 0.06, 0.07)], 16), a.legs, hip);
+    out.add(loft([ring(0.05, 0.042, 0.046), ring(0.12, 0.043, 0.047), ring(0.22, 0.051, 0.056, -0.008), ring(0.33, 0.059, 0.064, -0.006), ring(0.37, 0.063, 0.067, -0.004), ring(0.375, 0.045)], 16), a.boots, blendY(`foot${side}`, `shin${side}`, 0.1, 0.04));
+    out.add(loft([ring(0.345, 0.055), ring(0.347, 0.067, 0.071, -0.004), ring(0.375, 0.068, 0.072, -0.004), ring(0.378, 0.05)], 16), a.metal, `shin${side}`);
+    out.add(strand([[x, 0.055, -0.06], [x, 0.05, 0.02], [x, 0.04, 0.11], [x, 0.03, 0.165]], { width: 0.047, thickness: 0.04, out: [0, 1, 0], profile: (t) => 0.8 + 0.5 * t * (1 - t) * 2 - t ** 6 * 0.45, segments: 12 }), a.boots, `foot${side}`);
+    out.add(strand([[x, 0.012, -0.065], [x, 0.01, 0.05], [x, 0.01, 0.165]], { width: 0.048, thickness: 0.012, out: [0, 1, 0], profile: (t) => 0.85 + 0.4 * t * (1 - t) - t ** 6 * 0.3, segments: 8 }), a.metal, `foot${side}`);
+  }
+}
+
 function buildHead(out, a) {
   out.add(deform(new THREE.SphereGeometry(1, 28, 20), (v) => shapeHead(v)), a.skin, 'head');
   for (const [, s] of SIDES) out.add(ellipsoid([0.115 * s, 1.545, 0], [0.012, 0.026, 0.018], 8), a.skin, 'head');
@@ -125,6 +156,10 @@ function buildHead(out, a) {
     v.set(v.x * 0.134 * shrink, v.y * 0.146 + HEAD_CENTER.y + 0.008, v.z * 0.136 * shrink + HEAD_CENTER.z - 0.008);
   });
   out.add(cap, a.hair, 'head');
+  if (a.hairStyle === 'short') {
+    buildShortHair(out, a);
+    return;
+  }
   buildBangs(out, a);
   if (a.hairStyle === 'ponytail') buildPonytail(out, a);
   else buildBob(out, a);
@@ -144,6 +179,29 @@ function buildBangs(out, a) {
   for (const [, s] of SIDES) {
     lock([[0.05 * s, 1.68, 0.06], [0.112 * s, 1.63, 0.078], [0.122 * s, 1.53, 0.075], [0.108 * s, 1.4, 0.078]], 0.026);
     lock([[0.07 * s, 1.67, 0.03], [0.128 * s, 1.6, 0.04], [0.132 * s, 1.5, 0.036], [0.12 * s, 1.43, 0.03]], 0.026, a.hairDark);
+  }
+}
+
+/** 男性短髮：向後上方翹起的髮束與不對稱瀏海 */
+function buildShortHair(out, a) {
+  const spike = (from, mid, to, width, color, o) =>
+    out.add(strand([from, mid, to], { width, thickness: width * 0.5, out: o, steps: 8, profile: (t) => (1 - t) ** 0.75 + 0.001 }), color, 'head');
+  for (const [x, drop, w] of [[-0.085, 1.585, 0.032], [-0.045, 1.6, 0.034], [0.0, 1.585, 0.036], [0.045, 1.565, 0.036], [0.085, 1.575, 0.03]]) {
+    const z = Math.sqrt(Math.max(0, 0.0185 - x * x));
+    out.add(strand([[x * 0.2 - 0.03, 1.7, 0.02], [x * 0.7 - 0.01, 1.7, z * 0.9 + 0.03], [x, 1.645, z + 0.025], [x * 1.1 + 0.015, drop, z + 0.004]], { width: w, thickness: w * 0.45, out: [x, 0.3, z] }), a.hair, 'head');
+  }
+  const rows = [[1.7, 0.06, 0.09, 7], [1.63, 0.115, 0.075, 9], [1.55, 0.128, 0.055, 9]];
+  rows.forEach(([y, r, length, count], row) => {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.PI * (-0.08 + (i / (count - 1)) * 1.16);
+      const x = Math.cos(angle);
+      const z = -Math.sin(angle);
+      const up = row === 0 ? 0.05 : row === 1 ? 0.0 : -0.05;
+      spike([x * r * 0.7, y, z * r * 0.7], [x * (r + 0.025), y + 0.02 + up * 0.4, z * (r + 0.025)], [x * (r + length), y + up, z * (r + length) - 0.01], 0.034, (i + row) % 3 ? a.hair : a.hairDark, [x * 0.3, 1, z * 0.3]);
+    }
+  });
+  for (const [, s] of SIDES) {
+    out.add(strand([[0.1 * s, 1.64, 0.055], [0.128 * s, 1.58, 0.055], [0.122 * s, 1.49, 0.05]], { width: 0.02, thickness: 0.01, out: [s, 0, 0.3] }), a.hairDark, 'head');
   }
 }
 
@@ -183,12 +241,18 @@ function createFace(appearance, headBone) {
 
 /**
  * 建立帶骨架的程序化角色。
- * 未來換成 GLB 時，只要回傳相同介面（group / bones / weapon / dispose）即可替換。
+ * 未來換成 GLB 時，只要回傳相同介面（group / bones / weapons / dispose）即可替換。
  */
-export function createCharacterModel(appearance) {
-  const { skeleton, bones, root } = createSkeleton();
+export function createCharacterModel(appearance, weaponType) {
+  const male = appearance.gender === 'male';
+  const shoulder = male ? 0.024 : 0;
+  const { skeleton, bones, root } = createSkeleton({ shoulder });
   const collector = new SkinnedGeometryCollector(BONE_NAMES);
-  for (const build of [buildTorso, buildCoatTails, buildArms, buildLegs, buildHead]) build(collector, appearance);
+  (male ? buildMaleTorso : buildTorso)(collector, appearance);
+  buildCoatTails(collector, appearance);
+  buildArms(collector, appearance, shoulder);
+  (male ? buildTrousers : buildLegs)(collector, appearance);
+  buildHead(collector, appearance);
 
   const geometry = collector.build();
   const bodyMaterial = createToonMaterial();
@@ -204,15 +268,16 @@ export function createCharacterModel(appearance) {
   body.frustumCulled = outline.frustumCulled = false; // 動畫會離開靜態包圍球
 
   const face = createFace(appearance, bones.head);
-  const weapon = createSword(appearance);
-  weapon.position.set(0, -0.045, 0);
-  bones.handR.add(weapon);
+  const weapons = createWeaponModels(weaponType, appearance);
+  if (weapons.right) bones.handR.add(weapons.right);
+  if (weapons.left) bones.handL.add(weapons.left);
+  if (male) group.scale.setScalar(1.05); // 只影響外觀；碰撞體與女性相同
 
-  const flashes = [bodyMaterial.userData.flash, weapon.material.userData.flash];
+  const flashes = [bodyMaterial, ...Object.values(weapons).map((w) => w.material)].map((m) => m.userData.flash);
   return {
     group,
     bones,
-    weapon,
+    weapons,
     setFlash: (value) => flashes.forEach((f) => (f.value = value)),
     dispose() {
       group.removeFromParent();

@@ -34,6 +34,7 @@ export const DODGE = Object.freeze({
  * hitStop 為命中停頓；protection 為恢復後不可被命中的時間，避免無限連段。
  */
 export const HIT_REACTIONS = Object.freeze({
+  flinch: Object.freeze({ duration: 0.16, damping: 12, hitStop: 0.02, protection: 0 }), // 遠程普通射擊：不足以隔空鎖人
   light: Object.freeze({ duration: 0.42, damping: 9, hitStop: 0.05, protection: 0 }),
   heavy: Object.freeze({ duration: 0.62, damping: 9, hitStop: 0.065, protection: 0 }),
   knockback: Object.freeze({ duration: 0.85, damping: 4.5, hitStop: 0.11, protection: 0.4 }),
@@ -59,4 +60,10 @@ export const COUNTER = Object.freeze({ window: 1.4, multiplier: 1.6 });
 
 export const STATUS_EFFECTS = Object.freeze({
   burn: Object.freeze({ name: '燃燒', duration: 4, interval: 0.5, damage: 9 }),
+  shock: Object.freeze({ name: '麻痺', duration: 1.6, speed: 0.6 }),
+  soaked: Object.freeze({ name: '浸濕', duration: 3, speed: 0.65 }),
+  haste: Object.freeze({ name: '疾行', duration: 6, speed: 1.3, buff: true }),
+  shield: Object.freeze({ name: '水盾', duration: 6, shield: 130, buff: true }),
+  regen: Object.freeze({ name: '回復', duration: 5, interval: 0.5, heal: 4, buff: true }),
+  guard: Object.freeze({ name: '磐石', duration: 5, damageTaken: 0.55, armor: true, buff: true }),
 });

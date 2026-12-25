@@ -21,14 +21,25 @@ export class CombatSystem {
     for (const attacker of characters) {
       const { attack } = attacker;
       if (!attack) continue;
-      this.#release(attacker, attack);
-      if (!attack.isHitting || attack.def.kind === HIT_KIND.PROJECTILE) continue;
+      this.#release(attacker, attack, characters);
+      const { kind } = attack.def;
+      if (!attack.isHitting || (kind && kind !== HIT_KIND.MELEE && kind !== HIT_KIND.AREA)) continue;
+      attack.advanceRound();
       for (const target of characters) {
         if (this.#reaches(attacker, target) && this.#connects(attacker, target, attack)) {
-          hits.push({ attacker, target, def: attack.def, record: attack, origin: attacker.position });
+          hits.push({ attacker, target, def: attack.currentHit, record: attack, origin: attacker.position });
         }
       }
     }
+    this.#updateHazards(dt, characters, hits);
+    // 立即登記，讓投射物在本步就被移除
+    for (const hit of hits) this.#resolve(hit);
+    for (const c of characters) {
+      if (c.isAlive) c.status.update(dt, (amount, source, id) => this.#statusTick(c, amount, source, id));
+    }
+  }
+
+  #updateHazards(dt, characters, hits) {
     this.hazards.update(
       dt,
       characters,
@@ -39,25 +50,45 @@ export class CombatSystem {
           }
         }
       },
-      (zone) => this.#tickZone(zone, characters),
+      (zone, ticked) => this.#updateZone(zone, ticked, characters),
+      (strike) => {
+        this.events.emit('strikeLanded', { strike });
+        for (const target of characters) {
+          const inside = circleHits(strike.position, strike.radius, strike.def.height, target.position, target.body);
+          if (inside && this.#connects(strike.owner, target, strike)) {
+            hits.push({ attacker: strike.owner, target, def: strike.def, record: strike, origin: strike.position });
+          }
+        }
+      },
     );
-    // 立即登記，讓投射物在本步就被移除
-    for (const hit of hits) this.#resolve(hit);
-    for (const c of characters) {
-      if (c.isAlive) c.status.update(dt, (damage, source, id) => this.#damageOverTime(c, damage, source, id));
-    }
   }
 
-  /** 前搖結束時放出地面區域或第一波投射物；多波技能依間隔繼續放出 */
-  #release(attacker, action) {
-    const { count, interval } = action.def.waves ?? { count: 1, interval: 0 };
-    if (action.releases >= count || action.elapsed < action.def.windup + action.releases * interval - 1e-9) return;
+  /** 前搖結束時生效；多波技能依間隔繼續放出 */
+  #release(attacker, action, characters) {
+    const { def } = action;
+    const { count, interval } = def.waves ?? { count: 1, interval: 0 };
+    if (action.releases >= count || action.elapsed < def.windup + action.releases * interval - 1e-9) return;
+    const index = action.releases;
     action.releases += 1;
-    const isEarly = action.def.earlyWave && action.releases < count;
-    const def = isEarly ? { ...action.def, ...action.def.earlyWave } : action.def;
-    if (def.projectile) this.hazards.spawnProjectile(attacker, def);
-    if (action.def.zone) this.hazards.spawnZone(attacker, action.def);
-    if (action.def.slot) this.events.emit('skillReleased', { character: attacker, skill: action.def });
+    const isEarly = def.early && def.waves && index < count - 1;
+    const hit = isEarly ? { ...def, ...def.early } : def;
+    const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
+    if (def.projectile) this.hazards.spawnProjectile(attacker, hit);
+    if (def.strike) {
+      this.hazards.spawnStrike(attacker, hit, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
+    }
+    if (index > 0) return;
+    if (def.zone) this.hazards.spawnZone(attacker, def, def.zone.place === 'target' ? target.position : attacker.position);
+    for (const id of def.buffs ?? []) attacker.status.apply(id, attacker);
+    if (def.refreshDodge) attacker.cooldowns.start('dodge', 0);
+    if (def.slot || def.kind === HIT_KIND.AREA) this.events.emit('skillReleased', { character: attacker, skill: def });
+  }
+
+  #strikePoint(attacker, target, strike, index) {
+    if (strike.place === 'target') return target.position;
+    const reach = strike.spacing * (index + 1);
+    const { x, z } = attacker.forward;
+    return { x: attacker.position.x + x * reach, z: attacker.position.z + z * reach };
   }
 
   #reaches(attacker, target) {
@@ -94,14 +125,14 @@ export class CombatSystem {
     record.hitIds.add(target.id);
     const counter = attacker.counterTimer > 0;
     attacker.counterTimer = 0;
-    const damage = Math.min(
-      target.hp,
-      computeDamage({
-        attack: attacker.stats.attack,
-        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1),
-        defense: target.stats.defense,
-      }),
-    );
+    const raw = computeDamage({
+      attack: attacker.stats.attack,
+      multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1),
+      defense: target.stats.defense,
+    });
+    const shielded = target.status.shield > 0;
+    const reduced = Math.round(raw * target.status.damageTakenScale);
+    const damage = Math.min(target.hp, target.status.absorb(reduced));
     const direction = this.#direction(attacker, target, origin, fallback);
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
@@ -110,25 +141,43 @@ export class CombatSystem {
     if (def.status && target.isAlive) target.status.apply(def.status, attacker);
     attacker.skills.gainEnergy(def.energyGain ?? ENERGY.onHit);
     target.skills.gainEnergy(ENERGY.onHurt);
-    this.events.emit('hit', { attacker, target, damage, direction, attack: def, staggered, counter });
+    this.events.emit('hit', { attacker, target, damage, direction, attack: def, staggered, counter, blocked: shielded ? reduced - damage : 0 });
     if (staggered) this.events.emit('staggered', { attacker, target });
     this.#checkDefeated(target, attacker);
   }
 
-  #tickZone(zone, characters) {
-    const { damage, height } = zone.def.zone;
+  #updateZone(zone, ticked, characters) {
+    const { damage, height, pull } = zone.def.zone;
     for (const target of characters) {
       if (target === zone.owner || !target.isAlive || target.isProtected || target.isInvulnerable) continue;
-      if (circleHits(zone.position, zone.radius, height, target.position, target.body)) {
-        this.#damageOverTime(target, damage, zone.owner, 'zone');
-      }
+      if (!circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
+      if (pull) this.#pull(target, zone.position, pull);
+      if (ticked) this.#damageOverTime(target, damage, zone.owner, 'zone');
     }
   }
 
-  /** 持續傷害：不受防禦影響、不造成硬直 */
+  /** 牽引只加在位移上，不影響動作狀態；靠近中心時停止 */
+  #pull(target, center, speed) {
+    const distance = horizontalDistance(target.position, center);
+    if (distance < 0.6) return;
+    target.push.x += ((center.x - target.position.x) / distance) * speed;
+    target.push.z += ((center.z - target.position.z) / distance) * speed;
+  }
+
+  #statusTick(target, amount, source, id) {
+    if (amount >= 0) this.#damageOverTime(target, amount, source, id);
+    else {
+      const healed = target.heal(-amount);
+      if (healed > 0) this.events.emit('healed', { target, amount: healed });
+    }
+  }
+
+  /** 持續傷害：不受防禦影響、不造成硬直，但會被護盾與減傷抵銷 */
   #damageOverTime(target, amount, attacker, source) {
     if (!target.isAlive) return;
-    const damage = Math.min(target.hp, amount);
+    const reduced = Math.round(amount * target.status.damageTakenScale);
+    const damage = Math.min(target.hp, target.status.absorb(reduced));
+    if (damage <= 0) return;
     target.receiveTick(damage);
     this.events.emit('tick', { attacker, target, damage, source });
     this.#checkDefeated(target, attacker);

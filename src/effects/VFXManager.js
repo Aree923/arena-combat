@@ -23,6 +23,7 @@ export class VFXManager {
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
     events.on('skillReleased', (e) => this.#onSkillReleased(e));
+    events.on('strikeLanded', ({ strike }) => this.#onStrike(strike));
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
     events.on('jumped', ({ character }) => this.#dust(character.position, 6, 1.2));
@@ -81,7 +82,28 @@ export class VFXManager {
       const a = Math.random() * Math.PI * 2;
       const speed = 6 + Math.random() * 8;
       this.#v.set(Math.sin(a) * speed, 1 + Math.random() * 5, Math.cos(a) * speed);
-      this.particles.spawn({ position: p, velocity: this.#v, color: i % 4 ? character.config.appearance.glow : 0xffe9b8, life: 0.4 + Math.random() * 0.25, size: 0.16, drag: 4, stretch: 0.4 });
+      this.particles.spawn({ position: p, velocity: this.#v, color: i % 4 ? character.config.appearance.glow : character.config.appearance.light, life: 0.4 + Math.random() * 0.25, size: 0.16, drag: 4, stretch: 0.4 });
+    }
+  }
+
+  /** 打擊落下：雷柱自天而降，岩石自地噴起 */
+  #onStrike({ owner, position, radius }) {
+    const { glow, light } = owner.config.appearance;
+    const p = this.#p.set(position.x, 0.1, position.z);
+    this.#ring(p, light, { flat: true, size: radius * 1.1, life: 0.28 });
+    const falling = owner.config.element === 'thunder';
+    if (falling) {
+      for (let k = 0; k < 10; k++) {
+        p.set(position.x + (Math.random() - 0.5) * 0.35, 1 + k * 0.75, position.z + (Math.random() - 0.5) * 0.35);
+        this.particles.spawn({ position: p, velocity: this.#v.set((Math.random() - 0.5) * 5, -11, (Math.random() - 0.5) * 5), color: k % 2 ? glow : light, life: 0.2, size: 0.16, drag: 8, stretch: 0.9 });
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius * 0.8;
+      p.set(position.x + Math.sin(a) * r, 0.1, position.z + Math.cos(a) * r);
+      this.#v.set(Math.sin(a) * 3, 3 + Math.random() * 7, Math.cos(a) * 3);
+      this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.35 + Math.random() * 0.25, size: falling ? 0.06 : 0.2, gravity: 14, drag: 1.5, stretch: falling ? 1 : 0.1 });
     }
   }
 

@@ -1,7 +1,9 @@
 import { horizontalDistance, lerp } from '../core/math.js';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
 
-const PROJECTILE_REACT_DISTANCE = 3;
+const NOT_DIRECT = new Set([HIT_KIND.PROJECTILE, HIT_KIND.STRIKE, HIT_KIND.SELF]);
+
+const PROJECTILE_REACT_TIME = 0.19; // 投射物抵達前多久察覺
 const DODGE_LEAD = 0.1; // 在攻擊生效前多久閃避
 
 /**
@@ -17,7 +19,7 @@ export class ThreatSensor {
   }
 
   #reach(def) {
-    if (def.kind === HIT_KIND.AREA) return def.radius + 0.8;
+    if (def.kind === HIT_KIND.AREA) return def.radius + (def.lunge ?? 0) + 0.8;
     return def.range + (def.lunge ?? 0) + (def.dash ?? 0) + 0.4;
   }
 
@@ -25,6 +27,7 @@ export class ThreatSensor {
   update(dt) {
     this.#noticeAttack();
     this.#noticeProjectiles();
+    this.#noticeStrikes();
     if (!this.#pending) return false;
     this.#pending.delay -= dt;
     if (this.#pending.delay > 0) return false;
@@ -40,7 +43,7 @@ export class ThreatSensor {
 
   #noticeAttack() {
     const { attack } = this.target;
-    if (!attack || this.#seen.has(attack) || attack.def.kind === HIT_KIND.PROJECTILE) return;
+    if (!attack || this.#seen.has(attack) || NOT_DIRECT.has(attack.def.kind)) return;
     if (attack.elapsed > attack.def.windup) return;
     if (horizontalDistance(this.character.position, this.target.position) > this.#reach(attack.def)) return;
     const reaction = lerp(...this.profile.dodgeReaction, this.random());
@@ -54,9 +57,18 @@ export class ThreatSensor {
       const dx = this.character.position.x - p.position.x;
       const dz = this.character.position.z - p.position.z;
       const approaching = dx * p.direction.x + dz * p.direction.z > 0;
-      if (approaching && Math.hypot(dx, dz) < PROJECTILE_REACT_DISTANCE) {
-        this.#notice(p, this.profile.dodgeSkillChance, 0.03);
+      if (approaching && Math.hypot(dx, dz) < Math.max(2.4, p.def.projectile.speed * PROJECTILE_REACT_TIME)) {
+        // 普通射擊頻率高，降低反應機率以免遠程武器被完全剋制
+        this.#notice(p, p.def.slot ? this.profile.dodgeSkillChance : this.profile.dodgeChance * 0.5, 0.03);
       }
+    }
+  }
+
+  #noticeStrikes() {
+    for (const s of this.hazards?.strikes ?? []) {
+      if (s.owner === this.character || this.#seen.has(s) || s.remaining > 0.5) continue;
+      if (horizontalDistance(s.position, this.character.position) > s.radius + 0.4) continue;
+      this.#notice(s, this.profile.dodgeSkillChance, Math.max(0, s.remaining - DODGE_LEAD));
     }
   }
 

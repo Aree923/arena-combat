@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DODGE, ENERGY, ESCAPE, POISE } from '../config/balanceConfig.js';
+import { DODGE, ENERGY, ESCAPE, POISE, STATUS_EFFECTS } from '../config/balanceConfig.js';
 import { el, keyList } from './dom.js';
 
 const NUMBER_POOL = 18;
@@ -51,14 +51,21 @@ function createVitals(className) {
   const name = el('span');
   const hp = el('span');
   const bar = createBar();
+  const chips = el('div', { class: 'chips' });
+  let shownChips = '';
   const poise = createBar();
   poise.root.classList.add('poise');
-  const root = el('div', { class: className }, el('div', { class: 'row' }, name, hp), bar.root, poise.root);
+  const root = el('div', { class: className }, el('div', { class: 'row' }, name, hp), bar.root, poise.root, chips);
   let shown = null;
   return {
     root,
     name,
     update(character) {
+      const names = character.status.ids.map((id) => STATUS_EFFECTS[id].name).join('|');
+      if (names !== shownChips) {
+        shownChips = names;
+        chips.replaceChildren(...(names ? names.split('|') : []).map((n) => el('span', {}, n)));
+      }
       poise.set(Math.round((character.poise / POISE.max) * 50) / 50);
       if (character.hp === shown) return;
       shown = character.hp;
@@ -98,7 +105,7 @@ export class HUD {
 
   bind({ simulation, difficulty }) {
     const { events, player, enemy } = simulation;
-    this.enemy.name.textContent = `${enemy.config.name}・${difficulty.name}`;
+    this.enemy.name.textContent = `${enemy.config.name}・${enemy.config.title}・${difficulty.name}`;
     this.player.name.textContent = player.config.name;
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
     this.#hintTimer = HINT_DURATION;

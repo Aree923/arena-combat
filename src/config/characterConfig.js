@@ -1,37 +1,72 @@
+import { ELEMENTS, getElement } from '../elements/elementDefinitions.js';
+import { WEAPONS, getWeapon } from '../weapons/weaponDefinitions.js';
 import { BASE_STATS } from './balanceConfig.js';
 
-/**
- * 角色配置。戰鬥屬性與外觀分離：appearance 只給渲染層使用。
- * Milestone 1 只有兩個可對戰配置；目前兩人都是火＋單手劍（焰色不同）；其他元素與武器在後續里程碑加入，
- * 尚未實作的內容不會出現在遊戲選單中。
- */
-export const CHARACTERS = Object.freeze({
-  emberBlade: Object.freeze({
-    id: 'emberBlade',
-    name: '緋夜',
-    title: '火・單手劍',
-    weapon: 'sword',
-    element: 'fire',
-    stats: BASE_STATS,
-    appearance: Object.freeze({
-      hair: 0xc8323a, hairDark: 0x8e1f33, eyes: '#e8662a', skin: 0xffe0cc,
-      coat: 0xf4efe9, coatTrim: 0xc22f35, inner: 0x2b2433, legs: 0x2b2433,
-      boots: 0x4a2230, metal: 0xe3b866, blade: 0xffd9ae, glow: 0xff6a24,
-      hairStyle: 'ponytail',
-    }),
-  }),
-  duskWarden: Object.freeze({
-    id: 'duskWarden',
-    name: '暮衛',
-    title: '火・單手劍',
-    weapon: 'sword',
-    element: 'fire',
-    stats: BASE_STATS,
-    appearance: Object.freeze({
-      hair: 0xdfe4f2, hairDark: 0xb7c1e2, eyes: '#5a6cf0', skin: 0xf6dccd,
-      coat: 0x343a63, coatTrim: 0x8fb4ff, inner: 0x1b1d33, legs: 0x23264a,
-      boots: 0x15172b, metal: 0xc4cfe6, blade: 0xdfe8ff, glow: 0x6d8dff,
-      hairStyle: 'bob',
-    }),
-  }),
+export const GENDERS = Object.freeze({
+  female: Object.freeze({ id: 'female', name: '女性' }),
+  male: Object.freeze({ id: 'male', name: '男性' }),
 });
+
+const NAMES = Object.freeze({
+  fire: ['緋夜', '炎真'], wind: ['嵐音', '翠嵐'], thunder: ['紫苑', '雷牙'],
+  water: ['澪', '滄瀾'], earth: ['琥珀', '岩鋒'], physical: ['白鷺', '玄鐵'],
+});
+
+/** 玩家外觀：淺色外衣搭配元素主色 */
+const PALETTES = Object.freeze({
+  fire: { hair: 0xc8323a, hairDark: 0x8e1f33, eyes: '#e8662a', trim: 0xc22f35, boots: 0x4a2230 },
+  wind: { hair: 0x4fb08a, hairDark: 0x2c7a63, eyes: '#2fa57c', trim: 0x2f8f6b, boots: 0x24463f },
+  thunder: { hair: 0x6b45b8, hairDark: 0x452a86, eyes: '#8f4df0', trim: 0x6a3fc4, boots: 0x2d2150 },
+  water: { hair: 0x3f86d6, hairDark: 0x275a9c, eyes: '#2f86e6', trim: 0x2a6fc0, boots: 0x1f3558 },
+  earth: { hair: 0x8a5a2c, hairDark: 0x5e3a1b, eyes: '#b9791f', trim: 0xa96a1e, boots: 0x46301c },
+  physical: { hair: 0x4a4a55, hairDark: 0x2c2c35, eyes: '#5f6b80', trim: 0x6b7280, boots: 0x2a2a30 },
+});
+
+/** 對手外觀：深色外衣與銀髮，避免選到相同組合時無法分辨 */
+const RIVAL = Object.freeze({ hair: 0xdfe4f2, hairDark: 0xb7c1e2, coat: 0x343a63, inner: 0x1b1d33, legs: 0x23264a, boots: 0x15172b, metal: 0xc4cfe6 });
+
+/** 雙方同元素時，對手改用洋紅色特效，才能分辨是誰的招式 */
+const MIRROR_GLOW = Object.freeze({ glow: 0xff3f8f, light: 0xffd6e6 });
+
+function createAppearance(gender, element, rival, mirror) {
+  const p = PALETTES[element.id];
+  const base = {
+    gender, skin: gender === 'male' ? 0xf7d3b8 : 0xffe0cc, hair: p.hair, hairDark: p.hairDark, eyes: p.eyes,
+    coat: 0xf4efe9, coatTrim: p.trim, inner: 0x2b2433, legs: 0x2b2433, boots: p.boots, metal: 0xe3b866,
+    blade: 0xffecd2, glow: element.glow, light: element.light,
+    hairStyle: gender === 'male' ? 'short' : 'ponytail',
+  };
+  if (!rival) return Object.freeze(base);
+  return Object.freeze({ ...base, ...RIVAL, ...(mirror && MIRROR_GLOW), blade: 0xdfe8ff, hairStyle: gender === 'male' ? 'short' : 'bob' });
+}
+
+/**
+ * 角色工廠：性別只影響外觀，元素決定技能，武器決定普通攻擊。
+ * @param {{gender:string, element:string, weapon:string, rival?:boolean, mirror?:boolean}} choice
+ */
+export function createCharacterConfig({ gender, element: elementId, weapon: weaponId, rival = false, mirror = false }) {
+  if (!GENDERS[gender]) throw new Error(`Unknown gender: ${gender}`);
+  const element = getElement(elementId);
+  const weapon = getWeapon(weaponId);
+  return Object.freeze({
+    id: `${gender}_${elementId}_${weaponId}`,
+    name: rival ? '暮衛' : NAMES[elementId][gender === 'male' ? 1 : 0],
+    title: `${element.name}・${weapon.name}`,
+    gender, element: elementId, weapon: weaponId, stats: BASE_STATS,
+    appearance: createAppearance(gender, element, rival, mirror),
+  });
+}
+
+export const DEFAULT_CHOICE = Object.freeze({ gender: 'female', element: 'fire', weapon: 'sword' });
+
+/** 所有可選組合（2 × 6 × 6 = 72） */
+export function allChoices() {
+  return Object.keys(GENDERS).flatMap((gender) =>
+    Object.keys(ELEMENTS).flatMap((element) => Object.keys(WEAPONS).map((weapon) => ({ gender, element, weapon }))),
+  );
+}
+
+export function randomChoice(random = Math.random) {
+  const choices = allChoices();
+  return choices[Math.floor(random() * choices.length)];
+}

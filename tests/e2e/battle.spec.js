@@ -22,7 +22,11 @@ test.beforeEach(async ({ page }) => {
   page.on('requestfailed', (r) => problems.push(`request: ${r.url()}`));
   page.on('response', (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
   await page.goto('/?debug');
+  await page.getByRole('button', { name: '選擇角色' }).click();
   await expect(page.getByRole('button', { name: '開始對戰' })).toBeVisible();
+  // 固定對手，讓結果可重現
+  await page.getByLabel('對手元素').selectOption('fire');
+  await page.getByLabel('對手武器').selectOption('sword');
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -99,10 +103,75 @@ test('選擇難度會套用到對手，並在重新開始後保留', async ({ pa
   await start(page);
   const id = () => page.evaluate(() => window.__arena.session.ai.profile.id);
   expect(await id()).toBe('hard');
-  await expect(page.locator('.enemy')).toContainText('暮衛・困難');
+  await expect(page.locator('.enemy')).toContainText('困難');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '重新開始' }).click();
   expect(await id()).toBe('hard');
+});
+
+test('選擇性別、元素、武器會套用到角色', async ({ page }) => {
+  await page.getByRole('radio', { name: '男性' }).check();
+  await page.getByRole('radio', { name: '雷' }).check();
+  await page.getByRole('radio', { name: '弓' }).check();
+  await expect(page.getByRole('heading', { name: '雷牙' })).toBeVisible();
+  await start(page);
+  const config = await page.evaluate(() => {
+    const { gender, element, weapon } = window.__arena.session.simulation.player.config;
+    return { gender, element, weapon };
+  });
+  expect(config).toEqual({ gender: 'male', element: 'thunder', weapon: 'bow' });
+  await expect(page.locator('.slot.skill1')).toContainText('雷閃');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__arena.session.simulation.combat.hazards.projectiles.length), { intervals: [20] }).toBeGreaterThan(0);
+});
+
+test('結算後可以更換角色再開戰', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => (window.__arena.session.simulation.enemy.hp = 1)); // 只縮短流程，最後一擊仍由操作完成
+  await fightUntilResult(page);
+  await page.getByRole('button', { name: '更換角色' }).click();
+  await page.getByRole('radio', { name: '大劍' }).check();
+  await start(page);
+  expect(await page.evaluate(() => window.__arena.session.simulation.player.weapon.id)).toBe('greatsword');
+});
+
+test('72 種組合都能建立、渲染並施放三個技能', async ({ page }) => {
+  await start(page);
+  const failures = await page.evaluate(async () => {
+    const g = window.__arena;
+    g.loop.stop();
+    const failed = [];
+    const all = window.__arenaTools.allChoices();
+    for (const choice of all) {
+      g.state.change('PAUSED');
+      g.choice = choice;
+      g.startBattle();
+      const { simulation } = g.session;
+      const { player } = simulation;
+      simulation.controllers.length = 0;
+      player.hp = simulation.enemy.hp = 1e6;
+      const seen = new Set();
+      simulation.events.on('skillStarted', ({ skill }) => seen.add(skill.slot));
+      simulation.events.on('attackStarted', () => seen.add('attack'));
+      for (const slot of ['attack', 'skill1', 'skill2', 'ultimate']) {
+        player.skills.gainEnergy(100);
+        player.command[slot] = true;
+        for (let i = 0; i < 200 && !seen.has(slot); i++) simulation.step(1 / 60);
+        player.command[slot] = false;
+        for (let i = 0; i < 24; i++) simulation.step(1 / 60);
+        g.session.updateViews(1 / 60, 1);
+        g.session.vfx.update(1 / 60, g.scene.camera);
+        for (let i = 0; i < 150; i++) simulation.step(1 / 60);
+      }
+      g.scene.renderer.render(g.scene.scene, g.scene.camera);
+      const bones = Object.values(g.session.views[0].model.bones);
+      const finite = bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x));
+      if (seen.size !== 4 || !finite) failed.push({ choice, seen: [...seen], finite });
+    }
+    return { failed, count: all.length };
+  });
+  expect(failures).toEqual({ failed: [], count: 72 });
 });
 
 test('Q、E 技能可施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {

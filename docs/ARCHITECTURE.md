@@ -46,9 +46,11 @@
 
 10. **AI 分三層。** `ThreatSensor` 判斷威脅，`AIDecisionSystem` 決定要做什麼，`AIController` 執行狀態流程。`difficultyProfiles` 只有機率與反應時間，測試會檢查其中沒有戰鬥數值。
 
+11. **角色由工廠組成，沒有逐一複製。** `createCharacterConfig()` 組合性別（外觀）、元素（技能）與武器（普通攻擊）。技能動作與武器無關，因此 36 種搭配共用同一套程式。
+
 ## 擴充方式
 
-- **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `poses.js` 加入姿勢，並在 `animationClips.js` 登記。投射物需在 Milestone 5 新增判定類型。
-- **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapon / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。
-- **元素與技能：** 新元素在 `elementDefinitions.js` 指定三個技能，並在 `skillDefinitions.js` 加入資料。`audio/` 尚未建立，於 Milestone 6 實作時才加入。
+- **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `weaponModels.js` 加入模型；需要新動作時在 `poses.js` 加姿勢並於 `animationClips.js` 登記。
+- **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapons / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。
+- **元素與技能：** 新元素在 `elementDefinitions.js` 登記，並在 `skillDefinitions.js` 加入三筆技能資料；`pose` 選用現成動作。`audio/` 尚未建立，於 Milestone 6 實作時才加入。
 - **多目標：** `LockOnSystem` 已接受候選清單並可循環切換。`BattleSimulation` 目前固定為 1 對 1。

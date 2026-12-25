@@ -46,7 +46,7 @@ export class AIController {
 
   #createStates() {
     const { profile, character } = this;
-    const attackRange = character.weapon.preferredRange;
+    const { preferredRange: attackRange, keepDistance = profile.keepDistance } = character.weapon;
     return {
       [A.IDLE]: {
         update: () => (this.target.isAlive && this.machine.time >= profile.openingDelay ? A.APPROACH : undefined),
@@ -98,7 +98,7 @@ export class AIController {
         update: (dt) => {
           const next = this.#seekAttack(dt);
           if (next) return next;
-          const radial = clamp(this.distance - profile.keepDistance, -1, 1);
+          const radial = clamp(this.distance - keepDistance, -1, 1);
           this.#move(radial * 0.8, this.strafeSign * profile.strafeSpeed);
           this.timer -= dt;
           return this.timer <= 0 ? A.APPROACH : undefined;
@@ -162,7 +162,7 @@ export class AIController {
     const { attack, comboIndex } = this.character;
     const landed = attack.hitIds.size > 0 && attack.phase === ATTACK_PHASE.RECOVERY;
     if (!landed || comboIndex !== this.comboGoal % this.character.weapon.attacks.length) return false;
-    if (this.comboSkill === undefined) this.comboSkill = this.decide.comboSkill();
+    if (this.comboSkill === undefined) this.comboSkill = this.decide.comboSkill(this.distance);
     if (!this.comboSkill) return false;
     this.skillSlot = this.comboSkill;
     return true;

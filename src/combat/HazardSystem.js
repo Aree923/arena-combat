@@ -8,6 +8,7 @@ export class HazardSystem {
   constructor() {
     this.projectiles = [];
     this.zones = [];
+    this.strikes = [];
   }
 
   spawnProjectile(owner, def) {
@@ -20,10 +21,19 @@ export class HazardSystem {
     });
   }
 
-  spawnZone(owner, def) {
+  /** @param {{x:number,y:number,z:number}} center */
+  spawnZone(owner, def, center) {
     this.zones.push({
-      id: this.#nextId++, owner, def, radius: def.radius, remaining: def.zone.duration,
-      tick: def.zone.interval, position: { ...owner.position },
+      id: this.#nextId++, owner, def, radius: def.zone.radius ?? def.radius, remaining: def.zone.duration,
+      tick: def.zone.interval, position: { ...center, y: 0 },
+    });
+  }
+
+  /** @param {Set} [hitIds] 與同一次施放的其他打擊共用，避免重複命中 */
+  spawnStrike(owner, def, center, hitIds = new Set()) {
+    this.strikes.push({
+      id: this.#nextId++, owner, def, radius: def.strike.radius, delay: def.strike.delay, remaining: def.strike.delay,
+      position: { x: center.x, y: 0, z: center.z }, hitIds, evadedIds: new Set(),
     });
   }
 
@@ -41,9 +51,10 @@ export class HazardSystem {
 
   /**
    * @param {(p:object, step:number)=>void} onProjectile 每步檢查；step 為本步移動距離
-   * @param {(z:object)=>void} onZoneTick
+   * @param {(z:object, ticked:boolean)=>void} onZone 每步呼叫；ticked 表示本步造成傷害
+   * @param {(s:object)=>void} onStrike 打擊落下的那一步呼叫一次
    */
-  update(dt, characters, onProjectile, onZoneTick) {
+  update(dt, characters, onProjectile, onZone, onStrike) {
     for (const p of this.projectiles) {
       this.#steer(p, dt, characters);
       const step = p.def.projectile.speed * dt;
@@ -58,17 +69,22 @@ export class HazardSystem {
     for (const z of this.zones) {
       z.remaining -= dt;
       z.tick -= dt;
-      if (z.tick <= 1e-9) {
-        z.tick += z.def.zone.interval;
-        onZoneTick(z);
-      }
+      const ticked = z.tick <= 1e-9;
+      if (ticked) z.tick += z.def.zone.interval;
+      onZone(z, ticked);
     }
+    for (const s of this.strikes) {
+      s.remaining -= dt;
+      if (s.remaining <= 1e-9) onStrike(s);
+    }
+    this.strikes = this.strikes.filter((s) => s.remaining > 1e-9);
     this.zones = this.zones.filter((z) => z.remaining > 1e-9);
   }
 
   clear() {
     this.projectiles.length = 0;
     this.zones.length = 0;
+    this.strikes.length = 0;
   }
 }
 
