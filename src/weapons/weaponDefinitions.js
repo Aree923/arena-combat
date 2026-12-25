@@ -43,9 +43,6 @@ const shot = ({ projectile, ...o }) => Object.freeze({
   projectile: Object.freeze({ thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.12, ...projectile }),
 });
 
-/** 重攻擊：可按住蓄力；滿蓄力且資源足夠時觸發屬性爆發 */
-const heavyAttack = (o) => melee({ heavy: true, chainAfter: null, reaction: 'knockback', knockback: 9, energyGain: 8, ...o });
-const heavyShot = (o) => shot({ heavy: true, chainAfter: null, reaction: 'heavy', knockback: 6, energyGain: 8, ...o });
 /** 衝刺攻擊：閃避後立刻按攻擊 */
 const dashAttack = (o) => melee({ swing: SWING.THRUST, windup: 0.12, active: 0.12, recovery: 0.32, chainAfter: 0.08, arc: degrees(80), reaction: 'heavy', knockback: 4, poise: 24, lunge: 0, dash: 1.8, ...o });
 
@@ -56,13 +53,12 @@ const { RIGHT_TO_LEFT, LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
  *   preferredRange  AI 出手距離；keepDistance 為走位距離（未填則依難度設定）
  *   comboWindow     一段結束後，仍可接續連段的時間
  *   moveSpeed       移動速度倍率
- *   attacks / heavy / dash  普攻連段、重攻擊、衝刺攻擊
+ *   attacks / dash  普攻連段、衝刺攻擊
  */
 export const WEAPONS = Object.freeze({
   sword: Object.freeze({
     id: 'sword', name: '單手劍', role: '平衡', summary: '四段連擊，節奏流暢，沒有明顯弱點。',
     preferredRange: 1.9, comboWindow: 0.3, moveSpeed: 1,
-    heavy: heavyAttack({ id: 'sword_heavy', animation: 'attack3', swing: OVERHEAD, multiplier: 1.5, windup: 0.4, active: 0.12, recovery: 0.5, range: 2.7, arc: degrees(80), height: 2.2, lunge: 1.1, poise: 50 }),
     dash: dashAttack({ id: 'sword_dash', animation: 'lunge', multiplier: 1.05, range: 2.5 }),
     attacks: Object.freeze([
       melee({ id: 'sword_1', animation: 'attack1', multiplier: 0.77, windup: 0.2, active: 0.12, recovery: 0.3, range: 2.35, arc: degrees(130), lunge: 0.7 }),
@@ -74,7 +70,6 @@ export const WEAPONS = Object.freeze({
   greatsword: Object.freeze({
     id: 'greatsword', name: '大劍', role: '重擊', summary: '出手慢但範圍大、單擊極重，削韌快。',
     preferredRange: 2.3, comboWindow: 0.4, moveSpeed: 1,
-    heavy: heavyAttack({ id: 'greatsword_heavy', animation: 'attack1', multiplier: 2.4, windup: 0.56, active: 0.18, recovery: 0.66, range: 3.4, arc: degrees(200), lunge: 1.2, poise: 80, armor: true }),
     dash: dashAttack({ id: 'greatsword_dash', animation: 'attack3', swing: OVERHEAD, multiplier: 1.6, windup: 0.26, range: 3.1, poise: 45 }),
     attacks: Object.freeze([
       melee({ id: 'greatsword_1', animation: 'attack1', multiplier: 1.77, windup: 0.31, active: 0.16, recovery: 0.42, chainAfter: 0.12, range: 3.0, arc: degrees(150), reaction: 'heavy', knockback: 4, poise: 38, lunge: 1 }),
@@ -85,7 +80,6 @@ export const WEAPONS = Object.freeze({
   daggers: Object.freeze({
     id: 'daggers', name: '雙匕首', role: '高速', summary: '五段快速連擊，移動最快；單擊輕、距離短。',
     preferredRange: 1.5, comboWindow: 0.25, moveSpeed: 1.14,
-    heavy: heavyAttack({ id: 'daggers_heavy', animation: 'dagger5', swing: THRUST, multiplier: 1.40, windup: 0.3, active: 0.14, recovery: 0.4, range: 2, arc: degrees(90), dash: 2.4, poise: 34 }),
     dash: dashAttack({ id: 'daggers_dash', animation: 'dagger5', multiplier: 1.12, windup: 0.08, dash: 2, range: 2, chainAfter: 0.05 }),
     attacks: Object.freeze([
       melee({ id: 'daggers_1', animation: 'attack1', multiplier: 0.63, windup: 0.11, active: 0.08, recovery: 0.2, chainAfter: 0.03, range: 1.75, arc: degrees(120), knockback: 1.6, poise: 10 }),
@@ -98,7 +92,6 @@ export const WEAPONS = Object.freeze({
   axe: Object.freeze({
     id: 'axe', name: '戰斧', role: '範圍', summary: '大角度橫掃，終結技震裂地面打擊四周。',
     preferredRange: 2.0, comboWindow: 0.35, moveSpeed: 0.98,
-    heavy: heavyAttack({ id: 'axe_heavy', animation: 'attack3', kind: 'area', multiplier: 2.1, windup: 0.54, active: 0.12, recovery: 0.64, radius: 3.2, height: 0.9, lunge: 0.8, poise: 90, armor: true }),
     dash: dashAttack({ id: 'axe_dash', animation: 'attack1', swing: RIGHT_TO_LEFT, multiplier: 1.35, windup: 0.2, active: 0.14, range: 2.7, arc: degrees(180), poise: 40 }),
     attacks: Object.freeze([
       melee({ id: 'axe_1', animation: 'attack1', multiplier: 1.52, windup: 0.23, active: 0.14, recovery: 0.34, chainAfter: 0.1, range: 2.7, arc: degrees(210), reaction: 'heavy', knockback: 3.5, poise: 30, lunge: 0.8 }),
@@ -107,9 +100,8 @@ export const WEAPONS = Object.freeze({
     ]),
   }),
   bow: Object.freeze({
-    id: 'bow', name: '弓', role: '遠距', summary: '射程最遠，第三箭蓄力貫射；被貼身時吃虧。',
+    id: 'bow', name: '弓', role: '遠距', summary: '射程最遠，第三箭全力貫射；被貼身時吃虧。',
     preferredRange: 8.5, keepDistance: 6, comboWindow: 0.35, moveSpeed: 0.88,
-    heavy: heavyShot({ id: 'bow_heavy', animation: 'bow1', multiplier: 1.35, windup: 0.5, active: 0.06, recovery: 0.5, poise: 36, projectile: { style: 'arrow', speed: 38, range: 24, halfWidth: 0.26, pierce: true } }),
     dash: shot({ id: 'bow_dash', animation: 'bow1', multiplier: 0.6, windup: 0.14, active: 0.05, recovery: 0.3, projectile: { style: 'arrow', speed: 30, range: 16 } }),
     attacks: Object.freeze([
       shot({ id: 'bow_1', animation: 'bow1', multiplier: 0.35, windup: 0.34, active: 0.06, recovery: 0.34, chainAfter: 0.12, projectile: { style: 'arrow', speed: 27, range: 18 } }),
@@ -120,7 +112,6 @@ export const WEAPONS = Object.freeze({
   pistol: Object.freeze({
     id: 'pistol', name: '手槍', role: '中距', summary: '四連射，子彈極快；單發輕，射程中等。',
     preferredRange: 6, keepDistance: 4.8, comboWindow: 0.3, moveSpeed: 0.92,
-    heavy: heavyShot({ id: 'pistol_heavy', animation: 'pistol1', multiplier: 1.01, windup: 0.42, active: 0.05, recovery: 0.46, poise: 34, projectile: { style: 'bullet', speed: 40, range: 14, halfWidth: 0.3 } }),
     dash: shot({ id: 'pistol_dash', animation: 'pistol1', multiplier: 0.44, windup: 0.08, active: 0.05, recovery: 0.24, projectile: { style: 'bullet', speed: 38, range: 11 } }),
     attacks: Object.freeze([
       ...[1, 2, 3].map((n) => shot({ id: `pistol_${n}`, animation: 'pistol1', multiplier: 0.19, windup: n === 1 ? 0.18 : 0.1, active: 0.05, recovery: 0.26, chainAfter: 0.07, knockback: 1.2, projectile: { style: 'bullet', speed: 38, range: 11 } })),

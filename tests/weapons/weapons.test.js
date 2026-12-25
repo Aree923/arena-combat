@@ -23,7 +23,7 @@ const comboTime = (w) => w.attacks.reduce((t, a) => t + a.windup + a.active + (a
 
 describe('武器資料', () => {
   it.each(Object.values(WEAPONS).map((w) => [w.name, w]))('%s：數值完整，受擊反應有效', (_, w) => {
-    for (const a of [...w.attacks, w.heavy, w.dash]) {
+    for (const a of [...w.attacks, w.dash]) {
       expect(HIT_REACTIONS[a.reaction]).toBeDefined();
       for (const key of ['multiplier', 'windup', 'active', 'recovery', 'poise']) expect(a[key]).toBeGreaterThan(0);
     }

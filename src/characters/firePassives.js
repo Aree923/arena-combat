@@ -1,7 +1,7 @@
 import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 
-const isBasic = (def) => !def.slot && !def.heavy;
+const isBasic = (def) => !def.slot;
 const isFinisher = (owner, def) => def === owner.weapon.attacks.at(-1);
 
 /** 依層數接連引爆：每層一次，間隔固定 */
@@ -14,30 +14,33 @@ function chainBurst(hazards, owner, target, id, count, interval, power = 1) {
 
 /** 火屬性角色的被動。介面說明見 passives.js */
 export const FIRE_PASSIVES = {
-  /** 20 索恩：蓄力箭依蓄力程度爆炸；閃避後的下一箭必定爆炸 */
+  /** 20 索恩：命中累積瞄準，終結箭依層數爆炸；閃避後的下一箭必定爆炸 */
   fire_hunter: () => ({
     onHit({ owner, target, def, hazards }) {
       const pop = SKILLS.thorne_pop;
-      if (def.heavy) {
-        const charge = def.charge ?? 0;
-        hazards.spawnStrike(owner, { ...pop, multiplier: 0.3 + 0.55 * charge, strike: { ...pop.strike, radius: 1.3 + 1.7 * charge } }, target.position);
-      } else if (isBasic(def) && owner.status.has('hunter')) {
-        owner.status.remove('hunter');
-        hazards.spawnStrike(owner, pop, target.position);
+      if (!isBasic(def)) return;
+      if (isFinisher(owner, def)) {
+        const aim = owner.status.remove('focus');
+        hazards.spawnStrike(owner, { ...pop, multiplier: 0.34 + 0.16 * aim, strike: { ...pop.strike, radius: 1.4 + 0.45 * aim } }, target.position);
+        return;
       }
+      owner.status.apply('focus', owner);
+      if (!owner.status.has('hunter')) return;
+      owner.status.remove('hunter');
+      hazards.spawnStrike(owner, pop, target.position);
     },
     onDodge({ owner }) {
       owner.status.apply('hunter', owner);
     },
   }),
 
-  /** 21 德洛：重擊累積熔核，滿三層後由連段終結技迸裂 */
+  /** 21 德洛：沉重的招式累積熔核，滿三層後由連段終結技迸裂 */
   molten_core: () => ({
     onHit({ owner, target, def, hazards }) {
       if (isFinisher(owner, def) && owner.status.stacks('molten') >= 3) {
         owner.status.remove('molten');
         hazards.spawnStrike(owner, SKILLS.delo_core, target.position);
-      } else if (def.heavy || (!def.derived && def.poise >= 38)) owner.status.apply('molten', owner);
+      } else if (!def.derived && def.poise >= 38) owner.status.apply('molten', owner);
     },
   }),
 
@@ -59,10 +62,10 @@ export const FIRE_PASSIVES = {
     },
   }),
 
-  /** 24 布魯克：重擊與終結技留下烙印，與燃燒同時跳動 */
+  /** 24 布魯克：連段終結技留下烙印，與燃燒同時跳動 */
   inferno_brand: () => ({
     onHit({ owner, target, def }) {
-      if (target.isAlive && (def.heavy || isFinisher(owner, def))) target.status.apply('brand', owner);
+      if (target.isAlive && isFinisher(owner, def)) target.status.apply('brand', owner);
     },
   }),
 
@@ -82,15 +85,14 @@ export const FIRE_PASSIVES = {
     },
   }),
 
-  /** 56 菲爾：蓄力箭留下火場；HP 首次低於三成時浴火重生（每場一次） */
+  /** 56 菲爾：終結箭留下火場；HP 首次低於三成時浴火重生（每場一次） */
   phoenix_ember: () => {
     let reborn = false;
     return {
       onHit({ owner, target, def, hazards }) {
-        if (!def.heavy) return;
+        if (!isFinisher(owner, def)) return;
         const ash = SKILLS.phil_ash;
-        const charge = def.charge ?? 0;
-        hazards.spawnZone(owner, { ...ash, zone: { ...ash.zone, radius: 1.3 + 1.5 * charge, duration: 2.4 + 1.2 * charge } }, target.position);
+        hazards.spawnZone(owner, { ...ash, zone: { ...ash.zone, radius: 1.9, duration: 3 } }, target.position);
       },
       update({ owner, hazards }) {
         if (reborn || owner.hp > owner.stats.maxHp * 0.3) return;
@@ -102,7 +104,7 @@ export const FIRE_PASSIVES = {
     };
   },
 
-  /** 57 薇恩：重擊命中或閃避成功時點亮日輪，灼傷身邊的對手 */
+  /** 57 薇恩：連段終結技命中或閃避成功時點亮日輪，灼傷身邊的對手 */
   sun_crest: () => {
     const light = (owner, hazards) => {
       const wheel = hazards.zones.find((z) => z.owner === owner && z.def.id === 'vayne_wheel');
@@ -111,7 +113,7 @@ export const FIRE_PASSIVES = {
     };
     return {
       onHit({ owner, def, hazards }) {
-        if (def.heavy || isFinisher(owner, def)) light(owner, hazards);
+        if (isFinisher(owner, def)) light(owner, hazards);
       },
       onEvade({ owner, hazards }) {
         light(owner, hazards);
@@ -147,11 +149,11 @@ export const FIRE_PASSIVES = {
     },
   }),
 
-  /** 60 芮卡：重擊與終結技採到熔晶（最多三顆），火山地裂命中時全部引爆 */
+  /** 60 芮卡：終結技與熔晶雷採到熔晶（最多三顆），火山地裂命中時全部引爆 */
   magma_miner: () => ({
     onHit({ owner, target, def, hazards }) {
       if (def.id === 'rika_fissure') chainBurst(hazards, owner, target, 'rika_shard', owner.status.remove('magma'), 0.16);
-      else if (def.heavy || isFinisher(owner, def)) owner.status.apply('magma', owner);
+      else if (isFinisher(owner, def) || def.id === 'rika_mines') owner.status.apply('magma', owner);
     },
     /** 帶著熔晶時重量增加，貼身對手更容易被削韌 */
     update({ owner, foe }) {

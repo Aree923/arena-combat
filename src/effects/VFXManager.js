@@ -27,7 +27,6 @@ export class VFXManager {
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
     events.on('skillReleased', (e) => this.#onSkillReleased(e));
-    events.on('charged', ({ character }) => this.#onCharged(character));
     events.on('burst', ({ character }) => this.#onBurst(character));
     events.on('strikeLanded', ({ strike }) => this.#onStrike(strike));
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
@@ -124,13 +123,6 @@ export class VFXManager {
       this.#v.set((to.x - from.x) * 0.8, 0.4, (to.z - from.z) * 0.8);
       this.particles.spawn({ position: this.#p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.25 + t * 0.15, size: 0.13, drag: 3, stretch: 0.7 });
     }
-  }
-
-  /** 蓄滿提示：武器前閃光 */
-  #onCharged(character) {
-    const p = this.#p.copy(character.position).setY(1.2);
-    this.#ring(p, 0xffffff, { size: 0.9, life: 0.25 });
-    this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xffffff, life: 0.12, size: 0.9 });
   }
 
   /** 屬性爆發：自身噴發屬性色粒子 */

@@ -5,7 +5,6 @@ export const AI_STATE = Object.freeze({
   ATTACK: 'Attack',
   RETREAT: 'Retreat',
   DODGE: 'Dodge',
-  HEAVY: 'Heavy',
   SKILL: 'Skill',
   HIT: 'Hit',
   STUNNED: 'Stunned',

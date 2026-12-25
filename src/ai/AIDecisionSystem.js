@@ -2,12 +2,12 @@ import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { POISE } from '../config/balanceConfig.js';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
-import { BURST_COST } from '../elements/elementDefinitions.js';
 import { lerp } from '../core/math.js';
 
 const RETREAT_COOLDOWN = 7;
 const LOW_HP = 0.35;
 const LOW_POISE = 0.35;
+const CORNERED = 3.6; // 遠程角色覺得被貼近的距離
 const MIN_OPENING = 0.2; // 空檔剩餘時間太短就不冒險
 
 /** AI 的選擇：打幾段、放什麼技能、何時抓空檔、何時後撤。不直接操作角色。 */
@@ -67,22 +67,15 @@ export class AIDecisionSystem {
     return !this.chance(this.profile.resourceSense);
   }
 
-  /**
-   * 是否改用重攻擊；回傳蓄力秒數，不用則為 null。
-   * 對手失衡時來不及躲，最適合蓄滿。
-   */
-  considerHeavy() {
-    const { target, profile, character } = this;
-    const stunned = target.state.is(C.STUNNED);
-    const chance = stunned ? 0.25 + profile.resourceSense * 0.5 : profile.heavyChance;
-    if (!this.chance(chance)) return null;
-    const wantsBurst = character.resource.canSpend(BURST_COST) && this.chance(profile.resourceSense);
-    return stunned || wantsBurst ? 2 : this.between([0, 0.4]);
-  }
-
   #inRange(slot, distance) {
     const [min, max] = this.character.skills.skills[slot].ai;
     return distance >= min && distance <= max;
+  }
+
+  /** 遠程角色被貼近時，優先用會往後退的技能拉開 */
+  #backstep(distance) {
+    if (!this.character.weapon.keepDistance || distance > CORNERED) return null;
+    return ['skill1', 'skill2'].find((slot) => this.character.skills.skills[slot].dash < 0 && this.character.skills.isReady(slot)) ?? null;
   }
 
   /** 定期考慮施放技能，而不是一轉好就放 */
@@ -90,6 +83,8 @@ export class AIDecisionSystem {
     this.#skillTimer -= dt;
     if (this.#skillTimer > 0) return null;
     this.#skillTimer = this.profile.skillInterval;
+    const away = this.#backstep(distance);
+    if (away && this.chance(this.profile.escapeChance)) return away;
     const slot = this.pickSkill(distance);
     return slot && this.chance(this.profile.skillChance) ? slot : null;
   }
@@ -108,12 +103,12 @@ export class AIDecisionSystem {
   }
 
   /**
-   * 抓空檔：玩家進入後搖或原地蓄力時判斷一次，經過反應時間後才出手。
+   * 抓空檔：玩家進入後搖時判斷一次，經過反應時間後才出手。
    * @returns {'attack'|'skill1'|'skill2'|null}
    */
   considerOpening(dt, distance) {
     const { attack } = this.target;
-    const exposed = attack?.phase === ATTACK_PHASE.RECOVERY || (attack?.charging && attack.chargeTime > 0.12);
+    const exposed = attack?.phase === ATTACK_PHASE.RECOVERY;
     if (exposed && !this.#seenOpenings.has(attack)) {
       this.#seenOpenings.add(attack);
       if (this.chance(this.profile.openingChance)) {

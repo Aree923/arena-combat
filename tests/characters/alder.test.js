@@ -142,7 +142,7 @@ describe('19 焰心・阿爾', () => {
     run(sim, 4, () => setCommand(sim.player));
     expect(hits.length).toBeGreaterThan(0);
   });
-  it('AI 能使用他的附刃、領域與重攻擊', () => {
+  it('AI 能使用他的附刃、突襲與領域', () => {
     const used = new Set();
     sim.dispose();
     sim = createBattle({ enemy: ALDER });
@@ -153,6 +153,6 @@ describe('19 焰心・阿爾', () => {
     sim.events.on('skillStarted', mine('skill'));
     sim.events.on('attackStarted', mine('attack'));
     run(sim, 90);
-    for (const id of ['ember_edge', 'ember_rush', 'blazing_domain', 'sword_heavy', 'alder_5']) expect(used).toContain(id);
+    for (const id of ['ember_edge', 'ember_rush', 'blazing_domain', 'alder_5']) expect(used).toContain(id);
   });
 });

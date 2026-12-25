@@ -1,4 +1,4 @@
-const KEY_ACTIONS = Object.freeze({ Space: 'dodge', Tab: 'lock', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'ultimate' });
+const KEY_ACTIONS = Object.freeze({ Space: 'dodge', Tab: 'lock', KeyQ: 'skill1', KeyE: 'skill2' });
 const AXIS_KEYS = Object.freeze({
   KeyW: ['y', 1], ArrowUp: ['y', 1], KeyS: ['y', -1], ArrowDown: ['y', -1],
   KeyD: ['x', 1], ArrowRight: ['x', 1], KeyA: ['x', -1], ArrowLeft: ['x', -1],
@@ -9,7 +9,6 @@ const AXIS_KEYS = Object.freeze({
  * 以 event.code 判讀，因此中文輸入法開啟時仍可操作。
  */
 export class InputController {
-  #heldActions = new Set();
   #held = new Set();
   #pressed = new Set();
   #look = { x: 0, y: 0 };
@@ -28,11 +27,7 @@ export class InputController {
     this.lockUnavailable = false;
     const options = { signal: this.#abort.signal };
     window.addEventListener('keydown', this.#onKeyDown, options);
-    window.addEventListener('keyup', (e) => {
-      this.#held.delete(e.code);
-      this.#heldActions.delete(KEY_ACTIONS[e.code]);
-    }, options);
-    window.addEventListener('mouseup', (e) => e.button === 2 && this.#heldActions.delete('heavy'), options);
+    window.addEventListener('keyup', (e) => this.#held.delete(e.code), options);
     window.addEventListener('blur', () => this.enabled && this.onPause(), options);
     element.addEventListener('mousedown', this.#onMouseDown, options);
     element.addEventListener('contextmenu', (e) => e.preventDefault(), options);
@@ -51,7 +46,6 @@ export class InputController {
 
   reset() {
     this.#held.clear();
-    this.#heldActions.clear();
     this.#pressed.clear();
     this.#look.x = this.#look.y = 0;
   }
@@ -79,11 +73,6 @@ export class InputController {
     return axis;
   }
 
-  /** 是否仍按住（蓄力） */
-  isHeld(action) {
-    return this.#heldActions.has(action);
-  }
-
   consume(action) {
     return this.#pressed.delete(action);
   }
@@ -106,20 +95,14 @@ export class InputController {
     if (action || AXIS_KEYS[event.code]) event.preventDefault();
     if (event.repeat) return;
     this.#held.add(event.code);
-    if (action) {
-      this.#pressed.add(action);
-      this.#heldActions.add(action);
-    }
+    if (action) this.#pressed.add(action);
   };
 
   #onMouseDown = (event) => {
     if (!this.enabled) return;
     if (!this.isLocked) this.requestLock();
     if (event.button === 0) this.#pressed.add('attack');
-    if (event.button === 2) {
-      this.#pressed.add('heavy');
-      this.#heldActions.add('heavy');
-    }
+    if (event.button === 2) this.#pressed.add('ultimate');
   };
 
   #onMouseMove = (event) => {

@@ -105,7 +105,7 @@ export class CharacterSelect {
     if (config.playstyle) this.elementLine.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
     this.picker.value = config.exclusive ? config.id : '';
     const describe = ({ name, summary }) => (summary ? `${name}：${summary}` : name);
-    const rows = [...['Q', 'E', 'R'].map((key, i) => [key, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), ['閃避', config.dodge.name]];
+    const rows = [...['Q', 'E', '右鍵'].map((key, i) => [key, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), ['閃避', config.dodge.name]];
     if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
     this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
   }

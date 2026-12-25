@@ -51,7 +51,18 @@ describe('三種難度', () => {
   });
 
   it('普通與困難會在劣勢時後撤', () => {
-    expect(observe('hard', 90).states).toContain(A.RETREAT);
+    const sim = createBattle();
+    const ai = addAI(sim, sim.enemy, sim.player, 3, 'hard');
+    addAI(sim, sim.player, sim.enemy, 8, 'hard');
+    const states = new Set();
+    // 維持低血量：脫身用掉之後就該後撤
+    run(sim, 90, () => {
+      sim.player.hp = 1e6;
+      sim.enemy.hp = sim.enemy.stats.maxHp * 0.3;
+      states.add(ai.state);
+    });
+    sim.dispose();
+    expect(states).toContain(A.RETREAT);
   });
 
   it('難度設定不含任何戰鬥數值，角色屬性不受難度影響', () => {

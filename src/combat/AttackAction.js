@@ -1,5 +1,3 @@
-import { CHARGE } from '../config/balanceConfig.js';
-
 export const ATTACK_PHASE = Object.freeze({
   WINDUP: 'windup',
   ACTIVE: 'active',
@@ -20,17 +18,10 @@ export class AttackAction {
     this.releases = 0;
     /** 多段命中目前的段次 */
     this.round = 0;
-    /** 重攻擊蓄力：按住時停在前搖等待 */
-    this.charging = !!definition.heavy;
-    this.chargeTime = 0;
-    /** 滿蓄力觸發的屬性爆發資料 */
+    /** 連段終結技觸發的屬性爆發資料 */
     this.burst = null;
     /** 施放時消耗資源得到的傷害倍率 */
     this.power = 1;
-  }
-
-  get chargeRatio() {
-    return Math.min(1, this.chargeTime / CHARGE.maxTime);
   }
 
   get duration() {
@@ -69,21 +60,12 @@ export class AttackAction {
     return this.empower(multiHit && early && this.round < multiHit.count - 1 ? { ...this.def, ...early } : this.def);
   }
 
-  /** 套用蓄力、屬性爆發與資源加成；沒有加成時回傳原資料 */
+  /** 套用屬性爆發與資源加成；沒有加成時回傳原資料 */
   empower(def) {
-    const charge = this.chargeRatio;
-    if (charge === 0 && !this.burst && this.power === 1) return def;
+    if (!this.burst && this.power === 1) return def;
     const { multiplier = 1, poiseScale = 1, status = def.status } = this.burst ?? {};
-    return {
-      ...def,
-      base: this.def,
-      charge,
-      power: (1 + CHARGE.damage * charge) * multiplier * this.power,
-      multiplier: def.multiplier * (1 + CHARGE.damage * charge) * multiplier * this.power,
-      poise: def.poise * (1 + CHARGE.poise * charge) * poiseScale,
-      status,
-      burst: this.burst?.name,
-    };
+    const power = multiplier * this.power;
+    return { ...def, base: this.def, power, multiplier: def.multiplier * power, poise: def.poise * poiseScale, status, burst: this.burst?.name };
   }
 
   /** 霸體：受擊不會中斷 */
@@ -97,17 +79,9 @@ export class AttackAction {
     return chainAfter !== null && this.elapsed >= windup + active + chainAfter;
   }
 
-  /** @param {boolean} [holding] 是否仍按住重攻擊 */
-  tick(dt, holding = false) {
+  tick(dt) {
     this.previous = this.elapsed;
     this.elapsed += dt * this.speed;
-    if (!this.charging) return;
-    const hold = this.def.windup * CHARGE.holdPoint;
-    if (this.elapsed < hold) return;
-    if (holding && this.chargeTime < CHARGE.maxTime) {
-      this.elapsed = hold;
-      this.chargeTime += dt;
-    } else this.charging = false;
   }
 
   /** 刀鋒已掃過的比例，同時供判定與刀光使用 */

@@ -169,5 +169,5 @@ it('AI 會使用長度不一的連段', () => {
   addAI(sim, sim.enemy, sim.player, 5);
   sim.player.hp = 1e6;
   run(sim, 40);
-  for (const id of ['sword_1', 'sword_2', 'sword_3', 'sword_4', 'sword_heavy']) expect(seen).toContain(id);
+  for (const id of ['sword_1', 'sword_2', 'sword_3', 'sword_4']) expect(seen).toContain(id);
 });
