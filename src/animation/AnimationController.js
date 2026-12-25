@@ -150,6 +150,7 @@ export class AnimationController {
     applyFlow(this.#flow, [b.pony1, b.pony2], { offset: 0.6 });
     applyFlow(this.#flow, [b.tailL, b.tailL2, b.tailL3], { splay: 0.05 });
     applyFlow(this.#flow, [b.tailR, b.tailR2, b.tailR3], { splay: -0.05, offset: 0.9 });
+    for (const { bones, ...options } of this.model.flow) applyFlow(this.#flow, bones.map((name) => b[name]), options);
   }
 
   /** 閃避時身體傾斜的方向（供外層套用） */

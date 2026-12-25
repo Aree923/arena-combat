@@ -52,6 +52,15 @@ export class BodyClearance {
     this.volumes = createBodyVolumes(model.bones);
     this.byName = Object.fromEntries(this.volumes.map((x) => [x.name, x]));
     this.own = OWN.map((name) => this.byName[name]);
+    // 每條飄動骨鏈：要避開的部位、作為左右軸的骨骼、讓開的方向（1 往後、-1 往前）
+    const pick = (names) => names.map((name) => this.byName[name]);
+    this.cloth = [
+      ...TAILS.map((names) => ({ names, tip: TAIL_TIP, avoid: pick(LEGS), pivot: 'hips', sign: 1 })),
+      ...model.flow.filter((f) => f.avoid).map(({ bones: names, avoid }) => ({
+        names, avoid: pick(avoid === 'front' ? ['chest', 'pelvis'] : ['chest', 'pelvis', ...LEGS]), pivot: 'chest', sign: avoid === 'front' ? -1 : 1,
+        tip: model.bones[names.at(-1)].position.clone(), // 末節沒有子骨骼，沿用上一節的長度
+      })),
+    ];
   }
 
   /** @param {boolean} standing 倒地時不處理雙腳 */
@@ -152,25 +161,24 @@ export class BodyClearance {
     }
   }
 
-  /** 衣襬由根部到末端逐節避開雙腿，一律往骨盆的後上方讓開，不會被腿帶到前面 */
+  /** 衣襬、披帶與長髮由根部到末端逐節避開身體，一律往指定的方向讓開，不會被腿帶到前面 */
   #clearCloth() {
     const { bones } = this.model;
-    side.setFromMatrixColumn(bones.hips.matrixWorld, 0).normalize(); // 側移時骨盆會轉向，必須用骨盆的方向
-    for (const chain of TAILS) chain.forEach((name, link) => {
+    for (const { names, tip, avoid, pivot: anchor, sign } of this.cloth) names.forEach((name, link) => {
+      side.setFromMatrixColumn(bones[anchor].matrixWorld, 0).normalize(); // 側移時骨盆會轉向，必須用骨骼自己的方向
       const bone = bones[name];
       for (let round = 0; round < CLOTH_ROUNDS; round++) {
         bone.getWorldPosition(pivot);
         a.copy(pivot);
-        if (link < 2) bones[chain[link + 1]].getWorldPosition(end);
-        else end.copy(TAIL_TIP).applyMatrix4(bone.matrixWorld);
+        if (link < names.length - 1) bones[names[link + 1]].getWorldPosition(end);
+        else end.copy(tip).applyMatrix4(bone.matrixWorld);
         let angle = 0;
-        for (const leg of LEGS) {
-          const w = this.byName[leg];
+        for (const w of avoid) {
           const depth = w.radius + CLEARANCE.cloth - closestPoints(a, end, w.p, w.q, u, v);
           if (depth > 0.002) angle = Math.max(angle, depth / Math.max(0.07, u.distanceTo(pivot)));
         }
         if (angle === 0) break;
-        rotate(bone, turn.setFromAxisAngle(side, Math.min(0.5, angle)));
+        rotate(bone, turn.setFromAxisAngle(side, Math.min(0.5, angle) * sign));
       }
     });
   }

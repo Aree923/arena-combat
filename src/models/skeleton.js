@@ -33,11 +33,12 @@ export const BONE_NAMES = createBones(0).map(([name]) => name);
 export const HIPS_HEIGHT = 0.9;
 
 /**
- * @param {{shoulder?:number}} [options] shoulder 為肩寬增量
- * @returns {{skeleton:THREE.Skeleton, bones:Record<string,THREE.Bone>, root:THREE.Bone}}
+ * @param {{shoulder?:number, extra?:[string,string,number[]][]}} [options] shoulder 為肩寬增量；extra 為專屬造型的飄動骨
+ * @returns {{skeleton:THREE.Skeleton, bones:Record<string,THREE.Bone>, root:THREE.Bone, names:string[]}}
  */
-export function createSkeleton({ shoulder = 0 } = {}) {
-  const definitions = createBones(shoulder);
+export function createSkeleton({ shoulder = 0, extra = [] } = {}) {
+  const definitions = [...createBones(shoulder), ...extra];
+  const names = definitions.map(([name]) => name);
   const bones = {};
   const world = Object.fromEntries(definitions.map(([name, , p]) => [name, new THREE.Vector3(...p)]));
   for (const [name, parent] of definitions) {
@@ -51,5 +52,5 @@ export function createSkeleton({ shoulder = 0 } = {}) {
     bones[name] = bone;
   }
   bones.hips.updateMatrixWorld(true);
-  return { bones, root: bones.hips, skeleton: new THREE.Skeleton(BONE_NAMES.map((n) => bones[n])) };
+  return { bones, names, root: bones.hips, skeleton: new THREE.Skeleton(names.map((n) => bones[n])) };
 }

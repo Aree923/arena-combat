@@ -50,7 +50,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '焰步', distance: 4.5, duration: 0.4, invulnerableTo: 0.28, cooldown: 0.95 },
     skills: { skill1: 'ember_edge', skill2: 'ember_rush', ultimate: 'blazing_domain' },
     passive: { id: 'ember_heart', name: '焰心', description: '連續命中越多，每擊獲得的熱能越高；附刃期間打完整套連段會引爆目標。' },
-    look: { face: { eyeTilt: 0.14, browTilt: 0.2, eyeOpen: 0.0445 },  hair: 0xd0202c, hairDark: 0x8c1220, eyes: '#ff8a2a', coat: 0x2a191f, coatTrim: 0xc8202b, inner: 0x16100f, legs: 0x1c1416, boots: 0x3a1218, metal: 0xf0b040 },
+    look: { face: { eyeTilt: 0.14, browTilt: 0.2, eyeOpen: 0.0445 },  design: 'alder', hair: 0xd22a30, hairDark: 0x9c1a26, eyes: '#ff8a2a', coat: 0x2c1c22, coatTrim: 0xc4202b, inner: 0x181112, legs: 0x241a1e, boots: 0x46161d, metal: 0xe9ad3c },
   }),
 
   thunder_bow_male: define({
@@ -73,7 +73,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '電羽步', distance: 5, duration: 0.32, invulnerableTo: 0.24, cooldown: 1 },
     skills: { skill1: 'ethan_chain', skill2: 'ethan_leap', ultimate: 'ethan_storm' },
     passive: { id: 'thunder_mark', name: '雷印', description: '箭矢命中疊加雷印（最多三層）；傳雷箭會消耗雷印，每層多引發一次傳導。閃避成功也會替對手加上一層。' },
-    look: { face: { eyeTilt: 0.12, browTilt: 0.12, eyeOpen: 0.042, mouthCurve: 0.0006 },  hair: 0x5a4fc8, hairDark: 0x3a2f8e, eyes: '#8f7dff', coat: 0xe9e6f5, coatTrim: 0x5b3fc0, inner: 0x1f1b38, legs: 0x2a2548, boots: 0x2d2150, metal: 0xc9d2ee, accessory: 'feathers' },
+    look: { face: { eyeTilt: 0.12, browTilt: 0.12, eyeOpen: 0.042, mouthCurve: 0.0006 },  design: 'ethan', hair: 0x6a5fd6, hairDark: 0x463a9e, eyes: '#8f7dff', coat: 0x2f2f66, coatTrim: 0x6a4fd0, inner: 0x1b1a30, legs: 0x3b3a5c, boots: 0x4a3a5e, metal: 0xc3cbe6, accent: 0xd9d4f2 },
   }),
 
   earth_greatsword_male: define({
@@ -95,7 +95,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '踏岩', distance: 3.4, duration: 0.38, invulnerableTo: 0.3, cooldown: 0.9 },
     skills: { skill1: 'dorn_pillars', skill2: 'dorn_charge', ultimate: 'dorn_colossus' },
     passive: { id: 'mountain_heart', name: '山嶽之心', description: 'HP 高於六成時，傷害 +12%、削韌 +30%。閃避起步會踏出震波。' },
-    look: { face: { jawWidth: 1.18, chinLength: 0.147, eyeOpen: 0.041, browThickness: 0.0076, browHeight: 0.039, eyeTilt: 0.02 },  hair: 0xb98a3e, hairDark: 0x7a5522, eyes: '#c98a2b', coat: 0x6f665c, coatTrim: 0xb57a2a, inner: 0x2b2620, legs: 0x3a332b, boots: 0x3b2f22, metal: 0x8d857a, accessory: 'rock' },
+    look: { face: { jawWidth: 1.18, chinLength: 0.147, eyeOpen: 0.041, browThickness: 0.0076, browHeight: 0.039, eyeTilt: 0.02 },  design: 'dorn', hair: 0xb98a3e, hairDark: 0x7d5826, eyes: '#c98a2b', coat: 0x5c4a3a, coatTrim: 0xa8622a, inner: 0x2f2822, legs: 0x5a5044, boots: 0x4a3828, metal: 0x9a9286, accent: 0x7b7166 },
   }),
 
   wind_daggers_female: define({
@@ -120,7 +120,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '幻步', distance: 5, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.78 },
     skills: { skill1: 'lise_twins', skill2: 'lise_blink', ultimate: 'lise_myriad' },
     passive: { id: 'wind_shadow', name: '風影', description: '閃避後 3 秒內，下一次普攻命中會有風影追加一擊；閃過攻擊時追加兩擊。' },
-    look: { face: { eyeTilt: 0.15, mouthCurve: 0.0052, browTilt: 0.08 },  hair: 0x9fe6d6, hairDark: 0x5db5a4, eyes: '#2fa58c', coat: 0x1c2b28, coatTrim: 0x2f9f7c, inner: 0x101816, legs: 0x16211f, boots: 0x14302a, metal: 0xbfeee0, hairStyle: 'bob', accessory: 'scarf' },
+    look: { face: { eyeTilt: 0.15, mouthCurve: 0.0052, browTilt: 0.08 },  design: 'lise', hair: 0x7fcfbf, hairDark: 0x4a9e90, eyes: '#2fa58c', coat: 0x1d2b28, coatTrim: 0x2b9f7c, inner: 0x101816, legs: 0x26382f, boots: 0x286b57, metal: 0xc6dfd6, accent: 0x256152 },
   }),
 
   water_pistol_female: define({
@@ -142,7 +142,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '滑水', distance: 4.4, duration: 0.46, invulnerableTo: 0.32, cooldown: 1 },
     skills: { skill1: 'amy_pool', skill2: 'amy_bubble', ultimate: 'amy_downpour' },
     passive: { id: 'rain_domain', name: '雨域', description: '自己或對手身處你的水域時，攻擊傷害 +20%。閃避起步會留下一小灘水窪。' },
-    look: { face: { eyeOpen: 0.058, eyeTilt: -0.02, browTilt: -0.06, mouthCurve: 0.005 },  hair: 0x9ccdf5, hairDark: 0x6199d0, eyes: '#3f8fe0', coat: 0xf6f9ff, coatTrim: 0x3f9be8, inner: 0x24344f, legs: 0x31435f, boots: 0xdfe9f7, metal: 0x7fd0ff, accessory: 'drops' },
+    look: { face: { eyeOpen: 0.058, eyeTilt: -0.02, browTilt: -0.06, mouthCurve: 0.005 },  design: 'amy', hair: 0x9fcdf0, hairDark: 0x6fa6d8, eyes: '#3f8fe0', coat: 0xeef2fa, coatTrim: 0x3f93e0, inner: 0x2b3d5c, legs: 0x34486a, boots: 0xe2e9f4, metal: 0xaec3dc },
   }),
 
   physical_axe_female: define({
@@ -165,6 +165,6 @@ export const CHARACTER_DATABASE = Object.freeze({
     dodge: { name: '迎擊步', distance: 3.7, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.95, counterWindow: 2.2, evadeResource: 12 },
     skills: { skill1: 'leia_warcry', skill2: 'leia_throw', ultimate: 'leia_anthem' },
     passive: { id: 'war_song', name: '戰歌', description: '重攻擊命中額外獲得 18 戰意；戰意達 50 以上時，削韌 +25%。閃避成功後的反擊時間較長。' },
-    look: { face: { eyeTilt: 0.18, browTilt: 0.18, eyeOpen: 0.051, browThickness: 0.0052, mouthWidth: 0.037 },  hair: 0x5b5b66, hairDark: 0x36363f, eyes: '#c8323a', coat: 0x241a1e, coatTrim: 0xb3242c, inner: 0x141014, legs: 0x1f181b, boots: 0x3a1418, metal: 0xb9bec9, hairStyle: 'long', accessory: 'plates' },
+    look: { face: { eyeTilt: 0.18, browTilt: 0.18, eyeOpen: 0.051, browThickness: 0.0052, mouthWidth: 0.037 },  design: 'leia', hair: 0x63636f, hairDark: 0x42424d, eyes: '#c8323a', coat: 0x2b2024, coatTrim: 0xb0232c, inner: 0x181316, legs: 0x2a2125, boots: 0x2e2226, metal: 0xaab0bd },
   }),
 });

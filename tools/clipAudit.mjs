@@ -1,6 +1,6 @@
 /**
  * 穿模稽核：用真實 AI 對戰與真實動畫姿勢，逐幀量測身體體積的穿入深度（公分）。
- * 用法：node tools/clipAudit.mjs [每場秒數] [melee]；melee 為其中一方貼身連打，模擬玩家打法
+ * 用法：node tools/clipAudit.mjs [每場秒數] [melee|ai] [six]；six 只測六名專屬角色；melee 為其中一方貼身連打，模擬玩家打法
  */
 import * as THREE from 'three';
 import { BattleSimulation } from '../src/combat/BattleSimulation.js';
@@ -17,12 +17,16 @@ import { initPhysics } from '../src/physics/PhysicsWorld.js';
 await initPhysics();
 const seconds = +(process.argv[2] ?? 25);
 const melee = process.argv[3] === 'melee';
+const six = process.argv[4] === 'six';
 const pairs = [];
 const all = allChoices();
-for (let i = 0; i < all.length; i += 3) pairs.push([all[i], all[(i * 7 + 11) % all.length]]);
+if (six) {
+  const own = all.filter((c) => createCharacterConfig(c).exclusive);
+  for (const p of own) for (const q of own) if (p !== q) pairs.push([p, q]);
+} else for (let i = 0; i < all.length; i += 3) pairs.push([all[i], all[(i * 7 + 11) % all.length]]);
 
 const a = new THREE.Vector3(), b = new THREE.Vector3();
-const blade = new Map(), rest = new Map(), floor = new Map(), near = new Map(); let bladeFrames = 0, restFrames = 0, floorFrames = 0;
+const blade = new Map(), rest = new Map(), floor = new Map(), flowing = new Map(), near = new Map(); let bladeFrames = 0, restFrames = 0, floorFrames = 0, flowFrames = 0;
 const body = new Map(), self = new Map(), cloth = new Map(), dead = [];
 const note = (map, key, depth) => { const m = map.get(key) ?? { n: 0, max: 0, sum: 0 }; m.n += 1; m.max = Math.max(m.max, depth); m.sum += depth; map.set(key, m); };
 let shiftJump = 0, lastShift = 0, jumps = 0, worstJump = 0, frames = 0, touching = 0, deep = 0, clothFrames = 0, selfFrames = 0, distances = [];
@@ -107,6 +111,13 @@ for (const [index, [one, two]] of pairs.entries()) {
         }
       }
       clothFrames += hit;
+      let mane = 0;
+      for (const { names, tip, avoid } of v.clearance.cloth.slice(2)) {
+        const line = names.map((n) => bones[n].getWorldPosition(new THREE.Vector3()));
+        line.push(tip.clone().applyMatrix4(bones[names.at(-1)].matrixWorld));
+        for (let i = 1; i < line.length; i++) for (const w of avoid) { const d = w.radius - closestPoints(line[i - 1], line[i], w.p, w.q, a, b); if (d > 0.01) { mane = 1; note(flowing, `${names[i - 1]} ${w.name} ${v.animation.current}`, d); } }
+      }
+      flowFrames += mane;
     });
   }
   views.forEach((v) => v.dispose()); sim.dispose();
@@ -124,3 +135,4 @@ if (near.size) console.log(`距離小於 0.95 m：\n${top(near)}`);
 console.log(`兩人推開的單幀最大位移 ${(shiftJump * 100).toFixed(1)} cm`);
 console.log(`未出招時武器插在對手身上 >1cm：${pct(restFrames, frames * 2)}\n${top(rest, 14)}`);
 console.log(`腳陷入地板 >2cm：${pct(floorFrames, frames * 2)}\n${top(floor, 20)}`);
+console.log(`披帶與長髮穿過身體 >1cm：${pct(flowFrames, frames * 2)}\n${top(flowing)}`);
