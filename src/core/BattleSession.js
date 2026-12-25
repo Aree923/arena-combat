@@ -20,7 +20,6 @@ export class BattleSession {
     this.lockOn = new LockOnSystem(player, () => [enemy]);
     this.input = input;
     this.cameraController = camera;
-    events.on('landed', ({ character }) => this.views.find((v) => v.character === character).animation.notifyLanded());
   }
 
   /** 啟動操作與 AI。啟動前角色只會待機（用於主選單背景）。 */

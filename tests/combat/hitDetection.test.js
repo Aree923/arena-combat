@@ -13,7 +13,7 @@ describe('近戰扇形判定', () => {
   it('背後不命中，即使距離很近', () => expect(hits(0, -1)).toBe(false));
   it('側面 90 度不命中', () => expect(hits(1.8, 0)).toBe(false));
   it('轉向後可命中側面', () => expect(hits(1.8, 0, 0, Math.PI / 2)).toBe(true));
-  it('跳到判定高度以上不命中', () => expect(hits(0, 1, 2)).toBe(false));
+  it('目標高於判定範圍時不命中', () => expect(hits(0, 1, 2)).toBe(false));
   it('刀鋒由右向左，掃到目標時才命中', () => {
     const at = (x, z, sweep) => meleeArcHits(origin, 0, attack, { x, y: 0, z }, body, sweep);
     expect(at(0, 1.9, 0.1)).toBe(false);

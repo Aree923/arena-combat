@@ -57,12 +57,12 @@ describe('E 熾環', () => {
     cast('skill2', 0.7);
     expect(hits).toHaveLength(1);
   });
-  it('跳起可以避開地面衝擊', () => {
+  it('抓準時機閃避可以避開衝擊', () => {
     setup(2);
-    const jumpAt = Math.round((RING.windup - 0.28) * 60);
+    const dodgeAt = Math.round((RING.windup - 0.08) * 60);
     run(sim, RING.windup + RING.active + 0.02, (i) => {
       setCommand(sim.player, { skill2: i === 0 });
-      setCommand(sim.enemy, { jump: i === jumpAt });
+      setCommand(sim.enemy, { dodge: i === dodgeAt, moveZ: 1 });
     });
     expect(hits).toEqual([]);
   });

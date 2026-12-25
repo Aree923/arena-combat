@@ -80,17 +80,15 @@ test('AI 會主動接近並擊敗不動的玩家', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '落敗' })).toBeVisible();
 });
 
-test('移動、跳躍、閃避、切換鎖定', async ({ page }) => {
+test('移動、空白鍵閃避、切換鎖定', async ({ page }) => {
   await start(page);
   const before = await read(page);
   await page.keyboard.down('KeyD');
   await expect.poll(async () => Math.abs((await read(page)).player.x - before.player.x)).toBeGreaterThan(1);
-  await page.keyboard.press('ShiftLeft');
+  await page.keyboard.press('Space');
   await expect.poll(async () => (await read(page)).player.state, { intervals: [20] }).toBe('Dodging');
   await page.keyboard.up('KeyD');
   await expect.poll(async () => (await read(page)).player.state, { intervals: [30] }).toBe('Idle');
-  await page.keyboard.press('Space');
-  await expect.poll(async () => (await read(page)).player.y, { intervals: [20] }).toBeGreaterThan(0.3);
   await page.keyboard.press('Tab');
   await expect.poll(async () => (await read(page)).locked).toBe(false);
   await page.keyboard.press('Tab');
@@ -124,6 +122,17 @@ test('選擇性別、元素、武器會套用到角色', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__arena.session.simulation.combat.hazards.projectiles.length), { intervals: [20] }).toBeGreaterThan(0);
+});
+
+test('結算出現時還在連按空白鍵與左鍵，不會誤觸按鈕', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => (window.__arena.session.simulation.enemy.hp = 1));
+  await fightUntilResult(page);
+  const box = await page.getByRole('button', { name: '再戰一場' }).boundingBox();
+  await page.keyboard.press('Space');
+  await page.mouse.click(box.x + 40, box.y + 20);
+  expect((await read(page)).flow).toBe('VICTORY');
+  await expect(page.getByRole('button', { name: '再戰一場' })).toBeFocused(); // 稍後仍可用鍵盤操作
 });
 
 test('結算後可以更換角色再開戰', async ({ page }) => {

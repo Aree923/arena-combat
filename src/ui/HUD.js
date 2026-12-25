@@ -96,7 +96,7 @@ export class HUD {
     this.enemy.root.append(this.castName);
     this.reticle = el('div', { class: 'reticle', hidden: true });
     this.notice = el('div', { class: 'notice', role: 'status' });
-    this.hint = el('div', { class: 'hint' }, keyList(7));
+    this.hint = el('div', { class: 'hint' }, keyList(6));
     this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
       node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
     }));

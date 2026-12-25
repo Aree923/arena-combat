@@ -88,7 +88,7 @@ export class HazardSystem {
   }
 }
 
-/** 圓形範圍對膠囊：以邊緣接觸為準，並檢查垂直高度（跳起可避開地面攻擊） */
+/** 圓形範圍對膠囊：以邊緣接觸為準，並檢查垂直高度 */
 export function circleHits(center, radius, height, target, body) {
   if (target.y > center.y + height || target.y + body.height < center.y) return false;
   return horizontalDistance(center, target) <= radius + body.radius;

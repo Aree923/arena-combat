@@ -45,7 +45,6 @@ export class CameraController {
     const follow = damp(CAMERA.positionDamping, dt);
     this.#pivot.x += (player.x - this.#pivot.x) * follow;
     this.#pivot.z += (player.z - this.#pivot.z) * follow;
-    this.#pivot.y += (player.y * 0.6 - this.#pivot.y) * damp(8, dt); // 跳躍時鏡頭只跟一部分
     this.#time += dt;
     this.#shake *= 1 - damp(11, dt);
     this.#place(this.#pivot);

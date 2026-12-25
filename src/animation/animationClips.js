@@ -175,7 +175,6 @@ function actionClip(def) {
   return attackClip(named, ATTACK_POSES[def.animation]);
 }
 
-export const LAND_DURATION = 0.22;
 export const CLIP_SPEED = Object.freeze({ walk: 2.6, run: 5.2 }); // 播放速率 1 時對應的移動速度
 
 /** @param {import('../weapons/weaponDefinitions.js').AttackDef[]} attacks */
@@ -185,9 +184,6 @@ export function createClips(attacks) {
     bake('idle', 2.4, breathing),
     bake('walk', 0.86, (t) => gait(t / 0.86, WALK)),
     bake('run', 0.62, (t) => gait(t / 0.62, RUN)),
-    keyed('jump', [[0, P.LAND_POSE], [0.14, P.JUMP_POSE, easeOut], [0.4, P.JUMP_POSE]]),
-    keyed('fall', [[0, P.JUMP_POSE], [0.25, P.FALL_POSE], [0.6, P.FALL_POSE]]),
-    keyed('land', [[0, P.LAND_POSE], [LAND_DURATION, P.STANCE]]),
     keyed('dodge', [[0, P.STANCE], [0.07, P.DODGE_POSE, easeOut], [DODGE.duration * 0.7, P.DODGE_POSE], [DODGE.duration, P.STANCE]]),
     keyed('hit_flinch', [[0, P.STANCE], [0.04, mix(P.STANCE, P.HIT_POSE, 0.6), easeOut], [flinch.duration, P.STANCE]]),
     keyed('hit_light', [[0, P.STANCE], [0.05, P.HIT_POSE, easeOut], [0.16, P.HIT_POSE], [light.duration, P.STANCE]]),

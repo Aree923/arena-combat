@@ -4,6 +4,8 @@ import { CharacterSelect } from './CharacterSelect.js';
 import { HUD } from './HUD.js';
 import { createMainMenu, createPauseMenu, createResultScreen } from './screens.js';
 
+const RESULT_INPUT_DELAY = 900; // 毫秒
+
 /** 依遊戲狀態顯示對應畫面；UI 本身不決定流程。 */
 export class UIManager {
   constructor(container, actions) {
@@ -25,8 +27,17 @@ export class UIManager {
     this.pause.root.hidden = state !== G.PAUSED;
     this.result.root.hidden = state !== G.VICTORY && state !== G.DEFEAT;
     this.hud.root.hidden = state !== G.BATTLE && state !== G.PAUSED;
+    clearTimeout(this.focusTimer);
     const visible = [this.menu, this.select, this.pause, this.result].find((s) => !s.root.hidden);
-    visible?.root.querySelector('.primary').focus({ preventScroll: true });
+    const focus = () => visible?.root.querySelector('.primary').focus({ preventScroll: true });
+    // 結算出現時玩家可能還在連按攻擊或閃避（空白鍵），短暫停用輸入以免誤觸按鈕
+    this.result.root.inert = visible === this.result;
+    if (visible === this.result) {
+      this.focusTimer = setTimeout(() => {
+        this.result.root.inert = false;
+        focus();
+      }, RESULT_INPUT_DELAY);
+    } else focus();
   }
 
   showError(message) {

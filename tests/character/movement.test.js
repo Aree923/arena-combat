@@ -41,7 +41,7 @@ describe('移動', () => {
     const a = (deg * Math.PI) / 180;
     place(sim, sim.enemy, -11, 0);
     run(sim, 8, () => {
-      setCommand(sim.player, { moveX: Math.sin(a), moveZ: Math.cos(a), dodge: true, jump: true });
+      setCommand(sim.player, { moveX: Math.sin(a), moveZ: Math.cos(a), dodge: true });
       expect(radius(sim.player)).toBeLessThanOrEqual(ARENA.radius + 1e-6);
     });
     expect(radius(sim.player)).toBeGreaterThan(ARENA.radius - 0.5);
@@ -77,27 +77,13 @@ describe('移動', () => {
   });
 });
 
-describe('跳躍', () => {
-  it('起跳、落地，且按住不會在空中再次起跳', () => {
-    let jumps = 0;
-    let lands = 0;
-    let peak = 0;
-    sim.events.on('jumped', () => (jumps += 1));
-    sim.events.on('landed', () => (lands += 1));
-    run(sim, 0.5, () => {
-      setCommand(sim.player, { jump: true });
-      peak = Math.max(peak, sim.player.position.y);
+describe('著地', () => {
+  it('移動與閃避全程貼地，不會離地', () => {
+    run(sim, 3, (i) => {
+      setCommand(sim.player, { moveX: 1, dodge: i % 60 === 0 });
+      expect(sim.player.grounded).toBe(true);
+      expect(sim.player.position.y).toBeLessThan(0.05);
     });
-    expect(jumps).toBe(1);
-    expect(sim.player.state.current).toBe(C.JUMPING);
-    run(sim, 0.5, () => setCommand(sim.player));
-    expect(peak).toBeGreaterThan(1);
-    expect(lands).toBe(1);
-    expect(sim.player.position.y).toBeLessThan(0.05);
-    expect(sim.player.state.current).toBe(C.IDLE);
-  });
-  it('站立時狀態穩定，不會抖動成空中', () => {
-    run(sim, 2, () => expect(sim.player.grounded).toBe(true));
   });
 });
 

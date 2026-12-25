@@ -27,7 +27,7 @@ export const STANCE = {
 /** 以 STANCE 為底覆寫部分骨骼 */
 const pose = (overrides) => ({ ...STANCE, ...overrides });
 
-const LAND_POSE_BASE = {
+const CROUCH_BASE = {
   at: [0, -0.25, 0],
   hips: [0.3, 0, 0],
   spine: [0.2, 0, 0],
@@ -344,7 +344,7 @@ export const LAUNCHED_POSE = pose({
 
 /** 滑行後低身煞住 */
 export const SKID_POSE = pose({
-  ...LAND_POSE_BASE,
+  ...CROUCH_BASE,
   armL: [-0.75, 0, 0.35],
   foreL: [-0.2, 0, 0],
 });
@@ -369,36 +369,6 @@ export const DAZED_POSE = pose({
   shinR: [1.0, 0, 0],
   footR: [-0.75, 0, 0],
 });
-
-export const JUMP_POSE = pose({
-  at: [0, 0.02, 0],
-  hips: [0.08, 0, 0],
-  armR: [-0.3, 0, -0.75],
-  armL: [-0.5, 0, 0.8],
-  thighL: [-1.15, 0, 0.05],
-  shinL: [1.35, 0, 0],
-  footL: [0.35, 0, 0],
-  thighR: [0.15, 0, -0.05],
-  shinR: [0.55, 0, 0],
-  footR: [0.5, 0, 0],
-});
-
-export const FALL_POSE = pose({
-  at: [0, 0, 0],
-  hips: [0.12, 0, 0],
-  armR: [-0.5, 0, -1.25],
-  foreR: [-0.35, 0, 0],
-  armL: [-0.4, 0, 1.3],
-  foreL: [-0.35, 0, 0],
-  thighL: [-0.55, 0, 0.08],
-  shinL: [0.65, 0, 0],
-  footL: [0.3, 0, 0],
-  thighR: [-0.1, 0, -0.08],
-  shinR: [0.5, 0, 0],
-  footR: [0.4, 0, 0],
-});
-
-export const LAND_POSE = pose(LAND_POSE_BASE);
 
 export const KNEEL_POSE = pose({
   at: [0, -0.43, 0],

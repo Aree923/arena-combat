@@ -26,8 +26,6 @@ export class VFXManager {
     events.on('strikeLanded', ({ strike }) => this.#onStrike(strike));
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
-    events.on('jumped', ({ character }) => this.#dust(character.position, 6, 1.2));
-    events.on('landed', ({ character }) => this.#dust(character.position, 10, 2));
   }
 
   #createRing(scene) {

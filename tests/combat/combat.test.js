@@ -122,7 +122,7 @@ describe('死亡與勝負', () => {
     expect(sim.enemy.hp).toBe(0);
     expect(sim.enemy.state.current).toBe(C.DEFEATED);
     expect(sim.outcome).toBe(OUTCOME.VICTORY);
-    run(sim, 1, () => setCommand(sim.enemy, { attack: true, dodge: true, jump: true, moveX: 1 }));
+    run(sim, 1, () => setCommand(sim.enemy, { attack: true, dodge: true, moveX: 1 }));
     expect(sim.enemy.state.current).toBe(C.DEFEATED);
     expect(sim.enemy.attack).toBeNull();
     expect(ended).toBe(1);

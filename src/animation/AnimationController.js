@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DODGE } from '../config/balanceConfig.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
-import { CLIP_SPEED, LAND_DURATION, createClips } from './animationClips.js';
+import { CLIP_SPEED, createClips } from './animationClips.js';
 
 const LOOPING = new Set(['idle', 'walk', 'run']);
 const RUN_THRESHOLD = 3.6;
@@ -14,7 +14,6 @@ const UP = new THREE.Vector3(0, 1, 0);
  */
 export class AnimationController {
   #legYaw = 0;
-  #landTimer = 0;
   #quaternion = new THREE.Quaternion();
   #tail = { x: 0, v: 0, z: 0 };
 
@@ -36,10 +35,6 @@ export class AnimationController {
     this.current = 'idle';
   }
 
-  notifyLanded() {
-    this.#landTimer = LAND_DURATION;
-  }
-
   /** @returns {{name:string, time?:number, rate?:number, fade:number}} */
   #select() {
     const { state, attack, velocity } = this.character;
@@ -55,10 +50,6 @@ export class AnimationController {
         return { name: 'stunned', time: state.time, fade: 30 };
       case C.DEFEATED:
         return { name: 'defeated', time: state.time, fade: 20 };
-      case C.JUMPING:
-        return velocity.y > 0
-          ? { name: 'jump', time: state.time, fade: 25 }
-          : { name: 'fall', time: Math.min(0.6, -velocity.y / 12), fade: 12 };
       default:
         return this.#selectGrounded(Math.hypot(velocity.x, velocity.z));
     }
@@ -69,14 +60,12 @@ export class AnimationController {
       const name = speed > RUN_THRESHOLD ? 'run' : 'walk';
       return { name, rate: speed / CLIP_SPEED[name], fade: 12 };
     }
-    if (this.#landTimer > 0) return { name: 'land', time: LAND_DURATION - this.#landTimer, fade: 30 };
     return { name: 'idle', rate: 1, fade: 11 };
   }
 
   update(dt) {
     const choice = this.#select();
     const heading = this.#localHeading();
-    this.#landTimer = Math.max(0, this.#landTimer - dt);
     this.current = choice.name;
 
     const active = this.actions[choice.name];

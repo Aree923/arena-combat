@@ -9,7 +9,7 @@ import { StatusEffects } from '../combat/StatusEffectSystem.js';
 import { getWeapon } from '../weapons/weaponDefinitions.js';
 
 /** @returns 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。 */
-export const createCommand = () => ({ moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, jump: false, skill1: false, skill2: false, ultimate: false });
+export const createCommand = () => ({ moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, skill1: false, skill2: false, ultimate: false });
 
 /**
  * 戰鬥角色（純模擬，不含任何渲染程式）。
@@ -144,7 +144,6 @@ export class Character {
     const slot = SKILL_SLOTS.findLast((s) => command[s] && this.canCast(s));
     if (command.dodge && this.canDodge) this.#startDodge();
     else if (slot) this.#startSkill(slot);
-    else if (command.jump && this.canAct) this.#startJump();
     else if (command.attack && this.canAttack) this.#startAttack();
   }
 
@@ -183,13 +182,6 @@ export class Character {
     this.events.emit('dodged', { character: this });
   }
 
-  #startJump() {
-    if (!this.state.change(C.JUMPING)) return;
-    this.velocity.y = MOVEMENT.jumpSpeed;
-    this.grounded = false;
-    this.events.emit('jumped', { character: this });
-  }
-
   #updateState(dt) {
     const { state } = this;
     if (this.attack) {
@@ -210,8 +202,7 @@ export class Character {
 
     if (state.is(C.IDLE, C.MOVING)) {
       const wantsMove = Math.hypot(this.command.moveX, this.command.moveZ) > 0.01;
-      if (!this.grounded) state.change(C.JUMPING);
-      else if (wantsMove && state.is(C.IDLE)) state.change(C.MOVING);
+      if (wantsMove && state.is(C.IDLE)) state.change(C.MOVING);
       else if (!wantsMove && state.is(C.MOVING)) state.change(C.IDLE);
     }
   }
@@ -219,7 +210,7 @@ export class Character {
   #updateFacing(dt) {
     const { state, command } = this;
     const steering =
-      state.is(C.IDLE, C.MOVING, C.JUMPING) || (this.attack &&
+      state.is(C.IDLE, C.MOVING) || (this.attack &&
         (this.attack.phase === ATTACK_PHASE.WINDUP ||
           (this.attack.def.steerActive && this.attack.phase === ATTACK_PHASE.ACTIVE)));
     if (!steering) return;
@@ -267,8 +258,7 @@ export class Character {
     const speed = this.stats.moveSpeed * this.status.speedScale;
     const goalX = command.moveX * scale * speed;
     const goalZ = command.moveZ * scale * speed;
-    let rate = length > 0.01 ? MOVEMENT.groundAccel : MOVEMENT.groundDecel;
-    if (!this.grounded) rate = MOVEMENT.airAccel;
+    const rate = length > 0.01 ? MOVEMENT.groundAccel : MOVEMENT.groundDecel;
     const dx = goalX - velocity.x;
     const dz = goalZ - velocity.z;
     const gap = Math.hypot(dx, dz);
@@ -281,13 +271,8 @@ export class Character {
 
   /** 物理移動後的著地處理 */
   applyGrounding(grounded) {
-    const landed = grounded && !this.grounded;
     this.grounded = grounded;
     if (grounded && this.velocity.y < 0) this.velocity.y = 0;
-    if (landed) {
-      if (this.state.is(C.JUMPING)) this.state.change(C.IDLE);
-      this.events.emit('landed', { character: this });
-    }
   }
 
   /**

@@ -14,9 +14,7 @@ export const BASE_STATS = Object.freeze({
 export const MOVEMENT = Object.freeze({
   groundAccel: 38,
   groundDecel: 46,
-  airAccel: 12,
   turnSpeed: 14, // rad/s
-  jumpSpeed: 7.6,
   attackMoveScale: 0, // 攻擊中不可主動移動
 });
 
