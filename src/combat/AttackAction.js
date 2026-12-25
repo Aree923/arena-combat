@@ -46,15 +46,21 @@ export class AttackAction {
     return ATTACK_PHASE.DONE;
   }
 
-  /** 多段命中：進入下一段時允許再次命中同一目標 */
+  /** 多段命中：進入下一段時允許再次命中同一目標；回傳是否剛進入新的一段 */
   advanceRound() {
     const { multiHit, windup } = this.def;
-    if (!multiHit) return;
+    if (!multiHit) return false;
     const round = Math.min(multiHit.count - 1, Math.floor((this.elapsed - windup) / multiHit.interval + 1e-6));
-    if (round <= this.round) return;
+    if (round <= this.round) return false;
     this.round = round;
     this.hitIds.clear();
     this.evadedIds.clear();
+    return true;
+  }
+
+  /** 範圍技能第 round 段的半徑 */
+  radiusAt(round) {
+    return this.def.radius + round * (this.def.multiHit?.growth ?? 0);
   }
 
   /** 目前這一段的命中資料；最後一段之前套用 early 覆寫 */

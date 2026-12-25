@@ -129,13 +129,18 @@ describe('19 焰心・阿爾', () => {
     expect(hits.at(-1).attack).toMatchObject({ id: 'domain_finale', reaction: 'knockback' });
     expect(total(100)).toBeGreaterThan(cold * 1.2);
   });
-  it('離開領域就不會被引爆', () => {
+  it('領域會追人；還沒追上之前不會被引爆，追上後引爆', () => {
     sim.player.skills.gainEnergy(100);
     cast('ultimate', 1);
-    place(sim, sim.enemy, 0, 10);
+    place(sim, sim.enemy, 0, 11);
     hits.length = 0;
-    run(sim, 6, () => setCommand(sim.player));
+    const [zone] = sim.combat.hazards.zones;
+    const z = zone.position.z;
+    run(sim, 0.9, () => setCommand(sim.player));
     expect(hits).toEqual([]);
+    expect(zone.position.z).toBeGreaterThan(z + 3);
+    run(sim, 4, () => setCommand(sim.player));
+    expect(hits.length).toBeGreaterThan(0);
   });
   it('AI 能使用他的附刃、領域與重攻擊', () => {
     const used = new Set();

@@ -5,6 +5,15 @@ import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
 import { meleeArcHits } from './HitDetection.js';
 
+/** 預判落點：依目標目前的移動方向往前推；以跑速為上限，不會被閃避的瞬間高速騙走 */
+function leadPoint(target, { lead = 0, delay }) {
+  const { velocity, position, stats } = target;
+  const speed = Math.hypot(velocity.x, velocity.z);
+  if (!lead || speed < 0.1) return position;
+  const scale = lead * delay * Math.min(1, stats.moveSpeed / speed);
+  return { x: position.x + velocity.x * scale, z: position.z + velocity.z * scale };
+}
+
 /**
  * 命中結算的唯一入口：判定 → 保護與閃避檢查 → 傷害 → 受擊 → 狀態與能量。
  * 近戰、範圍、投射物共用同一條結算流程；玩家與 AI 規則相同。
@@ -24,7 +33,8 @@ export class CombatSystem {
       this.#release(attacker, attack, characters);
       const { kind } = attack.def;
       if (!attack.isHitting || (kind && kind !== HIT_KIND.MELEE && kind !== HIT_KIND.AREA)) continue;
-      attack.advanceRound();
+      // 多段範圍技能的每一段都有自己的特效與音效
+      if (attack.advanceRound() && kind === HIT_KIND.AREA) this.events.emit('skillReleased', { character: attacker, skill: { ...attack.def, radius: attack.radiusAt(attack.round) } });
       for (const target of characters) {
         if (this.#reaches(attacker, target) && this.#connects(attacker, target, attack)) {
           hits.push({ attacker, target, def: attack.currentHit, record: attack, origin: attacker.position });
@@ -87,7 +97,7 @@ export class CombatSystem {
   }
 
   #strikePoint(attacker, target, strike, index) {
-    if (strike.place === 'target') return target.position;
+    if (strike.place === 'target') return leadPoint(target, strike);
     if (strike.place === 'self') return attacker.position; // 突進時沿路落下
     const reach = strike.spacing * (index + 1);
     const { x, z } = attacker.forward;
@@ -95,9 +105,9 @@ export class CombatSystem {
   }
 
   #reaches(attacker, target) {
-    const { def, sweep } = attacker.attack;
+    const { def, sweep, round } = attacker.attack;
     if (def.kind === HIT_KIND.AREA) {
-      return circleHits(attacker.position, def.radius, def.height, target.position, target.body);
+      return circleHits(attacker.position, attacker.attack.radiusAt(round), def.height, target.position, target.body);
     }
     return meleeArcHits(attacker.position, attacker.yaw, def, target.position, target.body, sweep);
   }
@@ -152,7 +162,7 @@ export class CombatSystem {
     this.#checkDefeated(target, attacker);
   }
 
-  /** 火焰領域：每次跳動在敵人腳下引爆，結束時於中心附近終結 */
+  /** 火焰領域：每次跳動在敵人腳下引爆，結束時再補一次終結 */
   #eruptZone(zone, ticked, characters) {
     const { eruption, finale } = zone.def.zone;
     if (!eruption && !finale) return;
@@ -160,7 +170,7 @@ export class CombatSystem {
     if (!target) return;
     const inside = horizontalDistance(zone.position, target.position) <= zone.radius;
     const power = zone.def.multiplier / (zone.def.base ?? zone.def).multiplier;
-    const spawn = (id) => this.hazards.spawnStrike(zone.owner, { ...SKILLS[id], multiplier: SKILLS[id].multiplier * power }, target.position);
+    const spawn = (id) => this.hazards.spawnStrike(zone.owner, { ...SKILLS[id], multiplier: SKILLS[id].multiplier * power }, leadPoint(target, SKILLS[id].strike));
     if (zone.remaining <= 1e-9) {
       if (finale && inside) spawn(finale);
     } else if (ticked && inside && eruption) spawn(eruption);

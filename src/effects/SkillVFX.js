@@ -151,14 +151,18 @@ export class SkillVFX {
     }
 
     const warning = skill && attack.elapsed < skill.windup && (skill.kind === HIT_KIND.AREA || skill.kind === HIT_KIND.PROJECTILE);
-    mesh.visible = !!warning;
-    if (warning) this.#placeTelegraph(mesh, view, skill, attack.elapsed / skill.windup, glow);
+    // 多段範圍技能：下一段落下前重新顯示預警
+    const pulse = skill?.kind === HIT_KIND.AREA && skill.multiHit;
+    const since = pulse ? (attack.elapsed - skill.windup) / pulse.interval : -1;
+    const pulsing = since >= 0 && since < pulse.count - 1;
+    mesh.visible = !!warning || pulsing;
+    if (mesh.visible) this.#placeTelegraph(mesh, view, skill, warning ? attack.elapsed / skill.windup : since % 1, glow, attack.radiusAt(warning ? 0 : Math.floor(since) + 1));
     if (!skill || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return;
     const { density = 1, color = glow, light: tint = light } = skill.fx ?? {};
     for (let k = 0; k < bursts * 3 * density; k++) this.#flame(view.position, color, skill.radius && !warning ? skill.radius * 1.6 : 0.9, 0.3, tint);
   }
 
-  #placeTelegraph(mesh, view, skill, progress, glow) {
+  #placeTelegraph(mesh, view, skill, progress, glow, radius) {
     const { uniforms } = mesh.material;
     uniforms.progress.value = progress;
     uniforms.color.value.set(glow);
@@ -166,7 +170,7 @@ export class SkillVFX {
     mesh.position.copy(view.position).setY(0.03);
     mesh.rotation.y = view.character.yaw;
     if (!skill.projectile) {
-      mesh.scale.setScalar(skill.radius);
+      mesh.scale.setScalar(radius);
       return;
     }
     // 直線技能：從施放者往前延伸的寬帶

@@ -1,6 +1,8 @@
 import { ARENA } from '../config/gameConfig.js';
 import { horizontalDistance, turnTowards, yawOf } from '../core/math.js';
 
+const STRIKE_LOCK = 0.3;
+
 /** 投射物與地面區域的位置與生命週期。只負責「碰到了誰」，傷害由 CombatSystem 結算。 */
 export class HazardSystem {
   #nextId = 1;
@@ -37,6 +39,18 @@ export class HazardSystem {
     });
   }
 
+  /** 地面區域與打擊朝目標移動；速度低於跑速，持續往外跑可以甩開 */
+  #chase(hazard, speed, dt, characters) {
+    const target = speed && characters.find((c) => c !== hazard.owner && c.isAlive);
+    if (!target) return;
+    const { position } = hazard;
+    const distance = horizontalDistance(position, target.position);
+    if (distance < 1e-4) return;
+    const step = Math.min(distance, speed * dt) / distance;
+    position.x += (target.position.x - position.x) * step;
+    position.z += (target.position.z - position.z) * step;
+  }
+
   /** 有限度追蹤：只能緩慢轉向，越過目標後就不再回頭 */
   #steer(p, dt, characters) {
     const { turnRate = 0 } = p.def.projectile;
@@ -67,6 +81,7 @@ export class HazardSystem {
       (p) => (p.def.projectile.pierce || p.hitIds.size === 0) && p.travelled < p.def.projectile.range && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
     );
     for (const z of this.zones) {
+      this.#chase(z, z.def.zone.follow, dt, characters);
       z.remaining -= dt;
       z.tick -= dt;
       const ticked = z.tick <= 1e-9;
@@ -74,6 +89,8 @@ export class HazardSystem {
       onZone(z, ticked);
     }
     for (const s of this.strikes) {
+      // 落下前最後一刻固定落點，留下看清並閃避的時間
+      if (s.remaining > STRIKE_LOCK) this.#chase(s, s.def.strike.follow, dt, characters);
       s.remaining -= dt;
       if (s.remaining <= 1e-9) onStrike(s);
     }

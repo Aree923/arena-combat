@@ -40,8 +40,13 @@ describe('風', () => {
     setup('wind', 6);
     cast('ultimate', 0.8);
     place(sim, sim.enemy, 3.5, 6);
+    const [zone] = sim.combat.hazards.zones;
+    const gap = () => Math.hypot(sim.enemy.position.x - zone.position.x, sim.enemy.position.z - zone.position.z);
+    const before = gap();
     run(sim, 1);
-    expect(sim.enemy.position.x).toBeLessThan(1.5);
+    expect(sim.enemy.position.x).toBeLessThan(3); // 人被往中心拉
+    expect(zone.position.x).toBeGreaterThan(0.5); // 颶風也會追人
+    expect(gap()).toBeLessThan(before * 0.4);
     run(sim, 2);
     expect(hits.map((h) => h.attack.reaction)).toEqual(['knockback']);
   });

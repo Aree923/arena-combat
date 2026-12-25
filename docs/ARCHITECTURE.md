@@ -49,7 +49,7 @@
 10. **AI 分三層。** `ThreatSensor` 判斷威脅，`AIDecisionSystem` 決定要做什麼，`AIController` 執行狀態流程。`difficultyProfiles` 只有機率與反應時間，測試會檢查其中沒有戰鬥數值。
 
 11. **角色由資料庫與工廠組成。** 資料庫收錄的角色有專屬技能、被動與能力值；其餘以屬性通用技能補上並標示 `exclusive: false`。
-12. **被動是事件掛勾。** `PassiveSystem` 把命中、受擊、閃避、防禦事件轉給各角色的被動，新增角色不必修改核心戰鬥程式。
+12. **被動是事件掛勾。** `PassiveSystem` 把命中、受擊、閃避事件轉給各角色的被動，新增角色不必修改核心戰鬥程式。
 
 13. **沒有防禦機制。** 傷害只等於攻擊力 × 倍率；`tests/characters/roster.test.js` 會檢查資料中不得出現防禦欄位。
 
