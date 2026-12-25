@@ -64,7 +64,7 @@
 ## 避免穿模
 
 - 模擬端：`PHYSICS.fighterSpacing` 是兩人中心的最小距離，由 `separateCharacters()` 執行，瞬移落地時也會套用。命中判定仍用膠囊半徑，不受影響。
-- 畫面端：`models/bodyVolumes.js` 以骨骼膠囊表示身體。`BodyClearance` 在動畫之後讓手臂、武器與衣襬繞開自己的身體；`FighterSpacing` 依當下姿勢把兩個模型稍微推開，並讓沒有出招的武器避開對手。兩者都不改模擬資料。
+- 畫面端：`models/bodyVolumes.js` 以骨骼膠囊表示身體。`BodyClearance` 在動畫之後把低於地面的腳抬回地面（兩節骨反向運動學），並讓手臂、武器與衣襬繞開自己的身體；`FighterSpacing` 依當下姿勢把兩個模型稍微推開，並讓沒有出招的武器避開對手。兩者都不改模擬資料。
 - 稽核：`node tools/clipAudit.mjs 20 melee` 以真實對戰逐幀量測穿入深度。
 
 ## 臉部系統

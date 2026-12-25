@@ -28,6 +28,9 @@ export const BLADES = Object.freeze({
   pistol: [],
 });
 
+/** 鞋底的腳跟與腳尖，為腳骨的區域座標 */
+export const SOLE = Object.freeze([[0, -0.09, -0.06], [0, -0.09, 0.15]]);
+
 export function createBodyVolumes(bones) {
   return VOLUMES.map(([name, from, a, to, b, radius]) => ({
     name, radius, from: bones[from], to: bones[to], a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), p: new THREE.Vector3(), q: new THREE.Vector3(),

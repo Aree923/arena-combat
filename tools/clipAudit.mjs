@@ -11,7 +11,7 @@ import { createRng } from '../src/core/math.js';
 import { createCommand } from '../src/entities/Character.js';
 import { FighterSpacing } from '../src/animation/BodyClearance.js';
 import { CharacterView } from '../src/entities/CharacterView.js';
-import { BLADES, closestPoints, createBodyVolumes, updateBodyVolumes } from '../src/models/bodyVolumes.js';
+import { BLADES, SOLE, closestPoints, createBodyVolumes, updateBodyVolumes } from '../src/models/bodyVolumes.js';
 import { initPhysics } from '../src/physics/PhysicsWorld.js';
 
 await initPhysics();
@@ -22,7 +22,7 @@ const all = allChoices();
 for (let i = 0; i < all.length; i += 3) pairs.push([all[i], all[(i * 7 + 11) % all.length]]);
 
 const a = new THREE.Vector3(), b = new THREE.Vector3();
-const blade = new Map(), rest = new Map(), near = new Map(); let bladeFrames = 0, restFrames = 0;
+const blade = new Map(), rest = new Map(), floor = new Map(), near = new Map(); let bladeFrames = 0, restFrames = 0, floorFrames = 0;
 const body = new Map(), self = new Map(), cloth = new Map(), dead = [];
 const note = (map, key, depth) => { const m = map.get(key) ?? { n: 0, max: 0, sum: 0 }; m.n += 1; m.max = Math.max(m.max, depth); m.sum += depth; map.set(key, m); };
 let shiftJump = 0, lastShift = 0, jumps = 0, worstJump = 0, frames = 0, touching = 0, deep = 0, clothFrames = 0, selfFrames = 0, distances = [];
@@ -59,7 +59,7 @@ for (const [index, [one, two]] of pairs.entries()) {
     if (worst > 0.02) { touching += 1; note(body, names.slice().sort().join(' × '), worst); }
     if (worst > 0.06) deep += 1;
     views.forEach((v, k) => { // 抖動：同一動作中，骨節單幀轉動過大
-      for (const n of ['tailL', 'tailR', 'tailL3', 'tailR3', 'armL', 'armR']) {
+      for (const n of ['tailL', 'tailR', 'tailL3', 'tailR3', 'thighL', 'thighR', 'shinL', 'shinR', 'armL', 'armR']) {
         const q = v.model.bones[n].quaternion, key = `${k}${n}`, old = last[key];
         if (old && old.clip === v.animation.current && sim.hitStop <= 0 && !n.startsWith('arm')) { const j = old.q.angleTo(q); worstJump = Math.max(worstJump, j); if (j > 0.35) jumps += 1; }
         last[key] = { q: q.clone(), clip: v.animation.current };
@@ -80,6 +80,13 @@ for (const [index, [one, two]] of pairs.entries()) {
         for (const w of volumes[k]) { if (/arm|fore|hand/.test(w.name)) continue; const d = w.radius - closestPoints(p, q, w.p, w.q, a, b); if (d > 0.01) { cut = 1; note(blade, `${v.character.weapon.id}/${v.animation.current} ${s}–${w.name}`, d); } }
       }
       bladeFrames += cut;
+      let sunk = 0;
+      if (v.animation.current !== 'defeated') for (const s of ['L', 'R']) {
+        const m = v.model.bones[`foot${s}`].matrixWorld;
+        const low = -Math.min(...SOLE.map((o) => new THREE.Vector3(...o).applyMatrix4(m).y));
+        if (low > 0.02) { sunk = 1; note(floor, `${v.character.weapon.id}/${v.animation.current} foot${s}`, low); }
+      }
+      floorFrames += sunk;
       if (!v.character.attack) { // 沒有出招時，武器不該插在對手身上
         let stuck = 0;
         for (const [s, from, to] of BLADES[v.character.weapon.id]) {
@@ -111,8 +118,9 @@ console.log(`${pairs.length} 場、${frames} 幀；距離 最近 ${distances[0].
 console.log(`兩人身體互穿 >2cm：${pct(touching, frames)}；>6cm：${pct(deep, frames)}\n${top(body)}`);
 console.log(`手臂穿過自己 >3cm：${pct(selfFrames, frames * 2)}\n${top(self, 24)}`);
 console.log(`衣襬穿過腿 >1.5cm：${pct(clothFrames, frames * 2)}\n${top(cloth)}`);
-console.log(`衣襬單幀轉動 >20°：${pct(jumps, frames * 8)}，最大 ${(worstJump * 57.3).toFixed(0)}°`);
+console.log(`衣襬與雙腿單幀轉動 >20°：${pct(jumps, frames * 16)}，最大 ${(worstJump * 57.3).toFixed(0)}°`);
 console.log(`武器劃過自己 >1cm：${pct(bladeFrames, frames * 2)}\n${top(blade, 20)}`);
 if (near.size) console.log(`距離小於 0.95 m：\n${top(near)}`);
 console.log(`兩人推開的單幀最大位移 ${(shiftJump * 100).toFixed(1)} cm`);
 console.log(`未出招時武器插在對手身上 >1cm：${pct(restFrames, frames * 2)}\n${top(rest, 14)}`);
+console.log(`腳陷入地板 >2cm：${pct(floorFrames, frames * 2)}\n${top(floor, 20)}`);

@@ -35,7 +35,7 @@ export class CharacterView {
     this.#flash *= 1 - damp(24, dt);
     model.setFlash(this.#flash * 0.85);
     this.animation.update(dt);
-    this.clearance.update();
+    this.clearance.update(character.isAlive);
   }
 
   #applyDodgeLean() {

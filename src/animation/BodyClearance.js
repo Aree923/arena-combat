@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLADES, closestPoints, createBodyVolumes, updateBodyVolumes } from '../models/bodyVolumes.js';
+import { BLADES, SOLE, closestPoints, createBodyVolumes, updateBodyVolumes } from '../models/bodyVolumes.js';
 
 /** 避免穿模的設定，單位公尺。只調整畫面姿勢，不影響命中判定。 */
 export const CLEARANCE = Object.freeze({
@@ -16,6 +16,7 @@ const TORSO = ['chest', 'pelvis', 'head', 'thighL', 'thighR'];
 const LEGS = ['thighL', 'thighR', 'shinL', 'shinR'];
 const OWN = [...TORSO, 'shinL', 'shinR'];
 const TAILS = ['L', 'R'].map((s) => [`tail${s}`, `tail${s}2`, `tail${s}3`]);
+const [HEEL, TOE] = SOLE.map((p) => new THREE.Vector3(...p));
 const TAIL_TIP = new THREE.Vector3(0, -0.16, -0.035);
 const ROUNDS = 3;
 const CLOTH_ROUNDS = 5;
@@ -24,6 +25,7 @@ const REACH = 3.2; // 超過這個距離，任何姿勢都碰不到對方
 const [a, b, normal, pivot, end, side, u, v] = Array.from({ length: 8 }, () => new THREE.Vector3());
 const turn = new THREE.Quaternion();
 const parent = new THREE.Quaternion();
+const footTurn = new THREE.Quaternion();
 
 /** 讓骨骼繞自己的關節旋轉，使世界座標 from 移到 to 的方向 */
 function swing(bone, from, to) {
@@ -52,13 +54,50 @@ export class BodyClearance {
     this.own = OWN.map((name) => this.byName[name]);
   }
 
-  update() {
+  /** @param {boolean} standing 倒地時不處理雙腳 */
+  update(standing = true) {
     this.model.group.updateMatrixWorld(true);
+    if (standing) this.#plantFeet();
     updateBodyVolumes(this.volumes);
     this.#clearArms();
     this.#clearBlades();
     this.#clearCloth();
     updateBodyVolumes(this.volumes);
+  }
+
+  /** 腳低於地面時，先把腳掌轉平，再彎膝把腳踝抬起來；骨盆與腳的落點不變 */
+  #plantFeet() {
+    const { bones } = this.model;
+    for (const s of ['L', 'R']) {
+      const [thigh, shin, foot] = [bones[`thigh${s}`], bones[`shin${s}`], bones[`foot${s}`]];
+      const heel = a.copy(HEEL).applyMatrix4(foot.matrixWorld);
+      const toe = b.copy(TOE).applyMatrix4(foot.matrixWorld);
+      if (Math.min(heel.y, toe.y) >= 0) continue;
+      const [low, high] = toe.y < heel.y ? [toe, heel] : [heel, toe];
+      // 轉平：把較低的一端抬到地面，最多抬到與另一端同高
+      swing(foot, low, end.copy(low).setY(Math.min(0, high.y)));
+      const depth = -Math.min(u.copy(HEEL).applyMatrix4(foot.matrixWorld).y, v.copy(TOE).applyMatrix4(foot.matrixWorld).y);
+      if (depth <= 1e-4) continue;
+      foot.getWorldQuaternion(footTurn);
+      // 兩節骨的反向運動學：膝蓋留在原本彎曲的平面上
+      const hip = thigh.getWorldPosition(new THREE.Vector3());
+      const knee = shin.getWorldPosition(new THREE.Vector3());
+      const ankle = foot.getWorldPosition(new THREE.Vector3());
+      const [upper, lower] = [hip.distanceTo(knee), knee.distanceTo(ankle)];
+      const goal = ankle.clone().setY(ankle.y + depth);
+      const reach = Math.min(goal.distanceTo(hip), (upper + lower) * 0.999);
+      const line = goal.clone().sub(hip).normalize();
+      const bend = knee.clone().sub(hip);
+      bend.addScaledVector(line, -bend.dot(line));
+      if (bend.lengthSq() < 1e-6) bend.setFromMatrixColumn(bones.hips.matrixWorld, 2).addScaledVector(line, -bend.dot(line));
+      const along = (upper * upper - lower * lower + reach * reach) / (2 * reach);
+      const out = Math.sqrt(Math.max(0, upper * upper - along * along));
+      swing(thigh, knee, hip.clone().addScaledVector(line, along).addScaledVector(bend.normalize(), out));
+      swing(shin, foot.getWorldPosition(new THREE.Vector3()), goal);
+      // 腳掌維持原本的世界方向
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(parent).invert().multiply(footTurn));
+      foot.updateMatrixWorld(true);
+    }
   }
 
   /** 前臂與手碰到軀幹、頭或大腿時，由肩膀把整隻手臂往外帶 */

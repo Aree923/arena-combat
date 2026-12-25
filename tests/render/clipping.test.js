@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FighterSpacing } from '../../src/animation/BodyClearance.js';
 import { PHYSICS, TIME } from '../../src/config/gameConfig.js';
 import { CharacterView } from '../../src/entities/CharacterView.js';
-import { BLADES, closestPoints } from '../../src/models/bodyVolumes.js';
+import { BLADES, SOLE, closestPoints } from '../../src/models/bodyVolumes.js';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { addAI, createBattle, place, run, setCommand } from '../helpers.js';
 
@@ -18,7 +18,7 @@ function brawl(player, enemy, seed, seconds = 10) {
   const scene = new THREE.Scene();
   const views = sim.characters.map((c) => new CharacterView(c, scene));
   const spacing = new FighterSpacing(...views);
-  const count = { frames: 0, bodies: 0, arms: 0, cloth: 0, blades: 0 };
+  const count = { frames: 0, bodies: 0, arms: 0, cloth: 0, blades: 0, feet: 0 };
   let closest = Infinity;
   run(sim, seconds, () => {
     const { player: me, enemy: foe } = sim;
@@ -36,6 +36,7 @@ function brawl(player, enemy, seed, seconds = 10) {
       const part = Object.fromEntries(v.clearance.volumes.map((w) => [w.name, w]));
       if (['foreL', 'foreR', 'handL', 'handR'].some((l) => ['chest', 'pelvis', 'head'].some((t) => depth(part[l], part[t]) > 0.03))) count.arms += 1;
       const { bones } = v.model;
+      if (['L', 'R'].some((s) => SOLE.some((o) => new THREE.Vector3(...o).applyMatrix4(bones[`foot${s}`].matrixWorld).y < -0.02))) count.feet += 1;
       const swept = ['L', 'R'].some((s) => {
         const [p, q] = [bones[`tail${s}`], bones[`tail${s}3`]].map((o) => o.getWorldPosition(new THREE.Vector3()));
         const m = bones[`tail${s}2`].getWorldPosition(new THREE.Vector3());
@@ -60,11 +61,11 @@ describe('穿模', () => {
     [{ weapon: 'axe', element: 'physical' }, { weapon: 'sword', element: 'thunder' }],
     [{ weapon: 'greatsword', element: 'earth', gender: 'male' }, { weapon: 'daggers', element: 'wind' }],
     [{ weapon: 'sword', element: 'fire', gender: 'male' }, { weapon: 'pistol', element: 'water' }],
-  ])('貼身連打時身體、手臂、衣襬與武器都不穿過去 %#', (player, enemy) => {
+  ])('貼身連打時身體、手臂、衣襬、武器與雙腳都不穿過去 %#', (player, enemy) => {
     const r = brawl(player, enemy, 7);
     expect(r.closest).toBeGreaterThan(PHYSICS.fighterSpacing - 0.02);
     // 允許瞬間動作的少數影格，不允許持續穿模
-    for (const kind of ['bodies', 'arms', 'cloth', 'blades']) expect(r[kind] / r.frames, kind).toBeLessThan(0.01);
+    for (const kind of ['bodies', 'arms', 'cloth', 'blades', 'feet']) expect(r[kind] / r.frames, kind).toBeLessThan(0.01);
   });
   it('瞬移到貼牆的對手身後，落地當下就不重疊', () => {
     const sim = createBattle({ player: { element: 'wind', weapon: 'daggers', gender: 'female' } });
