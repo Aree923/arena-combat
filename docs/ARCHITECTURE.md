@@ -1,0 +1,44 @@
+# 架構說明
+
+## 核心原則：模擬與畫面分離
+
+```text
+輸入 / AI ──command──▶ BattleSimulation（固定 60 Hz，無 DOM、無 Three.js）
+                              │ 事件（hit、evaded、dodged…）＋可讀狀態
+                              ▼
+            CharacterView / VFXManager / HUD / Camera（每幀內插）
+```
+
+- `BattleSimulation` 可直接在 Node 執行。單元測試以此進行，Milestone 7 的伺服器權威判定也可沿用。
+- 玩家與 AI 都只能寫入 `Character.command`。冷卻、狀態與命中一律由 `Character` 和 `CombatSystem` 判斷，AI 沒有作弊途徑。
+- 表現層只讀取模擬資料，不修改 HP、位置或狀態。
+
+## 模組責任
+
+| 目錄 | 責任 |
+|---|---|
+| `core/` | 組合根 `Game`、流程狀態 `GameState`、固定步長、事件、單場生命週期 `BattleSession` |
+| `combat/` | 戰鬥狀態機、攻擊三階段、命中判定、傷害公式、鎖定、整場模擬 |
+| `entities/` | `Character`（模擬）與 `CharacterView`（畫面） |
+| `controllers/` | 玩家、AI、鏡頭、輸入 |
+| `ai/` | 狀態機與決策參數 |
+| `weapons/` | 武器與攻擊定義（資料） |
+| `physics/` | Rapier 環境碰撞、角色間分離、場地邊界 |
+| `models/` | 程序化骨架模型、賽璐璐材質、描邊 |
+| `animation/` | 姿勢資料、片段產生、狀態對應動畫 |
+| `effects/` | 固定容量的粒子池、刀光、衝擊環 |
+| `scene/`、`ui/`、`config/` | 場景、介面、所有可調數值 |
+
+## 關鍵設計決策
+
+1. **攻擊定義是唯一時間來源。** `windup / active / recovery` 同時產生動畫片段、判定與刀光；一次性動畫的播放時間直接取自模擬時間。命中判定隨劍掃過的角度展開。
+2. **角色間碰撞自行解算。** Rapier 的 KinematicCharacterController 以對方上一步的位置查詢，雙方同時衝刺會穿透（測試中實際重現），因此改為雙方移動後對稱分離。Rapier 負責地面與圍牆。
+3. **重新開始＝銷毀並重建 session。** 不逐項重置，所以不會殘留投射物、特效或計時器。
+4. **狀態轉換表。** 不在表中的轉換一律拒絕，例如 Hit → Attacking。
+
+## 擴充方式
+
+- **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `poses.js` 加入姿勢，並在 `animationClips.js` 登記。投射物需在 Milestone 5 新增判定類型。
+- **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapon / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。
+- **元素與技能：** 規格中的 `elements/`、`skills/`、`audio/` 尚未建立。開始實作該里程碑時才加入，避免留下空殼檔案。
+- **多目標：** `LockOnSystem` 已接受候選清單並可循環切換。`BattleSimulation` 目前固定為 1 對 1。

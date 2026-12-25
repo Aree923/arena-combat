@@ -73,7 +73,11 @@ export class AIController {
         },
       },
       [A.HIT]: {
-        update: () => (character.state.is(C.HIT) ? undefined : A.APPROACH),
+        // 被連續壓制時有機會搶在玩家下一劍之前反擊，讓無腦連打有風險
+        update: () => {
+          if (character.state.is(C.HIT)) return undefined;
+          return this.random() < profile.counterChance ? A.ATTACK : A.MAINTAIN;
+        },
       },
       [A.DEFEATED]: {},
     };

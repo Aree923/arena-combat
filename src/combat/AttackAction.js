@@ -34,6 +34,11 @@ export class AttackAction {
     this.elapsed += dt * this.speed;
   }
 
+  /** 刀鋒已掃過的比例，同時供判定與刀光使用 */
+  get sweep() {
+    return Math.min(1, Math.max(0, (this.elapsed - this.def.windup) / this.def.active));
+  }
+
   /** 本次步進區間是否與有效判定時間重疊（不會因步長過大而跳過判定） */
   get isHitting() {
     const start = this.def.windup;

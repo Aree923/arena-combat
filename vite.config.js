@@ -5,6 +5,6 @@ export default defineConfig({
   base: './',
   server: { host: '127.0.0.1', port: 5173 },
   preview: { host: '127.0.0.1', port: 4173 },
-  build: { target: 'es2022', chunkSizeWarningLimit: 3500 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 6000 },
   test: { include: ['tests/**/*.test.js'], environment: 'node' },
 });

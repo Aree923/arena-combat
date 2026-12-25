@@ -1,0 +1,50 @@
+import * as THREE from 'three';
+import { AnimationController } from '../animation/AnimationController.js';
+import { damp, lerp, lerpAngle } from '../core/math.js';
+import { createCharacterModel } from '../models/characterModel.js';
+
+/** 角色的畫面表現。只讀取 Character，不修改任何戰鬥資料。 */
+export class CharacterView {
+  #flash = 0;
+  #axis = new THREE.Vector3();
+  #tilt = new THREE.Quaternion();
+
+  constructor(character, scene) {
+    this.character = character;
+    this.model = createCharacterModel(character.config.appearance);
+    this.animation = new AnimationController(this.model, character);
+    /** 內插後的畫面位置，供鏡頭與 UI 使用 */
+    this.position = new THREE.Vector3();
+    scene.add(this.model.group);
+    this.update(0, 1);
+  }
+
+  flash() {
+    this.#flash = 1;
+  }
+
+  update(dt, alpha) {
+    const { character, model, position } = this;
+    const { previousPosition: a, position: b } = character;
+    position.set(lerp(a.x, b.x, alpha), lerp(a.y, b.y, alpha), lerp(a.z, b.z, alpha));
+    model.group.position.copy(position);
+    model.group.rotation.set(0, lerpAngle(character.previousYaw, character.yaw, alpha), 0);
+    this.#applyDodgeLean();
+    this.#flash *= 1 - damp(24, dt);
+    model.setFlash(this.#flash * 0.85);
+    this.animation.update(dt);
+  }
+
+  #applyDodgeLean() {
+    const lean = this.animation.dodgeLean;
+    if (!lean) return;
+    const { x, z } = this.character.dodgeDirection;
+    this.#tilt.setFromAxisAngle(this.#axis.set(z, 0, -x), lean); // 朝閃避方向傾
+    this.model.group.quaternion.premultiply(this.#tilt);
+  }
+
+  dispose() {
+    this.animation.dispose();
+    this.model.dispose();
+  }
+}

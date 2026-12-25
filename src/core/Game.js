@@ -1,0 +1,156 @@
+import { OUTCOME } from '../combat/BattleSimulation.js';
+import { CHARACTERS } from '../config/characterConfig.js';
+import { CameraController } from '../controllers/CameraController.js';
+import { InputController } from '../controllers/InputController.js';
+import { initPhysics } from '../physics/PhysicsWorld.js';
+import { SceneManager } from '../scene/SceneManager.js';
+import { UIManager } from '../ui/UIManager.js';
+import { BattleSession } from './BattleSession.js';
+import { FixedStepAccumulator, GameLoop } from './GameLoop.js';
+import { GAME_STATE as G, GameState } from './GameState.js';
+
+const RESULT_DELAY = 2.1; // 分出勝負到結算畫面的時間
+const FINISH_SLOWDOWN = { duration: 0.7, scale: 0.35 };
+const RESUME_GUARD = 250; // 毫秒；避免同一次 Esc 觸發暫停又立刻繼續
+const NO_LOOK = Object.freeze({ x: 0, y: 0 });
+
+/** 組合根：連接各系統並依 GameState 決定每幀要更新什麼。 */
+export class Game {
+  #pausedAt = 0;
+  #finishTimer = 0;
+  #menuTime = 0;
+
+  constructor({ canvas, ui }) {
+    this.state = new GameState();
+    this.scene = new SceneManager(canvas);
+    this.camera = new CameraController(this.scene.camera);
+    this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
+    this.accumulator = new FixedStepAccumulator();
+    this.loop = new GameLoop((delta) => this.#frame(delta));
+    this.ui = new UIManager(ui, {
+      onStart: () => this.startBattle(),
+      onRestart: () => this.startBattle(),
+      onResume: () => this.resume(),
+      onQuit: () => this.quitToMenu(),
+      onSensitivity: (value) => (this.input.sensitivity = value),
+    });
+    this.state.onChange((next) => {
+      this.input.setEnabled(next === G.BATTLE);
+      if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
+      this.ui.show(next);
+    });
+  }
+
+  async init() {
+    await initPhysics();
+    this.#createSession();
+    this.ui.show(G.MENU);
+    this.loop.start();
+  }
+
+  #createSession() {
+    this.session?.dispose();
+    this.session = new BattleSession({
+      scene: this.scene.scene,
+      input: this.input,
+      camera: this.camera,
+      playerConfig: CHARACTERS.emberBlade,
+      enemyConfig: CHARACTERS.duskWarden,
+    });
+    this.accumulator.reset();
+    this.#finishTimer = 0;
+  }
+
+  startBattle() {
+    if (!this.state.change(G.LOADING)) return;
+    this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
+    this.#createSession();
+    const { simulation } = this.session;
+    simulation.events.on('hit', ({ target }) => this.camera.shake(target === simulation.player ? 0.09 : 0.05));
+    this.ui.hud.bind(this.session);
+    this.session.start();
+    this.camera.snap(simulation.player.position, simulation.enemy.position);
+    this.state.change(G.BATTLE);
+    this.ui.hud.announce('開戰');
+  }
+
+  resume() {
+    if (this.state.change(G.BATTLE)) this.input.requestLock();
+  }
+
+  quitToMenu() {
+    if (!this.state.change(G.MENU)) return;
+    this.#createSession();
+  }
+
+  #onPauseRequest({ toggle = false } = {}) {
+    const now = performance.now();
+    if (this.state.is(G.BATTLE)) {
+      this.state.change(G.PAUSED);
+      this.#pausedAt = now;
+    } else if (toggle && this.state.is(G.PAUSED) && now - this.#pausedAt > RESUME_GUARD) this.resume();
+  }
+
+  #frame(delta) {
+    const { session, state } = this;
+    const paused = state.is(G.PAUSED);
+    const dt = paused ? 0 : Math.min(delta, 0.1) * this.#timeScale(delta);
+
+    if (!paused) {
+      const alpha = this.accumulator.advance(dt, (step) => session.simulation.step(step));
+      session.updateViews(dt, alpha);
+      this.#updateCamera(dt);
+      session.vfx.update(dt, this.scene.camera);
+      this.scene.arena.update(dt);
+      this.scene.arena.trackCharacters(session.views[0].position, session.views[1].position);
+      this.#checkFinish(dt);
+    }
+    if (state.is(G.BATTLE)) {
+      this.scene.camera.updateMatrixWorld(); // HUD 投影需使用本幀的鏡頭，否則準星會慢一幀
+      this.ui.hud.update(dt, { ...session, simulation: session.simulation, camera: this.scene.camera });
+    }
+    this.scene.render(delta, session.views[0].position);
+  }
+
+  #timeScale() {
+    const finishing = this.session.simulation.outcome && this.#finishTimer < FINISH_SLOWDOWN.duration;
+    return finishing && !this.state.is(G.MENU) ? FINISH_SLOWDOWN.scale : 1;
+  }
+
+  #updateCamera(dt) {
+    const [player] = this.session.views;
+    if (this.state.is(G.MENU)) {
+      this.#updateMenuCamera(dt, player.position);
+      return;
+    }
+    const target = this.session.lockOn.target;
+    this.camera.update(dt, {
+      player: player.position,
+      target: target && this.session.views[1].position,
+      look: this.state.is(G.BATTLE) ? this.input.takeLook() : NO_LOOK,
+    });
+  }
+
+  /** 主選單：以玩家角色為主體的緩慢環繞鏡頭 */
+  #updateMenuCamera(dt, focus) {
+    this.#menuTime += dt;
+    const { camera } = this.scene;
+    const angle = 0.42 + Math.sin(this.#menuTime * 0.25) * 0.22;
+    const wide = camera.aspect > 1.1;
+    camera.position.set(focus.x + Math.sin(angle) * 3.3, 1.25, focus.z + Math.cos(angle) * 3.3);
+    // 寬螢幕時讓角色偏右，避開左側選單
+    const shift = wide ? -0.85 : 0;
+    camera.lookAt(focus.x + Math.cos(angle) * shift, 0.98, focus.z - Math.sin(angle) * shift);
+  }
+
+  #checkFinish(dt) {
+    const { outcome } = this.session.simulation;
+    if (!outcome || !this.state.is(G.BATTLE)) return;
+    this.#finishTimer += dt;
+    if (this.#finishTimer < RESULT_DELAY) return;
+    const { player, enemy, elapsed, report } = this.session.simulation;
+    const victory = outcome === OUTCOME.VICTORY;
+    this.ui.result.show({ victory, player: player.config, enemy: enemy.config, elapsed, report });
+    this.state.change(victory ? G.VICTORY : G.DEFEAT);
+  }
+}

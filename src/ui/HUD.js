@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { DODGE } from '../config/balanceConfig.js';
+import { el, keyList } from './dom.js';
+
+const NUMBER_POOL = 12;
+const NUMBER_LIFE = 0.75;
+const HINT_DURATION = 14;
+
+function createBar() {
+  const ghost = el('i', { class: 'ghost' });
+  const fill = el('i', { class: 'fill' });
+  let last = null;
+  return {
+    root: el('div', { class: 'bar' }, ghost, fill),
+    set(ratio) {
+      if (ratio === last) return; // 避免每幀寫入 DOM
+      last = ratio;
+      fill.style.transform = ghost.style.transform = `scaleX(${ratio})`;
+    },
+  };
+}
+
+function createVitals(className) {
+  const name = el('span');
+  const hp = el('span');
+  const bar = createBar();
+  const root = el('div', { class: className }, el('div', { class: 'row' }, name, hp), bar.root);
+  let shown = null;
+  return {
+    root,
+    name,
+    update(character) {
+      if (character.hp === shown) return;
+      shown = character.hp;
+      hp.textContent = `${shown} / ${character.stats.maxHp}`;
+      bar.set(shown / character.stats.maxHp);
+      root.classList.toggle('low', shown / character.stats.maxHp <= 0.25);
+    },
+  };
+}
+
+/** 戰鬥資訊。每場戰鬥 bind 一次，之後只在數值改變時更新 DOM。 */
+export class HUD {
+  #projected = new THREE.Vector3();
+  #hintTimer = 0;
+  #nextNumber = 0;
+
+  constructor() {
+    this.enemy = createVitals('enemy');
+    this.player = createVitals('player');
+    this.dodgeBar = createBar();
+    this.dodge = el('div', { class: 'dodge' }, '閃避', this.dodgeBar.root);
+    this.player.root.append(this.dodge);
+    this.reticle = el('div', { class: 'reticle', hidden: true });
+    this.notice = el('div', { class: 'notice', role: 'status' });
+    this.hint = el('div', { class: 'hint' }, keyList(5));
+    this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
+      node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
+    }));
+    this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.reticle, this.notice, this.hint);
+  }
+
+  bind({ simulation }) {
+    const { events, player, enemy } = simulation;
+    this.enemy.name.textContent = enemy.config.name;
+    this.player.name.textContent = player.config.name;
+    this.#hintTimer = HINT_DURATION;
+    this.hint.hidden = false;
+    this.notice.classList.remove('show');
+    for (const n of this.numbers) {
+      n.life = 0;
+      n.node.hidden = true;
+    }
+    events.on('hit', ({ target, damage }) => this.#showNumber(target, damage, target === player));
+    events.on('evaded', ({ target }) => target === player && this.announce('閃避成功'));
+  }
+
+  announce(text) {
+    this.notice.textContent = text;
+    this.notice.classList.remove('show');
+    void this.notice.offsetWidth; // 重新觸發動畫
+    this.notice.classList.add('show');
+  }
+
+  #showNumber(target, damage, taken) {
+    const n = this.numbers[this.#nextNumber];
+    this.#nextNumber = (this.#nextNumber + 1) % NUMBER_POOL;
+    n.life = NUMBER_LIFE;
+    n.drift = (Math.random() - 0.5) * 60;
+    n.position.copy(target.position).setY(target.position.y + 1.65);
+    n.node.textContent = String(damage);
+    n.node.className = taken ? 'number taken' : 'number';
+  }
+
+  /** @returns {{x:number,y:number}|null} 螢幕座標；在鏡頭後方時為 null */
+  #toScreen(position, camera) {
+    const p = this.#projected.copy(position).project(camera);
+    if (p.z > 1) return null;
+    return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
+  }
+
+  update(dt, { simulation, lockOn, views, camera }) {
+    const { player, enemy } = simulation;
+    this.enemy.update(enemy);
+    this.player.update(player);
+    this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / DODGE.cooldown) * 50) / 50);
+    this.dodge.classList.toggle('ready', player.dodgeCooldown <= 0);
+    this.#updateReticle(lockOn.target, views, camera);
+    this.#updateNumbers(dt, camera);
+    if (this.#hintTimer > 0) {
+      this.#hintTimer -= dt;
+      if (this.#hintTimer <= 0) this.hint.hidden = true;
+    }
+  }
+
+  #updateReticle(target, views, camera) {
+    const view = target && views.find((v) => v.character === target);
+    let screen = null;
+    if (view) {
+      this.#projected.copy(view.position);
+      this.#projected.y += 1.12;
+      screen = this.#toScreen(this.#projected, camera);
+    }
+    this.reticle.hidden = !screen;
+    if (screen) this.reticle.style.transform = `translate(${screen.x}px, ${screen.y}px)`;
+  }
+
+  #updateNumbers(dt, camera) {
+    for (const n of this.numbers) {
+      if (n.life <= 0) continue;
+      n.life -= dt;
+      const screen = this.#toScreen(n.position, camera);
+      n.node.hidden = n.life <= 0 || !screen;
+      if (n.node.hidden) continue;
+      const t = 1 - n.life / NUMBER_LIFE;
+      const pop = 1 + Math.max(0, 1 - t * 7) * 0.8;
+      const rise = 60 * (1 - (1 - t) ** 3);
+      n.node.style.opacity = String(Math.min(1, (1 - t) * 3));
+      n.node.style.transform = `translate(${screen.x + n.drift * t}px, ${screen.y - rise}px) translate(-50%, -50%) scale(${pop})`;
+    }
+  }
+}

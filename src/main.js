@@ -1,0 +1,20 @@
+import { Game } from './core/Game.js';
+import { el } from './ui/dom.js';
+
+const ui = document.getElementById('ui');
+
+function fail(error) {
+  console.error(error);
+  ui.replaceChildren(
+    el('section', { class: 'screen error', role: 'alert' }, `無法啟動遊戲：${error.message}。請確認瀏覽器支援 WebGL 2 並已開啟硬體加速。`),
+  );
+}
+
+try {
+  const game = new Game({ canvas: document.getElementById('scene'), ui });
+  // 供自動化測試與除錯讀取狀態；一般遊玩不會暴露
+  if (new URLSearchParams(location.search).has('debug')) window.__arena = game;
+  game.init().catch(fail);
+} catch (error) {
+  fail(error);
+}

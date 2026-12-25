@@ -15,7 +15,7 @@ export const CHARACTERS = Object.freeze({
     appearance: Object.freeze({
       hair: 0xc8323a, hairDark: 0x8e1f33, eyes: '#e8662a', skin: 0xffe0cc,
       coat: 0xf4efe9, coatTrim: 0xc22f35, inner: 0x2b2433, legs: 0x2b2433,
-      boots: 0x4a2230, metal: 0xe3b866, blade: 0xf6e9dd, glow: 0xff7a35,
+      boots: 0x4a2230, metal: 0xe3b866, blade: 0xffd9ae, glow: 0xff6a24,
       hairStyle: 'ponytail',
     }),
   }),
@@ -26,7 +26,7 @@ export const CHARACTERS = Object.freeze({
     weapon: 'sword',
     stats: BASE_STATS,
     appearance: Object.freeze({
-      hair: 0xdfe4f2, hairDark: 0x9aa6cf, eyes: '#5a6cf0', skin: 0xf6dccd,
+      hair: 0xdfe4f2, hairDark: 0xb7c1e2, eyes: '#5a6cf0', skin: 0xf6dccd,
       coat: 0x343a63, coatTrim: 0x8fb4ff, inner: 0x1b1d33, legs: 0x23264a,
       boots: 0x15172b, metal: 0xc4cfe6, blade: 0xdfe8ff, glow: 0x6d8dff,
       hairStyle: 'bob',

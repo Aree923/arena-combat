@@ -23,7 +23,7 @@ export class CombatSystem {
   #connects(attacker, target) {
     const { attack } = attacker;
     if (target === attacker || !target.isAlive || attack.hitIds.has(target.id)) return false;
-    if (!meleeArcHits(attacker.position, attacker.yaw, attack.def, target.position, target.body)) return false;
+    if (!meleeArcHits(attacker.position, attacker.yaw, attack.def, target.position, target.body, attack.sweep)) return false;
     if (attack.def.dodgeable && target.isInvulnerable) {
       if (!attack.evadedIds.has(target.id)) {
         attack.evadedIds.add(target.id);

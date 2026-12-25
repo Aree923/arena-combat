@@ -23,12 +23,12 @@ export const PHYSICS = Object.freeze({
 
 export const CAMERA = Object.freeze({
   fov: 50,
-  distance: 5.4,
+  distance: 4.7,
   height: 1.45, // 注視點相對角色腳底
-  shoulder: 0.55, // 鎖定時的側移，避免玩家擋住敵人
+  shoulder: 1.0, // 鎖定時的側移，避免玩家擋住敵人
   minPitch: -0.12,
   maxPitch: 1.1,
-  defaultPitch: 0.24,
+  defaultPitch: 0.27,
   minGroundClearance: 0.35,
   sensitivity: 0.0024,
   positionDamping: 12,

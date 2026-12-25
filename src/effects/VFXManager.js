@@ -1,0 +1,111 @@
+import * as THREE from 'three';
+import { ParticlePool } from './ParticleEffects.js';
+import { SlashArc } from './SlashArc.js';
+
+const RING_COUNT = 4;
+
+/** 訂閱戰鬥事件產生特效。所有資源皆為固定容量的池，戰鬥結束時整批釋放。 */
+export class VFXManager {
+  #p = new THREE.Vector3();
+  #v = new THREE.Vector3();
+
+  /** @param {import('../entities/CharacterView.js').CharacterView[]} views */
+  constructor(scene, events, views) {
+    this.views = views;
+    this.particles = new ParticlePool(scene);
+    this.slashes = views.map((v) => new SlashArc(scene, v.character.config.appearance.glow));
+    this.rings = Array.from({ length: RING_COUNT }, () => this.#createRing(scene));
+    this.nextRing = 0;
+    events.on('hit', (e) => this.#onHit(e));
+    events.on('evaded', ({ target }) => this.#onEvaded(target));
+    events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
+    events.on('jumped', ({ character }) => this.#dust(character.position, 6, 1.2));
+    events.on('landed', ({ character }) => this.#dust(character.position, 10, 2));
+  }
+
+  #createRing(scene) {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1, 40),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    mesh.userData.life = 0;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  #ring(position, color, { flat = false, size = 1, life = 0.25 } = {}) {
+    const ring = this.rings[this.nextRing];
+    this.nextRing = (this.nextRing + 1) % RING_COUNT;
+    ring.position.copy(position);
+    ring.material.color.set(color);
+    Object.assign(ring.userData, { life, max: life, size, flat });
+    if (flat) ring.rotation.set(-Math.PI / 2, 0, 0);
+  }
+
+  #onHit({ attacker, target, direction }) {
+    this.views.find((v) => v.character === target)?.flash();
+    const color = attacker.config.appearance.glow;
+    const p = this.#p.set(target.position.x - direction.x * 0.25, target.position.y + 1.1, target.position.z - direction.z * 0.25);
+    this.#ring(p, 0xfff1d6, { size: 0.85, life: 0.22 });
+    this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xfffbef, life: 0.08, size: 0.8 });
+    // 火花沿揮砍切線（攻擊者的左側）噴出
+    for (let i = 0; i < 26; i++) {
+      const along = 2 + Math.random() * 7;
+      this.#v.set(
+        direction.z * along + direction.x * (Math.random() * 5) + (Math.random() - 0.5) * 5,
+        (Math.random() - 0.3) * 6,
+        -direction.x * along + direction.z * (Math.random() * 5) + (Math.random() - 0.5) * 5,
+      );
+      this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? color : 0xfff0c8, life: 0.18 + Math.random() * 0.3, size: 0.028 + Math.random() * 0.03, drag: 5, gravity: 9, stretch: 1.6 });
+    }
+  }
+
+  #onEvaded(target) {
+    const p = this.#p.copy(target.position).setY(0.06);
+    this.#ring(p, 0x9fe4ff, { flat: true, size: 1.7, life: 0.4 });
+    for (let i = 0; i < 12; i++) {
+      this.#v.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3);
+      this.particles.spawn({ position: p, velocity: this.#v, color: 0xa8e8ff, life: 0.45, size: 0.06, stretch: 0.6 });
+    }
+  }
+
+  #dust(position, count, speed) {
+    const p = this.#p.copy(position);
+    p.y += 0.12;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random();
+      this.#v.set(Math.sin(a) * speed, 0.35 + Math.random() * 0.4, Math.cos(a) * speed);
+      this.particles.spawn({ position: p, velocity: this.#v, color: 0xf3e2d2, life: 0.4 + Math.random() * 0.2, size: 0.34, drag: 4, soft: 1 });
+    }
+  }
+
+  update(dt, camera) {
+    this.particles.update(dt);
+    this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
+    for (const ring of this.rings) {
+      const d = ring.userData;
+      if (d.life <= 0) {
+        ring.visible = false;
+        continue;
+      }
+      d.life -= dt;
+      const t = 1 - Math.max(0, d.life) / d.max;
+      ring.visible = true;
+      ring.scale.setScalar(d.size * (0.25 + 0.75 * (1 - (1 - t) ** 3)));
+      ring.material.opacity = (1 - t) * 0.9;
+      if (!d.flat) ring.quaternion.copy(camera.quaternion);
+    }
+  }
+
+  dispose() {
+    this.particles.dispose();
+    this.slashes.forEach((s) => s.dispose());
+    for (const ring of this.rings) {
+      ring.removeFromParent();
+      ring.geometry.dispose();
+      ring.material.dispose();
+    }
+  }
+}

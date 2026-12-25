@@ -1,0 +1,91 @@
+:root {
+  --paper: #fff5e8;
+  --ink: #26161f;
+  --red: #d13b2e;
+  --teal: #2f7d84;
+  --gold: #ffcf8a;
+  font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  color: var(--paper);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #c79d9a; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+[hidden] { display: none !important; }
+button { font: inherit; }
+
+/* 全螢幕畫面 */
+.screen { position: absolute; inset: 0; pointer-events: auto; display: flex; overflow-y: auto; }
+.screen h1, .screen h2 { margin: 0; font-weight: 900; line-height: 1.05; }
+.btn {
+  display: block; width: 100%; min-height: 48px; padding: 10px 26px; border: 0; cursor: pointer; text-align: left;
+  color: var(--ink); background: var(--paper); font-size: 17px; font-weight: 700;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: transform 0.14s, background 0.14s;
+}
+.btn:hover { transform: translateX(8px); background: #fff; }
+.btn:focus-visible { background: var(--gold); }
+.btn.primary { background: var(--red); color: #fff; font-size: 20px; min-height: 58px; }
+.btn.primary:hover, .btn.primary:focus-visible { background: #e8503f; }
+.stack { display: grid; gap: 10px; width: min(300px, 100%); }
+
+.menu { align-items: center; background: linear-gradient(90deg, rgb(38 22 31 / 0.82) 0, rgb(38 22 31 / 0.62) 32%, transparent 62%); }
+.menu .panel { padding: 32px clamp(24px, 7vw, 110px); display: grid; gap: 26px; max-width: 620px; }
+.menu h1 { font-size: clamp(48px, 7vw, 92px); }
+.menu p { margin: 0; max-width: 24em; font-size: 17px; line-height: 1.7; }
+
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 0; align-items: center; font-size: 15px; }
+.keys dt { display: flex; gap: 4px; justify-content: flex-end; }
+.keys dd { margin: 0; }
+kbd {
+  font: 700 13px/1 inherit; font-family: inherit; min-width: 26px; padding: 6px 7px; text-align: center;
+  color: var(--ink); background: var(--paper); border-radius: 4px; box-shadow: 0 2px 0 #b99a86;
+}
+
+.dialog { align-items: center; justify-content: center; background: rgb(38 22 31 / 0.66); padding: 24px; }
+.dialog .panel { display: flex; flex-wrap: wrap; gap: 28px 56px; align-items: flex-start; margin: auto; }
+.dialog h2 { font-size: 44px; flex-basis: 100%; }
+.dialog label { display: grid; gap: 8px; margin-top: 20px; font-size: 15px; }
+input[type='range'] { accent-color: var(--red); width: 100%; height: 24px; }
+
+.result { align-items: flex-end; background: linear-gradient(0deg, rgb(38 22 31 / 0.9) 0, rgb(38 22 31 / 0.55) 45%, transparent 85%); }
+.result .panel { width: 100%; display: flex; flex-wrap: wrap; gap: 28px 64px; align-items: flex-end; padding: 32px clamp(24px, 6vw, 96px) 48px; }
+.result h2 { font-size: clamp(64px, 11vw, 150px); }
+.result[data-outcome='defeat'] h2 { color: #b9c3e6; }
+.result h2 small { display: block; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.stats { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 28px; margin: 0; font-size: 16px; flex: 1; justify-content: start; }
+.stats dt { opacity: 0.8; }
+.stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.loading { align-items: center; justify-content: center; background: var(--ink); font-size: 18px; }
+.error { align-items: center; justify-content: center; background: var(--ink); padding: 32px; line-height: 1.7; }
+
+/* 戰鬥 HUD */
+.hud { position: absolute; inset: 0; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.hud kbd { -webkit-text-stroke: 0; }
+.bar { position: relative; height: 14px; background: rgb(38 22 31 / 0.72); transform: skewX(-24deg); overflow: hidden; box-shadow: 0 0 0 2px rgb(255 245 232 / 0.85); }
+.bar i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.bar .ghost { background: #fff; transition: transform 0.45s 0.22s ease-out; }
+.bar .fill { background: var(--fill); transition: transform 0.08s; }
+.enemy { position: absolute; top: 26px; left: 50%; width: min(540px, 62vw); transform: translateX(-50%); }
+.enemy .row, .player .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-weight: 700; font-size: 18px; }
+.enemy .row span + span, .player .row span + span { font-size: 15px; font-variant-numeric: tabular-nums; }
+.enemy { --fill: linear-gradient(#93a7ff, #4d5fd0); }
+.player { position: absolute; left: clamp(20px, 4vw, 56px); bottom: 38px; width: min(380px, 46vw); --fill: linear-gradient(#ff8a5c, #cf3a2e); }
+.player .bar { height: 18px; }
+.player.low .bar { animation: pulse 0.7s infinite alternate; }
+@keyframes pulse { to { box-shadow: 0 0 0 2px #ff5a45, 0 0 18px #ff5a45; } }
+.dodge { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; font-weight: 700; }
+.dodge .bar { width: 120px; height: 8px; --fill: #a8ecff; }
+.dodge.ready .fill { background: #e9fbff; }
+.reticle { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px; will-change: transform; }
+.reticle::before { content: ''; position: absolute; inset: 9px; border: 3px solid #fff; rotate: 45deg; box-shadow: 0 0 8px rgb(209 59 46 / 0.9), inset 0 0 6px rgb(209 59 46 / 0.7); clip-path: polygon(0 0, 34% 0, 34% 34%, 66% 34%, 66% 0, 100% 0, 100% 34%, 66% 34%, 66% 66%, 100% 66%, 100% 100%, 66% 100%, 66% 66%, 34% 66%, 34% 100%, 0 100%, 0 66%, 34% 66%, 34% 34%, 0 34%); }
+.notice { position: absolute; left: 50%; top: 27%; translate: -50% 0; font-size: 26px; font-weight: 900; opacity: 0; }
+.notice.show { animation: notice 1.1s ease-out; }
+@keyframes notice { 0% { opacity: 0; transform: translateY(10px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.hint { position: absolute; right: clamp(20px, 4vw, 56px); bottom: 38px; font-size: 14px; }
+.hint .keys { font-size: 14px; font-weight: 700; }
+.number { position: absolute; left: 0; top: 0; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.number.taken { color: #ff8d7a; }
+
+@media (max-width: 720px), (max-height: 520px) { .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, .bar i { transition: none; } .player.low .bar { animation: none; } }

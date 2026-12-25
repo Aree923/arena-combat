@@ -1,0 +1,49 @@
+import { DIFFICULTY } from '../ai/difficultyProfiles.js';
+import { BattleSimulation } from '../combat/BattleSimulation.js';
+import { LockOnSystem } from '../combat/LockOnSystem.js';
+import { AIController } from '../controllers/AIController.js';
+import { PlayerController } from '../controllers/PlayerController.js';
+import { VFXManager } from '../effects/VFXManager.js';
+import { CharacterView } from '../entities/CharacterView.js';
+
+/**
+ * 一場戰鬥的組裝與生命週期：模擬、控制器、角色畫面與特效。
+ * 重新開始＝dispose 後建立新的 session，因此不可能殘留上一場的狀態。
+ */
+export class BattleSession {
+  constructor({ scene, input, camera, playerConfig, enemyConfig }) {
+    this.simulation = new BattleSimulation({ playerConfig, enemyConfig });
+    const { events, player, enemy } = this.simulation;
+    this.views = [player, enemy].map((c) => new CharacterView(c, scene));
+    this.vfx = new VFXManager(scene, events, this.views);
+    this.lockOn = new LockOnSystem(player, () => [enemy]);
+    this.input = input;
+    this.cameraController = camera;
+    events.on('landed', ({ character }) => this.views.find((v) => v.character === character).animation.notifyLanded());
+  }
+
+  /** 啟動操作與 AI。啟動前角色只會待機（用於主選單背景）。 */
+  start() {
+    const { player, enemy } = this.simulation;
+    this.simulation.controllers.push(
+      new PlayerController({
+        character: player,
+        input: this.input,
+        lockOn: this.lockOn,
+        getCameraYaw: () => this.cameraController.yaw,
+      }),
+      (this.ai = new AIController({ character: enemy, target: player, profile: DIFFICULTY.baseline })),
+    );
+    this.lockOn.acquireNearest();
+  }
+
+  updateViews(dt, alpha) {
+    for (const view of this.views) view.update(dt, alpha);
+  }
+
+  dispose() {
+    this.vfx.dispose();
+    for (const view of this.views) view.dispose();
+    this.simulation.dispose();
+  }
+}
