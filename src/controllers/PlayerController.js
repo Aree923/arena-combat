@@ -56,7 +56,7 @@ export class PlayerController {
     if (this.input.consume(action)) this.#buffer[action] = BUFFER;
     character.command[action] = this.#buffer[action] > 0;
     this.#buffer[action] = Math.max(0, this.#buffer[action] - dt);
-    const ready = action === 'dodge' ? character.canDodge : character.canAct;
+    const ready = { attack: character.canAttack, dodge: character.canDodge, jump: character.canAct }[action];
     if (ready) this.#buffer[action] = 0; // 本步就會被執行，不可重複觸發
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DODGE } from '../config/balanceConfig.js';
+import { DODGE, POISE } from '../config/balanceConfig.js';
 import { el, keyList } from './dom.js';
 
 const NUMBER_POOL = 12;
@@ -24,12 +24,15 @@ function createVitals(className) {
   const name = el('span');
   const hp = el('span');
   const bar = createBar();
-  const root = el('div', { class: className }, el('div', { class: 'row' }, name, hp), bar.root);
+  const poise = createBar();
+  poise.root.classList.add('poise');
+  const root = el('div', { class: className }, el('div', { class: 'row' }, name, hp), bar.root, poise.root);
   let shown = null;
   return {
     root,
     name,
     update(character) {
+      poise.set(Math.round((character.poise / POISE.max) * 50) / 50);
       if (character.hp === shown) return;
       shown = character.hp;
       hp.textContent = `${shown} / ${character.stats.maxHp}`;
@@ -71,7 +74,8 @@ export class HUD {
       n.life = 0;
       n.node.hidden = true;
     }
-    events.on('hit', ({ target, damage }) => this.#showNumber(target, damage, target === player));
+    events.on('hit', ({ target, damage, attack }) => this.#showNumber(target, damage, target === player, attack.reaction === 'knockback'));
+    events.on('staggered', ({ target }) => this.announce(target === player ? '架勢崩潰' : '破防'));
     events.on('evaded', ({ target }) => target === player && this.announce('閃避成功'));
   }
 
@@ -82,14 +86,14 @@ export class HUD {
     this.notice.classList.add('show');
   }
 
-  #showNumber(target, damage, taken) {
+  #showNumber(target, damage, taken, big) {
     const n = this.numbers[this.#nextNumber];
     this.#nextNumber = (this.#nextNumber + 1) % NUMBER_POOL;
     n.life = NUMBER_LIFE;
     n.drift = (Math.random() - 0.5) * 60;
     n.position.copy(target.position).setY(target.position.y + 1.65);
     n.node.textContent = String(damage);
-    n.node.className = taken ? 'number taken' : 'number';
+    n.node.className = `number${taken ? ' taken' : ''}${big ? ' big' : ''}`;
   }
 
   /** @returns {{x:number,y:number}|null} 螢幕座標；在鏡頭後方時為 null */

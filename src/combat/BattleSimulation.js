@@ -1,4 +1,4 @@
-import { HIT_STOP } from '../config/balanceConfig.js';
+import { HIT_REACTIONS } from '../config/balanceConfig.js';
 import { ARENA } from '../config/gameConfig.js';
 import { EventBus } from '../core/EventBus.js';
 import { Character } from '../entities/Character.js';
@@ -34,8 +34,8 @@ export class BattleSimulation {
   }
 
   #listen() {
-    this.events.on('hit', ({ attacker, damage }) => {
-      this.hitStop = HIT_STOP.duration;
+    this.events.on('hit', ({ attacker, damage, attack }) => {
+      this.hitStop = HIT_REACTIONS[attack.reaction].hitStop;
       if (attacker === this.player) {
         this.report.damageDealt += damage;
         this.report.hits += 1;

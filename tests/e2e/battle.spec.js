@@ -43,11 +43,17 @@ async function fightUntilResult(page) {
   await page.keyboard.up('KeyW');
 }
 
-test('從主選單進入戰鬥，擊敗 AI，看到結算並重新開始', async ({ page }) => {
+test('從主選單進入戰鬥，以三段連擊擊敗 AI，看到結算並重新開始', async ({ page }) => {
   await start(page);
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
   expect((await read(page)).locked).toBe(true);
+  await page.evaluate(() => {
+    window.__used = new Set();
+    const { events, player } = window.__arena.session.simulation;
+    events.on('attackStarted', ({ character, attack }) => character === player && window.__used.add(attack.def.id));
+  });
   await fightUntilResult(page);
+  expect(await page.evaluate(() => [...window.__used].sort())).toEqual(['sword_1', 'sword_2', 'sword_3']);
   const end = await read(page);
   expect(end.flow).toBe('VICTORY');
   expect(end.enemy.hp).toBe(0);

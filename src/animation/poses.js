@@ -27,6 +27,19 @@ export const STANCE = {
 /** 以 STANCE 為底覆寫部分骨骼 */
 const pose = (overrides) => ({ ...STANCE, ...overrides });
 
+const LAND_POSE_BASE = {
+  at: [0, -0.25, 0],
+  hips: [0.3, 0, 0],
+  spine: [0.2, 0, 0],
+  thighL: [-1.25, 0.1, 0.12],
+  shinL: [1.45, 0, 0],
+  footL: [-0.45, 0, 0],
+  thighR: [-0.75, -0.1, -0.12],
+  shinR: [1.35, 0, 0],
+  footR: [-0.9, 0, 0],
+  handR: [0.35, 0.25, 0],
+};
+
 export const ATTACK1 = {
   windup: pose({
     at: [0, -0.08, -0.06],
@@ -85,6 +98,91 @@ export const ATTACK1 = {
   }),
 };
 
+/** 第二段：由左向右反手橫斬 */
+export const ATTACK2 = {
+  windup: pose({
+    ...ATTACK1.finish,
+    at: [0, -0.13, 0.04],
+    hips: [0.12, 0.55, 0],
+    chest: [0.1, 0.6, 0],
+    armR: [-1.35, 1.35, 0],
+    foreR: [-1.0, 0, 0],
+    handR: [0.9, 0.2, 0],
+  }),
+  contact: pose({
+    ...ATTACK1.contact,
+    hips: [0.14, 0.1, 0],
+    chest: [0.08, 0, 0],
+    armL: [0.5, 0, 0.7],
+  }),
+  finish: pose({
+    ...ATTACK1.contact,
+    at: [0, -0.14, 0.12],
+    hips: [0.12, -0.45, 0],
+    spine: [0.1, -0.25, 0],
+    chest: [0.02, -0.4, 0],
+    neck: [-0.05, 0.45, 0],
+    head: [-0.05, 0.5, 0],
+    armR: [-1.3, -1.35, 0],
+    foreR: [-0.15, 0, 0],
+    handR: [1.35, 0, 0],
+    armL: [-0.5, 0, 0.75],
+    foreL: [-0.6, 0, 0],
+  }),
+};
+
+/** 第三段：舉劍過頭後下劈 */
+export const ATTACK3 = {
+  windup: pose({
+    at: [0, 0.01, -0.08],
+    hips: [-0.1, -0.25, 0],
+    spine: [-0.18, -0.05, 0],
+    chest: [-0.22, -0.05, 0],
+    neck: [0.2, 0.15, 0],
+    head: [0.15, 0.15, 0],
+    armR: [-2.75, 0.1, 0.12],
+    foreR: [-0.75, 0, 0],
+    handR: [0.1, 0, 0],
+    armL: [-2.6, -0.1, -0.12],
+    foreL: [-0.9, 0, 0],
+    thighL: [-0.85, 0, 0.05],
+    shinL: [1.0, 0, 0],
+    thighR: [0.12, 0, -0.08],
+    shinR: [0.1, 0, 0],
+    footR: [-0.1, 0, 0],
+  }),
+  contact: pose({
+    ...ATTACK1.contact,
+    hips: [0.25, 0, 0],
+    chest: [0.18, 0.05, 0],
+    armR: [-1.5, 0.15, 0.05],
+    foreR: [-0.1, 0, 0],
+    handR: [1.3, 0, 0],
+    armL: [-1.4, -0.1, -0.15],
+    foreL: [-0.4, 0, 0],
+  }),
+  finish: pose({
+    ...ATTACK1.finish,
+    at: [0, -0.27, 0.18],
+    hips: [0.42, 0, 0],
+    spine: [0.28, 0, 0],
+    chest: [0.22, 0.05, 0],
+    neck: [-0.35, 0, 0],
+    head: [-0.35, 0, 0],
+    armR: [-1.0, 0.2, 0.1],
+    foreR: [-0.15, 0, 0],
+    handR: [0.75, 0, 0],
+    armL: [-0.75, 0, 0.1],
+    foreL: [-0.5, 0, 0],
+    thighL: [-1.6, 0, 0.05],
+    shinL: [1.25, 0, 0],
+    footL: [-0.1, 0, 0],
+    thighR: [0.35, 0, -0.08],
+    shinR: [0.65, 0, 0],
+    footR: [-0.3, 0, 0],
+  }),
+};
+
 export const DODGE_POSE = pose({
   at: [0, -0.26, 0],
   hips: [0.55, 0, 0],
@@ -124,6 +222,62 @@ export const HIT_POSE = pose({
   footR: [-0.4, 0, 0],
 });
 
+export const HEAVY_HIT_POSE = pose({
+  ...HIT_POSE,
+  at: [0, -0.2, -0.08],
+  spine: [-0.1, 0.4, 0.15],
+  chest: [-0.12, 0.55, 0.12],
+  head: [0.1, 0.45, 0.2],
+  armL: [0.3, 0, 1.0],
+  thighL: [-0.75, 0, 0.12],
+  shinL: [1.15, 0, 0],
+});
+
+/** 被擊飛：身體後仰、雙腳離地滑行 */
+export const LAUNCHED_POSE = pose({
+  ...HIT_POSE,
+  at: [0, -0.18, -0.1],
+  hips: [-0.55, 0, 0],
+  spine: [0.3, 0, 0],
+  chest: [0.25, 0, 0],
+  head: [0.4, 0, 0],
+  armR: [-1.3, 0, -0.5],
+  armL: [-1.35, 0, 0.5],
+  thighL: [-0.7, 0, 0.1],
+  shinL: [0.35, 0, 0],
+  thighR: [-0.35, 0, -0.1],
+  shinR: [0.4, 0, 0],
+  footR: [0.2, 0, 0],
+});
+
+/** 滑行後低身煞住 */
+export const SKID_POSE = pose({
+  ...LAND_POSE_BASE,
+  armL: [-0.75, 0, 0.35],
+  foreL: [-0.2, 0, 0],
+});
+
+/** 破防：失去架勢，劍尖垂地 */
+export const DAZED_POSE = pose({
+  at: [0, -0.2, 0],
+  hips: [0.2, -0.1, 0],
+  spine: [0.32, 0, 0.06],
+  chest: [0.28, 0, 0.05],
+  neck: [0.2, 0, 0],
+  head: [0.35, 0, 0.12],
+  armR: [-0.35, 0, -0.12],
+  foreR: [-0.15, 0, 0],
+  handR: [0.75, 0, 0],
+  armL: [-0.45, 0, 0.1],
+  foreL: [-0.2, 0, 0],
+  thighL: [-0.95, 0, 0.18],
+  shinL: [1.05, 0, 0],
+  footL: [-0.3, 0, 0],
+  thighR: [-0.45, 0, -0.2],
+  shinR: [1.0, 0, 0],
+  footR: [-0.75, 0, 0],
+});
+
 export const JUMP_POSE = pose({
   at: [0, 0.02, 0],
   hips: [0.08, 0, 0],
@@ -152,18 +306,7 @@ export const FALL_POSE = pose({
   footR: [0.4, 0, 0],
 });
 
-export const LAND_POSE = pose({
-  at: [0, -0.25, 0],
-  hips: [0.3, 0, 0],
-  spine: [0.2, 0, 0],
-  thighL: [-1.25, 0.1, 0.12],
-  shinL: [1.45, 0, 0],
-  footL: [-0.45, 0, 0],
-  thighR: [-0.75, -0.1, -0.12],
-  shinR: [1.35, 0, 0],
-  footR: [-0.9, 0, 0],
-  handR: [0.35, 0.25, 0],
-});
+export const LAND_POSE = pose(LAND_POSE_BASE);
 
 export const KNEEL_POSE = pose({
   at: [0, -0.43, 0],

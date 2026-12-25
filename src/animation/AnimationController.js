@@ -49,7 +49,9 @@ export class AnimationController {
       case C.DODGING:
         return { name: 'dodge', time: state.time, fade: 35 };
       case C.HIT:
-        return { name: 'hit', time: state.time, fade: 45 };
+        return { name: `hit_${this.character.reaction}`, time: state.time, fade: 45 };
+      case C.STUNNED:
+        return { name: 'stunned', time: state.time, fade: 30 };
       case C.DEFEATED:
         return { name: 'defeated', time: state.time, fade: 20 };
       case C.JUMPING:

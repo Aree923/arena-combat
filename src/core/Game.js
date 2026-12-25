@@ -66,7 +66,10 @@ export class Game {
     this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
     this.#createSession();
     const { simulation } = this.session;
-    simulation.events.on('hit', ({ target }) => this.camera.shake(target === simulation.player ? 0.09 : 0.05));
+    simulation.events.on('hit', ({ target, attack }) => {
+      const heavy = attack.reaction === 'knockback' ? 2 : 1;
+      this.camera.shake((target === simulation.player ? 0.09 : 0.05) * heavy);
+    });
     this.ui.hud.bind(this.session);
     this.session.start();
     this.camera.snap(simulation.player.position, simulation.enemy.position);

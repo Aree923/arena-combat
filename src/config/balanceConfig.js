@@ -28,10 +28,21 @@ export const DODGE = Object.freeze({
   cooldown: 0.9, // 從閃避開始起算
 });
 
-export const HIT_REACTION = Object.freeze({
-  duration: 0.34,
-  knockbackDamping: 9,
+/**
+ * 受擊反應。duration 為無法行動的時間；damping 越小滑行越遠；
+ * hitStop 為命中停頓；protection 為恢復後不可被命中的時間，避免無限連段。
+ */
+export const HIT_REACTIONS = Object.freeze({
+  light: Object.freeze({ duration: 0.42, damping: 9, hitStop: 0.05, protection: 0 }),
+  heavy: Object.freeze({ duration: 0.62, damping: 9, hitStop: 0.065, protection: 0 }),
+  knockback: Object.freeze({ duration: 0.85, damping: 4.5, hitStop: 0.11, protection: 0.4 }),
 });
 
-/** 命中時的短暫停頓（只影響模擬時間，雙方一致）。 */
-export const HIT_STOP = Object.freeze({ duration: 0.055 });
+/** 韌性：被削到 0 時破防，進入較長的硬直。一段時間沒受擊會開始回復。 */
+export const POISE = Object.freeze({
+  max: 100,
+  regenDelay: 2.5,
+  regenPerSecond: 25,
+  staggerDuration: 1.3,
+  protection: 0.4,
+});

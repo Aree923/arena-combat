@@ -25,6 +25,12 @@ export class AIController {
     return lerp(lo, hi, this.random());
   }
 
+  #rollComboLength() {
+    let roll = this.random();
+    const index = this.profile.comboLength.findIndex((chance) => (roll -= chance) < 0);
+    return index < 0 ? this.profile.comboLength.length : index + 1;
+  }
+
   #createStates() {
     const { profile, character } = this;
     const attackRange = character.weapon.preferredRange;
@@ -46,9 +52,16 @@ export class AIController {
         },
       },
       [A.ATTACK]: {
+        enter: () => {
+          this.didAttack = false;
+          this.comboGoal = this.#rollComboLength();
+        },
         update: () => {
           if (character.attack) {
             this.didAttack = true;
+            // comboIndex 為下一段的索引；0 代表已打完最後一段
+            const { comboIndex } = character;
+            character.command.attack = comboIndex > 0 && comboIndex < this.comboGoal && this.distance < attackRange * 1.6;
             return undefined;
           }
           if (this.didAttack) {
@@ -78,6 +91,9 @@ export class AIController {
           if (character.state.is(C.HIT)) return undefined;
           return this.random() < profile.counterChance ? A.ATTACK : A.MAINTAIN;
         },
+      },
+      [A.STUNNED]: {
+        update: () => (character.state.is(C.STUNNED) ? undefined : A.MAINTAIN),
       },
       [A.DEFEATED]: {},
     };
@@ -109,9 +125,8 @@ export class AIController {
       return;
     }
     if (character.state.is(C.HIT)) {
-      this.didAttack = false;
       machine.change(A.HIT);
-    }
+    } else if (character.state.is(C.STUNNED)) machine.change(A.STUNNED);
 
     this.distance = horizontalDistance(character.position, target.position);
     if (this.distance > 0.2) {

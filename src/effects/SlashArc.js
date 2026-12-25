@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SWING } from '../weapons/weaponDefinitions.js';
 
 const FADE = 0.16;
 
@@ -7,6 +8,17 @@ const FADE = 0.16;
  * 因此玩家看到的刀光就是實際的判定範圍。
  */
 export class SlashArc {
+  /** 刀光上一點的區域座標；t 為揮砍進度，r 為半徑 */
+  static point(def, t, r) {
+    if (def.swing === SWING.OVERHEAD) {
+      const angle = 1.7 - t * 2.7; // 由頭頂後方劈至前下方
+      return [0, Math.sin(angle) * r * 0.85, Math.cos(angle) * r];
+    }
+    const side = def.swing === SWING.LEFT_TO_RIGHT ? -1 : 1;
+    const angle = (t - 0.5) * def.arc * side;
+    return [Math.sin(angle) * r, (0.5 - t) * (r / def.range), Math.cos(angle) * r];
+  }
+
   constructor(scene, color) {
     this.uniforms = {
       head: { value: 0 },
@@ -52,9 +64,8 @@ export class SlashArc {
       const index = [];
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        const angle = (0.5 - t) * -def.arc; // 由右向左揮
         for (const [k, r] of [[0, 0.5], [1, def.range]]) {
-          position.push(Math.sin(angle) * r, (0.5 - t) * 1.0 * (r / def.range), Math.cos(angle) * r);
+          position.push(...SlashArc.point(def, t, r));
           uv.push(t, k);
         }
         if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);

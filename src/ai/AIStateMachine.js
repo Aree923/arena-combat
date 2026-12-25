@@ -4,8 +4,9 @@ export const AI_STATE = Object.freeze({
   MAINTAIN: 'MaintainDistance',
   ATTACK: 'Attack',
   HIT: 'Hit',
+  STUNNED: 'Stunned',
   DEFEATED: 'Defeated',
-  // Dodge / Skill / Retreat / Stunned 於 Milestone 2–4 加入
+  // Dodge / Skill / Retreat 於 Milestone 3–4 加入
 });
 
 /** 通用狀態機：每個狀態提供 enter / update，update 回傳下一個狀態或 undefined。 */

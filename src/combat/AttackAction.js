@@ -29,6 +29,12 @@ export class AttackAction {
     return ATTACK_PHASE.DONE;
   }
 
+  /** 是否已進入可接續下一段的後搖時間 */
+  get canChain() {
+    const { windup, active, chainAfter } = this.def;
+    return chainAfter !== null && this.elapsed >= windup + active + chainAfter;
+  }
+
   tick(dt) {
     this.previous = this.elapsed;
     this.elapsed += dt * this.speed;

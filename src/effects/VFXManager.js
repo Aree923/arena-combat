@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SWING } from '../weapons/weaponDefinitions.js';
 import { ParticlePool } from './ParticleEffects.js';
 import { SlashArc } from './SlashArc.js';
 
@@ -18,6 +19,7 @@ export class VFXManager {
     this.nextRing = 0;
     events.on('hit', (e) => this.#onHit(e));
     events.on('evaded', ({ target }) => this.#onEvaded(target));
+    events.on('staggered', ({ target }) => this.#onStaggered(target));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
     events.on('jumped', ({ character }) => this.#dust(character.position, 6, 1.2));
     events.on('landed', ({ character }) => this.#dust(character.position, 10, 2));
@@ -44,21 +46,35 @@ export class VFXManager {
     if (flat) ring.rotation.set(-Math.PI / 2, 0, 0);
   }
 
-  #onHit({ attacker, target, direction }) {
+  #onHit({ attacker, target, direction, attack }) {
+    const heavy = attack.reaction === 'knockback';
     this.views.find((v) => v.character === target)?.flash();
     const color = attacker.config.appearance.glow;
     const p = this.#p.set(target.position.x - direction.x * 0.25, target.position.y + 1.1, target.position.z - direction.z * 0.25);
-    this.#ring(p, 0xfff1d6, { size: 0.85, life: 0.22 });
-    this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xfffbef, life: 0.08, size: 0.8 });
-    // 火花沿揮砍切線（攻擊者的左側）噴出
-    for (let i = 0; i < 26; i++) {
-      const along = 2 + Math.random() * 7;
+    this.#ring(p, 0xfff1d6, { size: heavy ? 1.5 : 0.85, life: heavy ? 0.32 : 0.22 });
+    this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xfffbef, life: 0.08, size: heavy ? 1.3 : 0.8 });
+    if (heavy) this.#dust(target.position, 12, 3);
+    const p2 = this.#p.set(target.position.x - direction.x * 0.25, target.position.y + 1.1, target.position.z - direction.z * 0.25);
+    const tangent = attack.swing === SWING.LEFT_TO_RIGHT ? -1 : 1;
+    // 火花沿揮砍切線噴出；下劈則向兩側炸開
+    for (let i = 0; i < (heavy ? 44 : 26); i++) {
+      const along = heavy ? (Math.random() - 0.5) * 12 : (2 + Math.random() * 7) * tangent;
       this.#v.set(
         direction.z * along + direction.x * (Math.random() * 5) + (Math.random() - 0.5) * 5,
         (Math.random() - 0.3) * 6,
         -direction.x * along + direction.z * (Math.random() * 5) + (Math.random() - 0.5) * 5,
       );
-      this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? color : 0xfff0c8, life: 0.18 + Math.random() * 0.3, size: 0.028 + Math.random() * 0.03, drag: 5, gravity: 9, stretch: 1.6 });
+      this.particles.spawn({ position: p2, velocity: this.#v, color: i % 3 ? color : 0xfff0c8, life: 0.18 + Math.random() * 0.3, size: 0.028 + Math.random() * 0.03, drag: 5, gravity: 9, stretch: 1.6 });
+    }
+  }
+
+  #onStaggered(target) {
+    const p = this.#p.copy(target.position);
+    p.y += 1.2;
+    this.#ring(p, 0xffd36b, { size: 1.9, life: 0.45 });
+    for (let i = 0; i < 24; i++) {
+      this.#v.set((Math.random() - 0.5) * 9, Math.random() * 6, (Math.random() - 0.5) * 9);
+      this.particles.spawn({ position: p, velocity: this.#v, color: 0xffd36b, life: 0.55, size: 0.07, gravity: 8, stretch: 0.8 });
     }
   }
 

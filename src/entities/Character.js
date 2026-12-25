@@ -1,6 +1,7 @@
-import { DODGE, HIT_REACTION, MOVEMENT } from '../config/balanceConfig.js';
+import { DODGE, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
 import { PHYSICS } from '../config/gameConfig.js';
 import { AttackAction, ATTACK_PHASE } from '../combat/AttackAction.js';
+import { CooldownManager } from '../combat/CooldownManager.js';
 import { COMBAT_STATE as C, CombatStateMachine } from '../combat/CombatState.js';
 import { clamp, turnTowards, yawOf } from '../core/math.js';
 import { getWeapon } from '../weapons/weaponDefinitions.js';
@@ -32,12 +33,29 @@ export class Character {
     this.hp = this.stats.maxHp;
     /** @type {AttackAction|null} */
     this.attack = null;
-    this.dodgeCooldown = 0;
+    this.cooldowns = new CooldownManager();
+    /** 下一次攻擊是連段的第幾段 */
+    this.comboIndex = 0;
+    this.comboTimer = 0;
+    /** 目前的受擊反應名稱 */
+    this.reaction = 'light';
+    this.protection = 0;
+    this.poise = POISE.max;
+    this.poiseDelay = 0;
     this.dodgeDirection = { x: 0, z: 1 };
   }
 
   get isAlive() {
     return !this.state.is(C.DEFEATED);
+  }
+
+  get dodgeCooldown() {
+    return this.cooldowns.remaining('dodge');
+  }
+
+  /** 被擊退或破防後的恢復保護（與閃避無敵分開計算） */
+  get isProtected() {
+    return this.protection > 0;
   }
 
   get isInvulnerable() {
@@ -53,9 +71,14 @@ export class Character {
     return this.grounded && this.state.is(C.IDLE, C.MOVING);
   }
 
+  /** 可以起手，或正處於可接續下一段的後搖 */
+  get canAttack() {
+    return this.canAct || (this.grounded && !!this.attack?.canChain);
+  }
+
   get canDodge() {
     const cancellable = this.state.is(C.ATTACKING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
-    return this.grounded && this.dodgeCooldown <= 0 && (this.canAct || cancellable);
+    return this.grounded && this.cooldowns.isReady('dodge') && (this.canAct || cancellable);
   }
 
   /** 每步更新：先處理指令，再推進狀態，最後計算期望速度。 */
@@ -65,7 +88,7 @@ export class Character {
     this.previousPosition.z = this.position.z;
     this.previousYaw = this.yaw;
 
-    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+    this.#tickTimers(dt);
     this.state.tick(dt);
     if (this.isAlive) this.#handleActions();
     this.#updateState(dt);
@@ -74,29 +97,49 @@ export class Character {
     this.velocity.y -= PHYSICS.gravity * dt;
   }
 
+  #tickTimers(dt) {
+    this.cooldowns.tick(dt);
+    this.protection = Math.max(0, this.protection - dt);
+    if (!this.attack) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) this.comboIndex = 0;
+    }
+    this.poiseDelay = Math.max(0, this.poiseDelay - dt);
+    if (this.poiseDelay === 0) this.poise = Math.min(POISE.max, this.poise + POISE.regenPerSecond * dt);
+  }
+
+  #resetCombo() {
+    this.comboIndex = 0;
+    this.comboTimer = 0;
+  }
+
   #handleActions() {
     const { command } = this;
     if (command.dodge && this.canDodge) this.#startDodge();
     else if (command.jump && this.canAct) this.#startJump();
-    else if (command.attack && this.canAct) this.#startAttack();
+    else if (command.attack && this.canAttack) this.#startAttack();
   }
 
   #startAttack() {
     if (!this.state.change(C.ATTACKING)) return;
-    this.attack = new AttackAction(this.weapon.attacks[0], this.stats.attackSpeed);
+    const { attacks, comboWindow } = this.weapon;
+    this.attack = new AttackAction(attacks[this.comboIndex], this.stats.attackSpeed);
+    this.comboIndex = (this.comboIndex + 1) % attacks.length;
+    this.comboTimer = comboWindow;
     this.events.emit('attackStarted', { character: this, attack: this.attack });
   }
 
   #startDodge() {
     if (!this.state.change(C.DODGING)) return;
     this.attack = null;
+    this.#resetCombo();
     const { moveX, moveZ } = this.command;
     const length = Math.hypot(moveX, moveZ);
     const forward = this.forward;
     // 沒有方向輸入時向後閃避
     this.dodgeDirection =
       length > 0.01 ? { x: moveX / length, z: moveZ / length } : { x: -forward.x, z: -forward.z };
-    this.dodgeCooldown = DODGE.cooldown;
+    this.cooldowns.start('dodge', DODGE.cooldown);
     this.events.emit('dodged', { character: this });
   }
 
@@ -117,7 +160,11 @@ export class Character {
       }
     } else if (state.is(C.DODGING) && state.time >= DODGE.duration) {
       state.change(C.IDLE);
-    } else if (state.is(C.HIT) && state.time >= HIT_REACTION.duration) {
+    } else if (state.is(C.HIT) && state.time >= HIT_REACTIONS[this.reaction].duration) {
+      this.protection = HIT_REACTIONS[this.reaction].protection;
+      state.change(C.IDLE);
+    } else if (state.is(C.STUNNED) && state.time >= POISE.staggerDuration) {
+      this.protection = POISE.protection;
       state.change(C.IDLE);
     }
 
@@ -152,7 +199,7 @@ export class Character {
       return;
     }
     if (state.is(C.HIT, C.STUNNED, C.DEFEATED)) {
-      const keep = Math.exp(-HIT_REACTION.knockbackDamping * dt);
+      const keep = Math.exp(-HIT_REACTIONS[this.reaction].damping * dt);
       velocity.x *= keep;
       velocity.z *= keep;
       return;
@@ -197,13 +244,35 @@ export class Character {
     }
   }
 
-  /** 只應由 CombatSystem 呼叫 */
-  receiveHit({ damage, direction, knockback }) {
-    if (!this.isAlive) return;
+  /**
+   * 只應由 CombatSystem 呼叫。
+   * @returns {boolean} 這一擊是否造成破防
+   */
+  receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
+    if (!this.isAlive) return false;
     this.hp = Math.max(0, this.hp - damage);
     this.attack = null;
+    this.#resetCombo();
+    this.reaction = reaction;
     this.velocity.x = direction.x * knockback;
     this.velocity.z = direction.z * knockback;
-    this.state.change(this.hp <= 0 ? C.DEFEATED : C.HIT);
+    if (this.hp <= 0) {
+      this.state.change(C.DEFEATED);
+      return false;
+    }
+    if (this.state.is(C.STUNNED)) {
+      // 硬直中不再累計削韌，也不會被輕攻擊提早解除；只有擊退能結束硬直
+      if (reaction === 'knockback') this.state.change(C.HIT);
+      return false;
+    }
+    this.poiseDelay = POISE.regenDelay;
+    this.poise = Math.max(0, this.poise - poise);
+    if (this.poise > 0) {
+      this.state.change(C.HIT);
+      return false;
+    }
+    this.poise = POISE.max;
+    this.state.change(C.STUNNED);
+    return true;
   }
 }

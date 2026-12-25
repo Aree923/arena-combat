@@ -23,8 +23,8 @@ describe('攻擊結算', () => {
     sim.events.on('hit', () => (hits += 1));
     run(sim, 1, tap(sim.player, { attack: true }));
     expect(hits).toBe(1);
-    expect(sim.enemy.hp).toBe(910);
-    expect(sim.report.damageDealt).toBe(90);
+    expect(sim.enemy.hp).toBe(932);
+    expect(sim.report.damageDealt).toBe(68);
   });
 
   it('前搖期間不會造成傷害', () => {
@@ -47,7 +47,7 @@ describe('攻擊結算', () => {
     run(sim, 0.12, tap(sim.player, { attack: true }));
     run(sim, 0.5, tap(sim.enemy, { attack: true }));
     expect(sim.player.hp).toBe(1000);
-    expect(sim.enemy.hp).toBe(910);
+    expect(sim.enemy.hp).toBe(932);
   });
 
   it('同一步互砍時雙方都受傷', () => {
@@ -55,8 +55,8 @@ describe('攻擊結算', () => {
       setCommand(sim.player, { attack: i === 0 });
       setCommand(sim.enemy, { attack: i === 0 });
     });
-    expect(sim.player.hp).toBe(910);
-    expect(sim.enemy.hp).toBe(910);
+    expect(sim.player.hp).toBe(932);
+    expect(sim.enemy.hp).toBe(932);
   });
 
   it('按住攻擊不能跳過後搖無限連打', () => {

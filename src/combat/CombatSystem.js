@@ -22,7 +22,7 @@ export class CombatSystem {
 
   #connects(attacker, target) {
     const { attack } = attacker;
-    if (target === attacker || !target.isAlive || attack.hitIds.has(target.id)) return false;
+    if (target === attacker || !target.isAlive || target.isProtected || attack.hitIds.has(target.id)) return false;
     if (!meleeArcHits(attacker.position, attacker.yaw, attack.def, target.position, target.body, attack.sweep)) return false;
     if (attack.def.dodgeable && target.isInvulnerable) {
       if (!attack.evadedIds.has(target.id)) {
@@ -52,8 +52,10 @@ export class CombatSystem {
             z: (target.position.z - attacker.position.z) / distance,
           }
         : attacker.forward;
-    target.receiveHit({ damage, direction, knockback: attack.def.knockback });
-    this.events.emit('hit', { attacker, target, damage, direction, attack: attack.def });
+    const { knockback, reaction, poise } = attack.def;
+    const staggered = target.receiveHit({ damage, direction, knockback, reaction, poise });
+    this.events.emit('hit', { attacker, target, damage, direction, attack: attack.def, staggered });
+    if (staggered) this.events.emit('staggered', { attacker, target });
     if (!target.isAlive) this.events.emit('defeated', { character: target, attacker });
   }
 }
