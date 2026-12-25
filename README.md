@@ -84,7 +84,8 @@ npm run test:e2e                  # 真實瀏覽器測試
 
 - [架構說明](docs/ARCHITECTURE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
-- [最新測試報告](docs/TEST_REPORT_C3.md)
+- [六名角色建模與場景測試報告（0.11.0，最新）](docs/TEST_REPORT_ART.md)
+- [六名代表角色測試報告](docs/TEST_REPORT_C3.md)
 - [姿勢歪斜修正測試報告](docs/TEST_REPORT_POSE.md)
 - [穿模修正測試報告](docs/TEST_REPORT_CLIPPING.md)
 - [賽璐璐風格測試報告](docs/TEST_REPORT_CEL.md)

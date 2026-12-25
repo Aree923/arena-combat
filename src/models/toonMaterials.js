@@ -7,6 +7,8 @@ import * as THREE from 'three';
 export const TOON_RAMPS = Object.freeze({
   body: Object.freeze([[0.5, [84, 80, 118]], [0.62, [186, 184, 206]], [1, [255, 255, 255]]]),
   // 臉：暗部只留在下顎內側，而且淺而偏暖，鼻子與臉頰不會變髒
+  // 場景：明暗差較小，角色才會從背景跳出來
+  scene: Object.freeze([[0.5, [118, 100, 138]], [0.62, [196, 180, 198]], [1, [255, 255, 255]]]),
   face: Object.freeze([[0.3, [206, 168, 166]], [0.38, [232, 208, 204]], [1, [255, 255, 255]]]),
 });
 const RAMP_WIDTH = 64;
@@ -99,6 +101,7 @@ export function createToonMaterial({ shading = 'body', rim = 0xffffff, rimStreng
 export const INK = Object.freeze({
   body: Object.freeze({ scale: 0.0088, min: 0.0042, max: 0.0115 }),
   face: Object.freeze({ scale: 0.0072, min: 0.0036, max: 0.0092 }),
+  scene: Object.freeze({ scale: 0.0034, min: 0.012, max: 0.055 }),
   weapon: Object.freeze({ scale: 0.0062, min: 0.003, max: 0.0076 }),
 });
 

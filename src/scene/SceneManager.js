@@ -16,10 +16,10 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xe9c9bd, 34, 120);
+    this.scene.fog = new THREE.Fog(0xe2ab9c, 36, 135);
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
     this.lighting = new Lighting(this.scene);
-    this.arena = new Arena(this.scene);
+    this.arena = new Arena(this.scene, this.renderer);
     this.maxRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.ratio = this.maxRatio;
     this.adaptive = true;
