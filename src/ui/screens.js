@@ -10,7 +10,7 @@ export function createMainMenu({ onStart }) {
       'div',
       { class: 'panel' },
       el('h1', {}, '雲上試煉'),
-      el('p', {}, '在浮空競技場與暮衛一對一。看準對手出劍的瞬間閃避，再趁後搖反擊。'),
+      el('p', {}, '在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；被連段時按閃避可以脫身。'),
       el('div', { class: 'stack' }, button('開始對戰', onStart, true), toggle),
       keys,
     ),

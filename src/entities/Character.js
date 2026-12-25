@@ -1,13 +1,15 @@
-import { DODGE, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
+import { DODGE, ESCAPE, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
 import { PHYSICS } from '../config/gameConfig.js';
 import { AttackAction, ATTACK_PHASE } from '../combat/AttackAction.js';
 import { CooldownManager } from '../combat/CooldownManager.js';
 import { COMBAT_STATE as C, CombatStateMachine } from '../combat/CombatState.js';
 import { clamp, turnTowards, yawOf } from '../core/math.js';
+import { SKILL_SLOTS, SkillManager } from '../skills/SkillManager.js';
+import { StatusEffects } from '../combat/StatusEffectSystem.js';
 import { getWeapon } from '../weapons/weaponDefinitions.js';
 
 /** @returns 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。 */
-export const createCommand = () => ({ moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, jump: false });
+export const createCommand = () => ({ moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, jump: false, skill1: false, skill2: false, ultimate: false });
 
 /**
  * 戰鬥角色（純模擬，不含任何渲染程式）。
@@ -34,6 +36,9 @@ export class Character {
     /** @type {AttackAction|null} */
     this.attack = null;
     this.cooldowns = new CooldownManager();
+    this.skills = new SkillManager(config.element, this.cooldowns);
+    this.status = new StatusEffects();
+    this.counterTimer = 0;
     /** 下一次攻擊是連段的第幾段 */
     this.comboIndex = 0;
     this.comboTimer = 0;
@@ -76,9 +81,27 @@ export class Character {
     return this.canAct || (this.grounded && !!this.attack?.canChain);
   }
 
+  /** 受擊中掙脫連段；使用獨立冷卻，不受一般閃避冷卻影響 */
+  get canEscape() {
+    return (
+      this.grounded &&
+      this.state.is(C.HIT) &&
+      this.reaction !== 'knockback' &&
+      this.state.time >= ESCAPE.delay &&
+      this.cooldowns.isReady('escape')
+    );
+  }
+
   get canDodge() {
-    const cancellable = this.state.is(C.ATTACKING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
+    if (this.canEscape) return true;
+    const cancellable = this.state.is(C.ATTACKING, C.CASTING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
     return this.grounded && this.cooldowns.isReady('dodge') && (this.canAct || cancellable);
+  }
+
+  /** 技能可在待機時施放，也可取消普通攻擊的後搖 */
+  canCast(slot) {
+    const cancel = this.state.is(C.ATTACKING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
+    return this.skills.isReady(slot) && (this.canAct || (this.grounded && cancel));
   }
 
   /** 每步更新：先處理指令，再推進狀態，最後計算期望速度。 */
@@ -100,6 +123,7 @@ export class Character {
   #tickTimers(dt) {
     this.cooldowns.tick(dt);
     this.protection = Math.max(0, this.protection - dt);
+    this.counterTimer = Math.max(0, this.counterTimer - dt);
     if (!this.attack) {
       this.comboTimer = Math.max(0, this.comboTimer - dt);
       if (this.comboTimer === 0) this.comboIndex = 0;
@@ -115,7 +139,9 @@ export class Character {
 
   #handleActions() {
     const { command } = this;
+    const slot = SKILL_SLOTS.findLast((s) => command[s] && this.canCast(s));
     if (command.dodge && this.canDodge) this.#startDodge();
+    else if (slot) this.#startSkill(slot);
     else if (command.jump && this.canAct) this.#startJump();
     else if (command.attack && this.canAttack) this.#startAttack();
   }
@@ -129,8 +155,20 @@ export class Character {
     this.events.emit('attackStarted', { character: this, attack: this.attack });
   }
 
+  #startSkill(slot) {
+    if (!this.state.change(C.CASTING)) return;
+    this.#resetCombo();
+    this.attack = new AttackAction(this.skills.spend(slot));
+    this.events.emit('skillStarted', { character: this, skill: this.attack.def });
+  }
+
   #startDodge() {
+    const escaping = this.canEscape;
     if (!this.state.change(C.DODGING)) return;
+    if (escaping) {
+      this.cooldowns.start('escape', ESCAPE.cooldown);
+      this.events.emit('escaped', { character: this });
+    }
     this.attack = null;
     this.#resetCombo();
     const { moveX, moveZ } = this.command;
@@ -205,8 +243,11 @@ export class Character {
       return;
     }
     if (this.attack) {
-      const { lunge, windup } = this.attack.def;
-      const speed = this.attack.phase === ATTACK_PHASE.WINDUP ? (lunge / windup) * this.attack.speed : 0;
+      const { lunge, windup, active, dash = 0 } = this.attack.def;
+      const { phase } = this.attack;
+      let speed = 0;
+      if (phase === ATTACK_PHASE.WINDUP) speed = (lunge / windup) * this.attack.speed;
+      else if (phase === ATTACK_PHASE.ACTIVE) speed = (dash / active) * this.attack.speed;
       const forward = this.forward;
       velocity.x = forward.x * speed;
       velocity.z = forward.z * speed;
@@ -251,13 +292,16 @@ export class Character {
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(0, this.hp - damage);
+    if (this.hp > 0 && this.attack?.hasArmor) return false; // 霸體：只受傷，不中斷
+    // 擊退途中被追打只受傷：若重設反應，恢復保護會失效而形成無限連段
+    if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
     this.attack = null;
     this.#resetCombo();
     this.reaction = reaction;
     this.velocity.x = direction.x * knockback;
     this.velocity.z = direction.z * knockback;
     if (this.hp <= 0) {
-      this.state.change(C.DEFEATED);
+      this.#die();
       return false;
     }
     if (this.state.is(C.STUNNED)) {
@@ -274,5 +318,17 @@ export class Character {
     this.poise = POISE.max;
     this.state.change(C.STUNNED);
     return true;
+  }
+
+  /** 持續傷害：不影響動作，但可以致死 */
+  receiveTick(damage) {
+    this.hp = Math.max(0, this.hp - damage);
+    if (this.hp <= 0) this.#die();
+  }
+
+  #die() {
+    this.attack = null;
+    this.status.clear();
+    this.state.change(C.DEFEATED);
   }
 }

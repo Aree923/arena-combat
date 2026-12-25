@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { ParticlePool } from './ParticleEffects.js';
+import { SkillVFX } from './SkillVFX.js';
 import { SlashArc } from './SlashArc.js';
 
 const RING_COUNT = 4;
@@ -11,15 +12,18 @@ export class VFXManager {
   #v = new THREE.Vector3();
 
   /** @param {import('../entities/CharacterView.js').CharacterView[]} views */
-  constructor(scene, events, views) {
+  constructor(scene, events, views, hazards) {
     this.views = views;
     this.particles = new ParticlePool(scene);
     this.slashes = views.map((v) => new SlashArc(scene, v.character.config.appearance.glow));
+    this.skills = new SkillVFX(scene, views, hazards, this.particles);
     this.rings = Array.from({ length: RING_COUNT }, () => this.#createRing(scene));
     this.nextRing = 0;
     events.on('hit', (e) => this.#onHit(e));
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
+    events.on('skillReleased', (e) => this.#onSkillReleased(e));
+    events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
     events.on('jumped', ({ character }) => this.#dust(character.position, 6, 1.2));
     events.on('landed', ({ character }) => this.#dust(character.position, 10, 2));
@@ -68,6 +72,19 @@ export class VFXManager {
     }
   }
 
+  #onSkillReleased({ character, skill }) {
+    if (!skill.radius) return;
+    const p = this.#p.copy(character.position);
+    p.y += 0.08;
+    this.#ring(p, 0xfff0c8, { flat: true, size: skill.radius * 1.15, life: 0.35 });
+    for (let i = 0; i < 60; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 6 + Math.random() * 8;
+      this.#v.set(Math.sin(a) * speed, 1 + Math.random() * 5, Math.cos(a) * speed);
+      this.particles.spawn({ position: p, velocity: this.#v, color: i % 4 ? character.config.appearance.glow : 0xffe9b8, life: 0.4 + Math.random() * 0.25, size: 0.16, drag: 4, stretch: 0.4 });
+    }
+  }
+
   #onStaggered(target) {
     const p = this.#p.copy(target.position);
     p.y += 1.2;
@@ -98,6 +115,7 @@ export class VFXManager {
   }
 
   update(dt, camera) {
+    this.skills.update(dt);
     this.particles.update(dt);
     this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
     for (const ring of this.rings) {
@@ -116,6 +134,7 @@ export class VFXManager {
   }
 
   dispose() {
+    this.skills.dispose();
     this.particles.dispose();
     this.slashes.forEach((s) => s.dispose());
     for (const ring of this.rings) {

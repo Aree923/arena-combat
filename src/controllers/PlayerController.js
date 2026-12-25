@@ -4,7 +4,7 @@ const BUFFER = 0.18; // 指令預輸入時間：在後搖末段按下攻擊也�
 
 /** 將輸入轉成角色指令。鎖定時以目標方向為前方，否則以鏡頭為前方。 */
 export class PlayerController {
-  #buffer = { attack: 0, dodge: 0, jump: 0 };
+  #buffer = { attack: 0, dodge: 0, jump: 0, skill1: 0, skill2: 0, ultimate: 0 };
   #forwardYaw = 0;
 
   /**
@@ -36,7 +36,7 @@ export class PlayerController {
     command.moveX = sin * axis.y - cos * axis.x;
     command.moveZ = cos * axis.y + sin * axis.x;
     command.faceYaw = target ? this.#forwardYaw : null;
-    for (const action of ['attack', 'dodge', 'jump']) this.#applyBuffered(action, dt);
+    for (const action of Object.keys(this.#buffer)) this.#applyBuffered(action, dt);
   }
 
   #updateForward(target) {
@@ -51,12 +51,20 @@ export class PlayerController {
     }
   }
 
+  #isReady(action) {
+    const { character } = this;
+    if (action === 'attack') return character.canAttack;
+    if (action === 'dodge') return character.canDodge;
+    if (action === 'jump') return character.canAct;
+    return character.canCast(action);
+  }
+
   #applyBuffered(action, dt) {
     const { character } = this;
     if (this.input.consume(action)) this.#buffer[action] = BUFFER;
     character.command[action] = this.#buffer[action] > 0;
     this.#buffer[action] = Math.max(0, this.#buffer[action] - dt);
-    const ready = { attack: character.canAttack, dodge: character.canDodge, jump: character.canAct }[action];
+    const ready = this.#isReady(action);
     if (ready) this.#buffer[action] = 0; // 本步就會被執行，不可重複觸發
   }
 }

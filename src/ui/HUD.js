@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { DODGE, POISE } from '../config/balanceConfig.js';
+import { DODGE, ENERGY, ESCAPE, POISE } from '../config/balanceConfig.js';
 import { el, keyList } from './dom.js';
 
-const NUMBER_POOL = 12;
+const NUMBER_POOL = 18;
 const NUMBER_LIFE = 0.75;
 const HINT_DURATION = 14;
 
@@ -16,6 +16,33 @@ function createBar() {
       if (ratio === last) return; // 避免每幀寫入 DOM
       last = ratio;
       fill.style.transform = ghost.style.transform = `scaleX(${ratio})`;
+    },
+  };
+}
+
+const SLOT_KEYS = Object.freeze({ skill1: 'Q', skill2: 'E', ultimate: 'R' });
+
+function createSkillSlot(slot) {
+  const name = el('span');
+  const count = el('b');
+  const face = el('div', { class: 'face' }, el('kbd', {}, SLOT_KEYS[slot]), count);
+  const root = el('div', { class: `slot ${slot}` }, face, name);
+  let last = '';
+  return {
+    root,
+    name,
+    update(skills) {
+      const skill = skills.skills[slot];
+      const cost = skill.energyCost;
+      const remaining = skills.remaining(slot);
+      const ratio = cost ? skills.energy / ENERGY.max : 1 - remaining / skill.cooldown;
+      const text = cost ? (ratio < 1 ? `${Math.floor(ratio * 100)}%` : '') : remaining > 0 ? String(Math.ceil(remaining)) : '';
+      const key = `${Math.round(ratio * 100)}|${text}`;
+      if (key === last) return;
+      last = key;
+      count.textContent = text;
+      face.style.setProperty('--ratio', `${Math.round(ratio * 100)}%`);
+      root.classList.toggle('ready', skills.isReady(slot));
     },
   };
 }
@@ -54,19 +81,26 @@ export class HUD {
     this.dodgeBar = createBar();
     this.dodge = el('div', { class: 'dodge' }, '閃避', this.dodgeBar.root);
     this.player.root.append(this.dodge);
+    this.escapeBar = createBar();
+    this.dodge.append('脫身', this.escapeBar.root);
+    this.slots = Object.fromEntries(Object.keys(SLOT_KEYS).map((slot) => [slot, createSkillSlot(slot)]));
+    this.slotRow = el('div', { class: 'slots' }, ...Object.values(this.slots).map((s) => s.root));
+    this.castName = el('div', { class: 'cast', hidden: true });
+    this.enemy.root.append(this.castName);
     this.reticle = el('div', { class: 'reticle', hidden: true });
     this.notice = el('div', { class: 'notice', role: 'status' });
-    this.hint = el('div', { class: 'hint' }, keyList(5));
+    this.hint = el('div', { class: 'hint' }, keyList(7));
     this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
       node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
     }));
-    this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.reticle, this.notice, this.hint);
+    this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.slotRow, this.reticle, this.notice, this.hint);
   }
 
   bind({ simulation }) {
     const { events, player, enemy } = simulation;
     this.enemy.name.textContent = enemy.config.name;
     this.player.name.textContent = player.config.name;
+    for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
     this.#hintTimer = HINT_DURATION;
     this.hint.hidden = false;
     this.notice.classList.remove('show');
@@ -74,9 +108,16 @@ export class HUD {
       n.life = 0;
       n.node.hidden = true;
     }
-    events.on('hit', ({ target, damage, attack }) => this.#showNumber(target, damage, target === player, attack.reaction === 'knockback'));
+    events.on('hit', ({ target, damage, attack, counter }) => {
+      this.#showNumber(target, damage, target === player, counter || attack.reaction === 'knockback');
+      if (counter && target === enemy) this.announce('反擊！');
+    });
+    events.on('tick', ({ target, damage }) => this.#showNumber(target, damage, target === player, false, true));
+    events.on('escaped', ({ character }) => this.announce(character === player ? '脫身' : '對手脫身'));
     events.on('staggered', ({ target }) => this.announce(target === player ? '架勢崩潰' : '破防'));
-    events.on('evaded', ({ target }) => target === player && this.announce('閃避成功'));
+    events.on('evaded', ({ target }) => {
+      if (target === player) this.announce('閃避成功，反擊強化');
+    });
   }
 
   announce(text) {
@@ -86,14 +127,14 @@ export class HUD {
     this.notice.classList.add('show');
   }
 
-  #showNumber(target, damage, taken, big) {
+  #showNumber(target, damage, taken, big, small = false) {
     const n = this.numbers[this.#nextNumber];
     this.#nextNumber = (this.#nextNumber + 1) % NUMBER_POOL;
     n.life = NUMBER_LIFE;
     n.drift = (Math.random() - 0.5) * 60;
     n.position.copy(target.position).setY(target.position.y + 1.65);
     n.node.textContent = String(damage);
-    n.node.className = `number${taken ? ' taken' : ''}${big ? ' big' : ''}`;
+    n.node.className = `number${taken ? ' taken' : ''}${big ? ' big' : ''}${small ? ' small' : ''}`;
   }
 
   /** @returns {{x:number,y:number}|null} 螢幕座標；在鏡頭後方時為 null */
@@ -108,6 +149,9 @@ export class HUD {
     this.enemy.update(enemy);
     this.player.update(player);
     this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / DODGE.cooldown) * 50) / 50);
+    this.escapeBar.set(Math.round((1 - player.cooldowns.remaining('escape') / ESCAPE.cooldown) * 50) / 50);
+    for (const slot of Object.values(this.slots)) slot.update(player.skills);
+    this.#updateCastName(enemy);
     this.dodge.classList.toggle('ready', player.dodgeCooldown <= 0);
     this.#updateReticle(lockOn.target, views, camera);
     this.#updateNumbers(dt, camera);
@@ -115,6 +159,15 @@ export class HUD {
       this.#hintTimer -= dt;
       if (this.#hintTimer <= 0) this.hint.hidden = true;
     }
+  }
+
+  /** 敵人蓄力時顯示招式名稱，讓玩家有依據判斷何時閃避 */
+  #updateCastName(enemy) {
+    const { attack } = enemy;
+    const name = attack?.def.slot && attack.elapsed < attack.def.windup ? attack.def.name : '';
+    if (this.castName.textContent === name) return;
+    this.castName.textContent = name;
+    this.castName.hidden = !name;
   }
 
   #updateReticle(target, views, camera) {

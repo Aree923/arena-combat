@@ -31,7 +31,7 @@ export function place(sim, character, x, z, yaw = character.yaw) {
 }
 
 export function addAI(sim, character, target, seed = 1) {
-  const ai = new AIController({ character, target, profile: DIFFICULTY.baseline, random: createRng(seed) });
+  const ai = new AIController({ character, target, profile: DIFFICULTY.baseline, hazards: sim.combat.hazards, random: createRng(seed) });
   sim.controllers.push(ai);
   return ai;
 }

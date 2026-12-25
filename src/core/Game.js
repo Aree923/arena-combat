@@ -67,7 +67,7 @@ export class Game {
     this.#createSession();
     const { simulation } = this.session;
     simulation.events.on('hit', ({ target, attack }) => {
-      const heavy = attack.reaction === 'knockback' ? 2 : 1;
+      const heavy = attack.id === 'fire_wave' ? 3 : attack.reaction === 'knockback' ? 2 : 1;
       this.camera.shake((target === simulation.player ? 0.09 : 0.05) * heavy);
     });
     this.ui.hud.bind(this.session);

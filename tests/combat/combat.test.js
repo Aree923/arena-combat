@@ -23,7 +23,7 @@ describe('攻擊結算', () => {
     sim.events.on('hit', () => (hits += 1));
     run(sim, 1, tap(sim.player, { attack: true }));
     expect(hits).toBe(1);
-    expect(sim.enemy.hp).toBe(932);
+    expect(sim.enemy.hp).toBe(4432);
     expect(sim.report.damageDealt).toBe(68);
   });
 
@@ -31,7 +31,7 @@ describe('攻擊結算', () => {
     const { windup } = sim.player.weapon.attacks[0];
     run(sim, windup - 0.02, tap(sim.player, { attack: true }));
     expect(sim.player.state.current).toBe(C.ATTACKING);
-    expect(sim.enemy.hp).toBe(1000);
+    expect(sim.enemy.hp).toBe(4500);
   });
 
   it('命中造成受擊狀態與擊退，之後恢復', () => {
@@ -46,8 +46,8 @@ describe('攻擊結算', () => {
   it('受擊會中斷對方正在進行的攻擊', () => {
     run(sim, 0.12, tap(sim.player, { attack: true }));
     run(sim, 0.5, tap(sim.enemy, { attack: true }));
-    expect(sim.player.hp).toBe(1000);
-    expect(sim.enemy.hp).toBe(932);
+    expect(sim.player.hp).toBe(4500);
+    expect(sim.enemy.hp).toBe(4432);
   });
 
   it('同一步互砍時雙方都受傷', () => {
@@ -55,8 +55,8 @@ describe('攻擊結算', () => {
       setCommand(sim.player, { attack: i === 0 });
       setCommand(sim.enemy, { attack: i === 0 });
     });
-    expect(sim.player.hp).toBe(932);
-    expect(sim.enemy.hp).toBe(932);
+    expect(sim.player.hp).toBe(4432);
+    expect(sim.enemy.hp).toBe(4432);
   });
 
   it('按住攻擊不能跳過後搖無限連打', () => {
@@ -80,7 +80,7 @@ describe('閃避', () => {
       // 朝攻擊者方向閃避會被擋住而留在範圍內，單純驗證無敵時間
       setCommand(sim.enemy, { dodge: i === dodgeStep, moveZ: -1 });
     });
-    expect(sim.enemy.hp).toBe(1000);
+    expect(sim.enemy.hp).toBe(4500);
     expect(evades).toBe(1);
   });
 

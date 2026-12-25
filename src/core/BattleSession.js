@@ -15,7 +15,7 @@ export class BattleSession {
     this.simulation = new BattleSimulation({ playerConfig, enemyConfig });
     const { events, player, enemy } = this.simulation;
     this.views = [player, enemy].map((c) => new CharacterView(c, scene));
-    this.vfx = new VFXManager(scene, events, this.views);
+    this.vfx = new VFXManager(scene, events, this.views, this.simulation.combat.hazards);
     this.lockOn = new LockOnSystem(player, () => [enemy]);
     this.input = input;
     this.cameraController = camera;
@@ -32,7 +32,7 @@ export class BattleSession {
         lockOn: this.lockOn,
         getCameraYaw: () => this.cameraController.yaw,
       }),
-      (this.ai = new AIController({ character: enemy, target: player, profile: DIFFICULTY.baseline })),
+      (this.ai = new AIController({ character: enemy, target: player, profile: DIFFICULTY.baseline, hazards: this.simulation.combat.hazards })),
     );
     this.lockOn.acquireNearest();
   }

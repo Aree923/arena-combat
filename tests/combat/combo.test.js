@@ -93,7 +93,7 @@ describe('受擊反應', () => {
     expect(evades).toBe(0);
   });
   it('韌性歸零進入硬直，期間無法行動，結束後韌性全滿', () => {
-    const hit = () => sim.enemy.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 0, poise: 50 });
+    const hit = () => sim.enemy.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 0, poise: POISE.max / 2 });
     expect(hit()).toBe(false);
     expect(hit()).toBe(true);
     expect(sim.enemy.state.current).toBe(C.STUNNED);
@@ -105,7 +105,7 @@ describe('受擊反應', () => {
   });
   it('硬直中輕攻擊不延長也不解除，擊退可結束硬直', () => {
     const base = { damage: 1, direction: { x: 0, z: 1 }, knockback: 0 };
-    sim.enemy.receiveHit({ ...base, poise: 100 });
+    sim.enemy.receiveHit({ ...base, poise: POISE.max });
     run(sim, 0.5);
     const { time } = sim.enemy.state;
     expect(sim.enemy.receiveHit({ ...base, poise: 100 })).toBe(false);
@@ -113,11 +113,19 @@ describe('受擊反應', () => {
     sim.enemy.receiveHit({ ...base, reaction: 'knockback' });
     expect(sim.enemy.state.current).toBe(C.HIT);
   });
+  it('擊退途中被追打不會重設反應，恢復保護仍然有效', () => {
+    const base = { damage: 1, direction: { x: 0, z: 1 }, knockback: 0 };
+    sim.enemy.receiveHit({ ...base, reaction: 'knockback' });
+    run(sim, 0.5);
+    sim.enemy.receiveHit({ ...base, reaction: 'light' });
+    run(sim, 0.4);
+    expect(sim.enemy.isProtected).toBe(true);
+  });
   it('沒受擊一段時間後韌性回復', () => {
-    sim.enemy.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 0, poise: 60 });
+    sim.enemy.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 0, poise: POISE.max - 40 });
     run(sim, POISE.regenDelay - 0.1);
     expect(sim.enemy.poise).toBe(40);
-    run(sim, 3);
+    run(sim, 6);
     expect(sim.enemy.poise).toBe(POISE.max);
   });
 });

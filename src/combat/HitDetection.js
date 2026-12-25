@@ -28,6 +28,7 @@ export function meleeArcHits(origin, yaw, attack, target, body, sweep = 1) {
   const angularPadding = Math.asin(Math.min(1, body.radius / distance));
   const offset = wrapAngle(yawOf(dx, dz) - yaw); // 負值為攻擊者右側
   if (attack.swing === SWING.OVERHEAD) return sweep >= 0.5 && Math.abs(offset) <= attack.arc / 2 + angularPadding;
+  if (attack.swing === SWING.THRUST) return sweep > 0 && Math.abs(offset) <= attack.arc / 2 + angularPadding;
   const along = attack.swing === SWING.LEFT_TO_RIGHT ? -offset : offset; // 沿揮砍方向的角度
   const start = -attack.arc / 2;
   const blade = start + attack.arc * clamp(sweep, 0, 1);

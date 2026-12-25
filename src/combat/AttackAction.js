@@ -14,6 +14,7 @@ export class AttackAction {
     this.elapsed = 0;
     this.hitIds = new Set();
     this.evadedIds = new Set();
+    this.released = false;
   }
 
   get duration() {
@@ -27,6 +28,11 @@ export class AttackAction {
     if (this.elapsed < windup + active) return ATTACK_PHASE.ACTIVE;
     if (this.elapsed < this.duration) return ATTACK_PHASE.RECOVERY;
     return ATTACK_PHASE.DONE;
+  }
+
+  /** 霸體：受擊不會中斷 */
+  get hasArmor() {
+    return !!this.def.armor && this.elapsed < this.def.windup + this.def.active;
   }
 
   /** 是否已進入可接續下一段的後搖時間 */

@@ -3,10 +3,12 @@ export const AI_STATE = Object.freeze({
   APPROACH: 'Approach',
   MAINTAIN: 'MaintainDistance',
   ATTACK: 'Attack',
+  DODGE: 'Dodge',
+  SKILL: 'Skill',
   HIT: 'Hit',
   STUNNED: 'Stunned',
   DEFEATED: 'Defeated',
-  // Dodge / Skill / Retreat 於 Milestone 3–4 加入
+  // Retreat 於 Milestone 4 加入
 });
 
 /** 通用狀態機：每個狀態提供 enter / update，update 回傳下一個狀態或 undefined。 */

@@ -23,7 +23,7 @@ export class AnimationController {
     this.character = character;
     this.mixer = new THREE.AnimationMixer(model.group);
     this.actions = {};
-    for (const clip of createClips(character.weapon.attacks)) {
+    for (const clip of createClips([...character.weapon.attacks, ...character.skills.list])) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);
@@ -45,6 +45,7 @@ export class AnimationController {
     const { state, attack, velocity } = this.character;
     switch (state.current) {
       case C.ATTACKING:
+      case C.CASTING:
         return { name: attack.def.animation, time: attack.elapsed, fade: 30 };
       case C.DODGING:
         return { name: 'dodge', time: state.time, fade: 35 };

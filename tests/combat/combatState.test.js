@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { COMBAT_STATE as C, CombatStateMachine } from '../../src/combat/CombatState.js';
 
 describe('戰鬥狀態機', () => {
-  it('受擊中不能攻擊或閃避', () => {
+  it('受擊中不能攻擊或施放技能', () => {
     const m = new CombatStateMachine();
     m.change(C.HIT);
     expect(m.change(C.ATTACKING)).toBe(false);
-    expect(m.change(C.DODGING)).toBe(false);
+    expect(m.change(C.CASTING)).toBe(false);
     expect(m.current).toBe(C.HIT);
   });
   it('閃避中不能攻擊', () => {

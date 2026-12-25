@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const CAPACITY = 384;
+const CAPACITY = 1024;
 
 /**
  * 固定容量的粒子池：單一 InstancedBufferGeometry、單一 Draw Call。
@@ -71,7 +71,7 @@ export class ParticlePool {
       const size = q.soft ? q.size * (1.6 - t * 0.6) : q.size * Math.sqrt(t);
       this.offset.setXYZW(n, q.p.x, q.p.y, q.p.z, size);
       this.streak.setXYZW(n, q.v.x * q.stretch, q.v.y * q.stretch, q.v.z * q.stretch, q.soft);
-      this.tint.setXYZW(n, q.color.r, q.color.g, q.color.b, q.soft ? t * 0.55 : Math.min(1, t * 2));
+      this.tint.setXYZW(n, q.color.r, q.color.g, q.color.b, q.soft ? Math.min(1, t * 1.6) * (1.3 - q.soft * 0.75) : Math.min(1, t * 2));
       n += 1;
     }
     this.active = n;

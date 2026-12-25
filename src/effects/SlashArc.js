@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HIT_KIND } from '../skills/skillDefinitions.js';
 import { SWING } from '../weapons/weaponDefinitions.js';
 
 const FADE = 0.16;
@@ -82,7 +83,8 @@ export class SlashArc {
   /** 每幀由角色目前的攻擊狀態推導，不需額外計時同步 */
   update(dt, view) {
     const { attack } = view.character;
-    if (attack && attack.elapsed >= attack.def.windup) {
+    const slashes = attack && (attack.def.kind ?? HIT_KIND.MELEE) === HIT_KIND.MELEE;
+    if (slashes && attack.elapsed >= attack.def.windup) {
       if (this.attack !== attack) {
         this.attack = attack;
         this.mesh.geometry = this.#geometry(attack.def);

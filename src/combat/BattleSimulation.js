@@ -1,4 +1,4 @@
-import { HIT_REACTIONS } from '../config/balanceConfig.js';
+import { DODGE, HIT_REACTIONS } from '../config/balanceConfig.js';
 import { ARENA } from '../config/gameConfig.js';
 import { EventBus } from '../core/EventBus.js';
 import { Character } from '../entities/Character.js';
@@ -41,7 +41,13 @@ export class BattleSimulation {
         this.report.hits += 1;
       } else this.report.damageTaken += damage;
     });
+    this.events.on('tick', ({ attacker, damage }) => {
+      if (attacker === this.player) this.report.damageDealt += damage;
+      else this.report.damageTaken += damage;
+    });
+    this.events.on('battleEnded', () => this.combat.hazards.clear());
     this.events.on('evaded', ({ target }) => {
+      this.hitStop = DODGE.evadePause;
       if (target === this.player) this.report.evades += 1;
     });
   }
@@ -65,7 +71,7 @@ export class BattleSimulation {
     separateCharacters(this.player, this.enemy);
     for (const c of this.characters) this.physics.syncCharacter(c.id, c.position);
     this.physics.step();
-    this.combat.update(this.characters);
+    if (!this.outcome) this.combat.update(dt, this.characters);
     this.#checkOutcome();
   }
 

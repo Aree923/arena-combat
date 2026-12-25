@@ -183,6 +183,98 @@ export const ATTACK3 = {
   }),
 };
 
+/** Q 焰突：壓低身形蓄力，持劍直刺滑行 */
+const THRUST = pose({
+  at: [0, -0.24, 0.15],
+  hips: [0.5, 0.35, 0],
+  spine: [0.15, 0.1, 0],
+  chest: [0.05, 0.2, 0],
+  neck: [-0.35, -0.3, 0],
+  head: [-0.3, -0.3, 0],
+  armR: [-1.95, -0.55, 0],
+  foreR: [-0.05, 0, 0],
+  handR: [1.45, 0, 0],
+  armL: [0.9, 0, 0.5],
+  foreL: [-0.3, 0, 0],
+  thighL: [-1.75, -0.3, 0.05],
+  shinL: [1.1, 0, 0],
+  footL: [0.1, 0, 0],
+  thighR: [0.4, -0.3, -0.05],
+  shinR: [0.35, 0, 0],
+  footR: [0.2, 0, 0],
+});
+export const SKILL1 = {
+  windup: pose({
+    ...ATTACK1.windup,
+    at: [0, -0.24, -0.12],
+    armR: [0.55, -0.4, -0.35],
+    foreR: [-1.6, 0, 0],
+    handR: [1.0, 0, 0],
+    thighL: [-1.2, 0.2, 0.1],
+    shinL: [1.35, 0, 0],
+    thighR: [-0.1, -0.2, -0.15],
+    shinR: [1.0, 0, 0],
+    footR: [-0.6, 0, 0],
+  }),
+  contact: THRUST,
+  finish: THRUST,
+};
+
+/** E 熾環：雙手舉劍，跪地插入地面 */
+const PLANTED = pose({
+  at: [0, -0.42, 0.05],
+  hips: [0.35, 0, 0],
+  spine: [0.3, 0, 0],
+  chest: [0.15, 0, 0],
+  neck: [-0.2, 0, 0],
+  head: [-0.2, 0, 0],
+  armR: [-0.95, 0.35, 0],
+  foreR: [-0.45, 0, 0],
+  handR: [2.3, 0, 0],
+  armL: [-0.95, -0.35, 0],
+  foreL: [-0.5, 0, 0],
+  thighL: [-1.6, 0, 0.12],
+  shinL: [1.55, 0, 0],
+  footL: [-0.3, 0, 0],
+  thighR: [-0.05, 0, -0.12],
+  shinR: [1.6, 0, 0],
+  footR: [0.5, 0, 0],
+});
+export const SKILL2 = {
+  windup: pose({
+    ...ATTACK3.windup,
+    at: [0, 0.03, 0],
+    armR: [-2.6, 0.3, 0],
+    foreR: [-0.7, 0, 0],
+    handR: [2.9, 0, 0],
+    armL: [-2.6, -0.3, 0],
+    foreL: [-0.8, 0, 0],
+  }),
+  contact: PLANTED,
+  finish: PLANTED,
+};
+
+/** R 緋焰天墜：緩緩舉劍聚火，再全力劈下 */
+export const ULTIMATE = {
+  windup: pose({
+    ...ATTACK3.windup,
+    hips: [0, -0.2, 0],
+    spine: [-0.08, 0, 0],
+    chest: [-0.1, 0, 0],
+    armR: [-3.0, 0.05, 0.1],
+    foreR: [-0.1, 0, 0],
+    handR: [1.35, 0, 0],
+    armL: [0.2, 0, 0.6],
+    foreL: [-0.4, 0, 0],
+    thighL: [-0.4, 0.1, 0.12],
+    shinL: [0.45, 0, 0],
+    thighR: [0.15, -0.2, -0.16],
+  }),
+  charged: ATTACK3.windup,
+  contact: ATTACK3.contact,
+  finish: ATTACK3.finish,
+};
+
 export const DODGE_POSE = pose({
   at: [0, -0.26, 0],
   hips: [0.55, 0, 0],

@@ -5,6 +5,7 @@ export const SWING = Object.freeze({
   RIGHT_TO_LEFT: 'rightToLeft',
   LEFT_TO_RIGHT: 'leftToRight',
   OVERHEAD: 'overhead',
+  THRUST: 'thrust', // 突進：有效時間內整個扇形都生效
 });
 
 /**

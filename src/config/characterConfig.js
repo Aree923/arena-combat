@@ -2,15 +2,16 @@ import { BASE_STATS } from './balanceConfig.js';
 
 /**
  * 角色配置。戰鬥屬性與外觀分離：appearance 只給渲染層使用。
- * Milestone 1 只有兩個可對戰配置；元素與其他武器在後續里程碑加入，
+ * Milestone 1 只有兩個可對戰配置；目前兩人都是火＋單手劍（焰色不同）；其他元素與武器在後續里程碑加入，
  * 尚未實作的內容不會出現在遊戲選單中。
  */
 export const CHARACTERS = Object.freeze({
   emberBlade: Object.freeze({
     id: 'emberBlade',
     name: '緋夜',
-    title: '單手劍',
+    title: '火・單手劍',
     weapon: 'sword',
+    element: 'fire',
     stats: BASE_STATS,
     appearance: Object.freeze({
       hair: 0xc8323a, hairDark: 0x8e1f33, eyes: '#e8662a', skin: 0xffe0cc,
@@ -22,8 +23,9 @@ export const CHARACTERS = Object.freeze({
   duskWarden: Object.freeze({
     id: 'duskWarden',
     name: '暮衛',
-    title: '單手劍',
+    title: '火・單手劍',
     weapon: 'sword',
+    element: 'fire',
     stats: BASE_STATS,
     appearance: Object.freeze({
       hair: 0xdfe4f2, hairDark: 0xb7c1e2, eyes: '#5a6cf0', skin: 0xf6dccd,

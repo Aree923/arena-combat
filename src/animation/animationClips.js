@@ -102,8 +102,8 @@ const RUN = { stride: 0.88, knee: 1.35, bounce: 0.04, lean: 0.2, trail: 1 };
 function attackClip({ animation, windup, active, recovery }, poses) {
   return keyed(animation, [
     [0, P.STANCE],
-    [windup * 0.75, poses.windup, easeOut],
-    [windup, poses.windup],
+    [windup * 0.7, poses.windup, easeOut],
+    [windup, poses.charged ?? poses.windup],
     [windup + active * 0.5, poses.contact, easeIn],
     [windup + active, poses.finish, easeOut],
     [windup + active + recovery * 0.4, poses.finish],
@@ -116,7 +116,7 @@ export const CLIP_SPEED = Object.freeze({ walk: 2.6, run: 5.2 }); // 播放速�
 
 /** @param {import('../weapons/weaponDefinitions.js').AttackDef[]} attacks */
 export function createClips(attacks) {
-  const attackPoses = { attack1: P.ATTACK1, attack2: P.ATTACK2, attack3: P.ATTACK3 };
+  const attackPoses = { attack1: P.ATTACK1, attack2: P.ATTACK2, attack3: P.ATTACK3, skill1: P.SKILL1, skill2: P.SKILL2, ultimate: P.ULTIMATE };
   const { light, heavy, knockback } = HIT_REACTIONS;
   return [
     bake('idle', 2.4, breathing),

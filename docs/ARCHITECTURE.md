@@ -23,6 +23,7 @@
 | `controllers/` | 玩家、AI、鏡頭、輸入 |
 | `ai/` | 狀態機與決策參數 |
 | `weapons/` | 武器與攻擊定義（資料） |
+| `skills/`、`elements/` | 技能資料、使用條件與能量、元素對應的技能組 |
 | `physics/` | Rapier 環境碰撞、角色間分離、場地邊界 |
 | `models/` | 程序化骨架模型、賽璐璐材質、描邊 |
 | `animation/` | 姿勢資料、片段產生、狀態對應動畫 |
@@ -37,11 +38,15 @@
 4. **狀態轉換表。** 不在表中的轉換一律拒絕，例如 Hit → Attacking。
 
 5. **受擊反應資料化。** 攻擊只指定 `reaction` 名稱與削韌值，時間、滑行與命中停頓都在 `HIT_REACTIONS`。擊退與破防後有恢復保護，用來保證不會出現無限連段。
-6. **冷卻集中於 `CooldownManager`。** 閃避已使用，Milestone 3 的技能沿用。
+6. **冷卻集中於 `CooldownManager`。** 閃避已使用，技能與脫身沿用。
+
+7. **技能就是帶條件的攻擊。** 技能沿用 `AttackAction` 的三階段時間；近戰、範圍、投射物都走 `CombatSystem` 同一條結算流程。
+8. **預警範圍即判定範圍。** `SkillVFX` 的大小與位置直接讀取技能定義與模擬狀態。
+9. **AI 閃避需要反應時間。** `ThreatSensor` 只看玩家也看得到的資訊，每次攻擊只擲骰一次。
 
 ## 擴充方式
 
 - **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `poses.js` 加入姿勢，並在 `animationClips.js` 登記。投射物需在 Milestone 5 新增判定類型。
 - **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapon / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。
-- **元素與技能：** 規格中的 `elements/`、`skills/`、`audio/` 尚未建立。開始實作該里程碑時才加入，避免留下空殼檔案。
+- **元素與技能：** 新元素在 `elementDefinitions.js` 指定三個技能，並在 `skillDefinitions.js` 加入資料。`audio/` 尚未建立，於 Milestone 6 實作時才加入。
 - **多目標：** `LockOnSystem` 已接受候選清單並可循環切換。`BattleSimulation` 目前固定為 1 對 1。

@@ -1,0 +1,191 @@
+import * as THREE from 'three';
+import { HIT_KIND } from '../skills/skillDefinitions.js';
+
+const POOL = 4;
+const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+  float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
+const VERTEX = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+
+function shaderMesh(geometry, fragmentShader, uniforms) {
+  const material = new THREE.ShaderMaterial({
+    uniforms, fragmentShader, vertexShader: VERTEX, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/** 弧形火浪的側面：沿寬度彎曲，兩端後掠 */
+function waveGeometry(halfWidth, height) {
+  const steps = 24;
+  const position = [];
+  const uv = [];
+  const index = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const s = t * 2 - 1;
+    const h = height * Math.sqrt(Math.max(0.02, 1 - s * s * 0.85));
+    for (const k of [0, 1]) {
+      position.push(s * halfWidth, k * h, -s * s * 0.9 - k * 0.35);
+      uv.push(t, k);
+    }
+    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+
+/**
+ * 技能畫面：範圍預警、地面火焰、火浪與燃燒。
+ * 每幀由模擬狀態直接推導位置與大小，看到的範圍就是判定範圍。
+ */
+export class SkillVFX {
+  #time = { value: 0 };
+  #emit = 0;
+  #p = new THREE.Vector3();
+  #v = new THREE.Vector3();
+
+  constructor(scene, views, hazards, particles) {
+    Object.assign(this, { views, hazards, particles });
+    const disc = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.telegraphs = views.map(() => this.#createTelegraph(disc()));
+    this.zones = Array.from({ length: POOL }, () => this.#createZone(disc()));
+    this.waves = Array.from({ length: POOL }, () => this.#createWave());
+    scene.add(...this.#meshes());
+  }
+
+  #meshes() {
+    return [...this.telegraphs, ...this.zones, ...this.waves];
+  }
+
+  #createTelegraph(geometry) {
+    return shaderMesh(geometry, `varying vec2 vUv; uniform float progress; uniform float line; uniform vec3 color;
+      void main(){
+        vec2 p=vUv*2.-1.; float a;
+        if(line>.5){ float e=max(abs(p.x),0.); a=(smoothstep(.9,1.,e)*.8+step(vUv.y,progress)*.32)*step(e,1.)*smoothstep(0.,.12,vUv.y); }
+        else { float r=length(p); if(r>1.) discard; a=smoothstep(.94,.975,r)*.95+step(r,progress)*.3+smoothstep(.05,.0,abs(r-progress))*.5; }
+        gl_FragColor=vec4(color,a);
+        #include <colorspace_fragment>
+      }`, { progress: { value: 0 }, line: { value: 0 }, color: { value: new THREE.Color() } });
+  }
+
+  #createZone(geometry) {
+    return shaderMesh(geometry, `varying vec2 vUv; uniform float time; uniform float fade; uniform vec3 color; ${NOISE}
+      void main(){
+        vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard;
+        float n=noise(p*5.+vec2(0.,-time*1.6))*.6+noise(p*11.+vec2(time,-time*2.))*.4;
+        float flame=smoothstep(.42,.72,n+smoothstep(.55,1.,r)*.22);
+        float rim=smoothstep(.9,.97,r);
+        vec3 c=mix(color,vec3(1.,.93,.7),smoothstep(.62,.85,n));
+        gl_FragColor=vec4(c,max(flame*.8,max(rim*.9,.16))*fade);
+        #include <colorspace_fragment>
+      }`, { time: this.#time, fade: { value: 1 }, color: { value: new THREE.Color() } });
+  }
+
+  #createWave() {
+    return shaderMesh(waveGeometry(1.5, 2.3), `varying vec2 vUv; uniform float time; uniform vec3 color; ${NOISE}
+      void main(){
+        float n=noise(vec2(vUv.x*9.,vUv.y*3.-time*7.))*.65+noise(vec2(vUv.x*20.,vUv.y*6.-time*11.))*.35;
+        float body=smoothstep(1.02,.35,vUv.y+n*.45-.1);
+        float a=body*smoothstep(0.,.1,vUv.x)*smoothstep(1.,.9,vUv.x);
+        if(a<.02) discard;
+        vec3 c=mix(color,vec3(1.,.97,.8),smoothstep(.75,.15,vUv.y+n*.5-.1));
+        gl_FragColor=vec4(c,a);
+        #include <colorspace_fragment>
+      }`, { time: this.#time, color: { value: new THREE.Color() } });
+  }
+
+  #flame(position, color, spread, size = 0.3) {
+    this.#p.set(position.x + (Math.random() - 0.5) * spread, position.y + 0.1 + Math.random() * 0.5, position.z + (Math.random() - 0.5) * spread);
+    this.#v.set((Math.random() - 0.5) * 0.8, 1.6 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8);
+    this.particles.spawn({
+      position: this.#p, velocity: this.#v, color: Math.random() < 0.3 ? 0xffe2a0 : color,
+      life: 0.3 + Math.random() * 0.3, size: size * (0.6 + Math.random() * 0.6), drag: 1.5, stretch: 0.3, soft: 0.7,
+    });
+  }
+
+  update(dt) {
+    this.#time.value += dt;
+    this.#emit += dt * 60;
+    const bursts = Math.floor(this.#emit); // 粒子量與 FPS 無關
+    this.#emit -= bursts;
+    this.views.forEach((view, i) => this.#updateCaster(view, this.telegraphs[i], bursts));
+    this.#updateZones(bursts);
+    this.#updateWaves(bursts);
+  }
+
+  #updateCaster(view, mesh, bursts) {
+    const { character } = view;
+    const { glow } = character.config.appearance;
+    const { attack } = character;
+    const skill = attack?.def.slot ? attack.def : null;
+    if (character.status.has('burn') && character.isAlive) for (let k = 0; k < bursts; k += 2) this.#flame(view.position, 0xff7a2a, 0.55, 0.2);
+
+    const warning = skill && attack.elapsed < skill.windup && skill.kind !== HIT_KIND.MELEE;
+    mesh.visible = !!warning;
+    if (warning) this.#placeTelegraph(mesh, view, skill, attack.elapsed / skill.windup, glow);
+    if (!skill || attack.elapsed > skill.windup + skill.active) return;
+    for (let k = 0; k < bursts * 3; k++) this.#flame(view.position, glow, skill.radius && !warning ? skill.radius * 1.6 : 0.9);
+  }
+
+  #placeTelegraph(mesh, view, skill, progress, glow) {
+    const { uniforms } = mesh.material;
+    uniforms.progress.value = progress;
+    uniforms.color.value.set(glow);
+    uniforms.line.value = skill.projectile ? 1 : 0;
+    mesh.position.copy(view.position).setY(0.03);
+    mesh.rotation.y = view.character.yaw;
+    if (!skill.projectile) {
+      mesh.scale.setScalar(skill.radius);
+      return;
+    }
+    // 直線技能：從施放者往前延伸的寬帶
+    const half = 6;
+    const { x, z } = view.character.forward;
+    mesh.scale.set(skill.projectile.halfWidth, 1, half);
+    mesh.position.x += x * half;
+    mesh.position.z += z * half;
+    mesh.rotation.y += Math.PI; // 讓填滿方向由近到遠
+  }
+
+  #updateZones(bursts) {
+    this.zones.forEach((mesh, i) => {
+      const zone = this.hazards.zones[i];
+      mesh.visible = !!zone;
+      if (!zone) return;
+      const { glow } = zone.owner.config.appearance;
+      mesh.position.set(zone.position.x, 0.025, zone.position.z);
+      mesh.scale.setScalar(zone.radius);
+      mesh.material.uniforms.color.value.set(glow);
+      mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2);
+      for (let k = 0; k < bursts; k++) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35);
+    });
+  }
+
+  #updateWaves(bursts) {
+    this.waves.forEach((mesh, i) => {
+      const wave = this.hazards.projectiles[i];
+      mesh.visible = !!wave;
+      if (!wave) return;
+      const { glow } = wave.owner.config.appearance;
+      mesh.position.copy(wave.position);
+      mesh.rotation.y = wave.yaw;
+      mesh.material.uniforms.color.value.set(glow);
+      for (let k = 0; k < bursts * 5; k++) this.#flame(wave.position, glow, 2.6, 0.36);
+    });
+  }
+
+  dispose() {
+    for (const mesh of this.#meshes()) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  }
+}

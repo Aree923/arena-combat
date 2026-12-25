@@ -50,7 +50,7 @@ describe('整場對戰', () => {
   it('反覆建立與釋放戰鬥，每次都從初始狀態開始', () => {
     for (let i = 0; i < 10; i++) {
       const sim = createBattle();
-      expect(sim.player.hp).toBe(1000);
+      expect(sim.player.hp).toBe(4500);
       expect(sim.elapsed).toBe(0);
       addAI(sim, sim.enemy, sim.player, i);
       run(sim, 4);

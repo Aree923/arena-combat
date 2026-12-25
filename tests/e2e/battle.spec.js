@@ -38,7 +38,7 @@ async function fightUntilResult(page) {
         await page.mouse.up();
       }
       return s.flow;
-    }, { timeout: 75_000, intervals: [60] })
+    }, { timeout: 270_000, intervals: [60] })
     .toMatch(/VICTORY|DEFEAT/);
   await page.keyboard.up('KeyW');
 }
@@ -57,21 +57,21 @@ test('從主選單進入戰鬥，以三段連擊擊敗 AI，看到結算並重�
   const end = await read(page);
   expect(end.flow).toBe('VICTORY');
   expect(end.enemy.hp).toBe(0);
-  expect(end.report.damageDealt).toBe(1000);
+  expect(end.report.damageDealt).toBe(4500);
   await expect(page.getByRole('heading', { name: '勝利' })).toBeVisible();
 
   await page.getByRole('button', { name: '再戰一場' }).click();
   const again = await read(page);
   expect(again.flow).toBe('BATTLE');
-  expect(again.player.hp).toBe(1000);
-  expect(again.enemy.hp).toBe(1000);
+  expect(again.player.hp).toBe(4500);
+  expect(again.enemy.hp).toBe(4500);
   expect(again.elapsed).toBeLessThan(1);
   expect(again.report.damageDealt).toBe(0);
 });
 
 test('AI 會主動接近並擊敗不動的玩家', async ({ page }) => {
   await start(page);
-  await expect.poll(async () => (await read(page)).flow, { timeout: 80_000 }).toBe('DEFEAT');
+  await expect.poll(async () => (await read(page)).flow, { timeout: 270_000 }).toBe('DEFEAT');
   await expect(page.getByRole('heading', { name: '落敗' })).toBeVisible();
 });
 
@@ -90,6 +90,28 @@ test('移動、跳躍、閃避、切換鎖定', async ({ page }) => {
   await expect.poll(async () => (await read(page)).locked).toBe(false);
   await page.keyboard.press('Tab');
   await expect.poll(async () => (await read(page)).locked).toBe(true);
+});
+
+test('Q、E 技能可施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {
+  await start(page);
+  const skills = () =>
+    page.evaluate(() => {
+      const { skills: s } = window.__arena.session.simulation.player;
+      return { q: s.isReady('skill1'), e: s.isReady('skill2'), r: s.isReady('ultimate') };
+    });
+  expect(await skills()).toEqual({ q: true, e: true, r: false });
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(300);
+  expect((await read(page)).player.state).not.toBe('Casting');
+  await page.keyboard.press('KeyQ');
+  await expect.poll(async () => (await skills()).q).toBe(false);
+  await expect(page.locator('.slot.skill1')).not.toHaveClass(/ready/);
+  await expect
+    .poll(async () => {
+      if ((await skills()).e) await page.keyboard.press('KeyE');
+      return (await skills()).e;
+    })
+    .toBe(false);
 });
 
 test('Esc 暫停時模擬完全停止，繼續後恢復', async ({ page }) => {
