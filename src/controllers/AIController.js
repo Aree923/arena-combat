@@ -39,6 +39,12 @@ export class AIController {
     return A.SKILL;
   }
 
+  /** 普通攻擊或重攻擊 */
+  #chooseStrike() {
+    this.chargeGoal = this.decide.considerHeavy();
+    return this.chargeGoal === null ? A.ATTACK : A.HEAVY;
+  }
+
   /** 攻擊或受擊告一段落後的去向 */
   #regroup() {
     return this.decide.shouldRetreat() ? A.RETREAT : A.MAINTAIN;
@@ -63,7 +69,26 @@ export class AIController {
             return undefined;
           }
           this.timer -= dt;
-          return this.timer <= 0 ? A.ATTACK : undefined;
+          return this.timer <= 0 ? this.#chooseStrike() : undefined;
+        },
+      },
+      [A.HEAVY]: {
+        enter: () => {
+          this.didAttack = false;
+          this.timer = this.chargeGoal;
+        },
+        update: (dt) => {
+          if (character.attack) {
+            this.didAttack = true;
+            this.timer -= character.attack.chargeTime > 0 ? dt : 0;
+            character.command.heavyHold = this.timer > 0;
+            return undefined;
+          }
+          if (this.didAttack) return this.#regroup();
+          if (this.distance > attackRange * 1.4) return A.APPROACH;
+          character.command.heavy = true;
+          character.command.heavyHold = this.timer > 0;
+          return undefined;
         },
       },
       [A.ATTACK]: {

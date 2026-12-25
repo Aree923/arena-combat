@@ -24,7 +24,7 @@ export class AnimationController {
     this.character = character;
     this.mixer = new THREE.AnimationMixer(model.group);
     this.actions = {};
-    for (const clip of createClips([...character.weapon.attacks, character.weapon.dash, ...character.skills.list], character.dodge)) {
+    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list], character.dodge)) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);

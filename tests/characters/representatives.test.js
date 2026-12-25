@@ -48,7 +48,7 @@ describe('已完成的專屬角色', () => {
     expect(started.slice(0, attacks.length)).toEqual(attacks.map((a) => a.id));
     for (const a of attacks) expect(count(a.id), a.id).toBeGreaterThan(0);
   });
-  it.each(all)('$name：AI 會用到兩個技能、終極與連段終結', ({ id, skills, combo: attacks }) => {
+  it.each(all)('$name：AI 會用到兩個技能、終極、重攻擊與連段終結', ({ id, skills, combo: attacks }) => {
     sim = createBattle({ enemy: kitOf(id) });
     sim.player.hp = sim.enemy.hp = 1e6;
     addAI(sim, sim.enemy, sim.player, 4);
@@ -56,7 +56,7 @@ describe('已完成的專屬角色', () => {
     const used = new Set();
     sim.events.on('skillStarted', (e) => e.character === sim.enemy && used.add(e.skill.id));
     sim.events.on('attackStarted', (e) => e.character === sim.enemy && used.add(e.attack.def.id));
-    const wanted = [...Object.values(skills), attacks.at(-1).id];
+    const wanted = [...Object.values(skills), sim.enemy.weapon.heavy.id, attacks.at(-1).id];
     for (let i = 0; i < 5 && !wanted.every((id) => used.has(id)); i++) run(sim, 60);
     for (const id of wanted) expect(used, id).toContain(id);
   });
@@ -268,11 +268,11 @@ describe('53 雨星・艾米', () => {
 
 describe('72 戰歌・蕾雅', () => {
   const ID = 'physical_axe_female';
-  it('被動：整套連段大量累積戰意，達 50 後削韌提高', () => {
+  it('被動：重攻擊大量累積戰意，達 50 後削韌提高', () => {
     setup(ID, 1.8);
+    run(sim, 1.6, (i) => setCommand(sim.player, { heavy: i === 0, faceYaw: 0 }));
+    expect(sim.player.resource.value).toBeGreaterThanOrEqual(30);
     expect(sim.player.bonus.poise).toBe(1);
-    combo(2.6);
-    expect(sim.player.resource.value).toBeGreaterThanOrEqual(50);
     sim.player.resource.value = 60;
     wait(0.1);
     expect(sim.player.bonus.poise).toBe(1.25);

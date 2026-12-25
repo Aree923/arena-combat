@@ -147,6 +147,10 @@ export class SkillVFX {
         if (STATUS_COLORS[id]) for (let k = 0; k < bursts; k += 2) this.#flame(view.position, STATUS_COLORS[id], 0.6, 0.18, 0xffffff);
       }
     }
+    // 蓄力：越久粒子越密
+    if (attack?.charging && attack.chargeTime > 0) {
+      for (let k = 0; k < bursts * (1 + attack.chargeRatio * 3); k++) this.#flame(view.position, glow, 0.8, 0.16 + attack.chargeRatio * 0.12, light);
+    }
 
     const warning = skill && attack.elapsed < skill.windup && (skill.kind === HIT_KIND.AREA || skill.kind === HIT_KIND.PROJECTILE);
     // 多段範圍技能：下一段落下前重新顯示預警

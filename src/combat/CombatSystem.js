@@ -162,7 +162,7 @@ export class CombatSystem {
     record.hitIds.add(target.id);
     if (!target.isAlive) return;
     const direction = this.#direction(attacker, target, origin, fallback);
-    const basic = !def.slot;
+    const basic = !def.slot && !def.heavy;
     const counter = attacker.counterTimer > 0;
     attacker.counterTimer = 0;
     const damage = Math.min(
@@ -180,13 +180,13 @@ export class CombatSystem {
     if (status && target.isAlive) target.status.apply(status, attacker);
     attacker.skills.gainEnergy(def.energyGain ?? ENERGY.onHit);
     target.skills.gainEnergy(ENERGY.onHurt);
-    this.events.emit('hit', { attacker, target, damage, direction, attack: def.base ?? def, burst: def.burst, staggered, counter });
+    this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter });
     if (staggered) this.events.emit('staggered', { attacker, target });
     if (def.blast) this.#detonate(attacker, target, def);
     this.#checkDefeated(target, attacker);
   }
 
-  /** 命中引爆：爆炸威力隨原本的資源加成一起放大 */
+  /** 命中引爆：爆炸威力隨原本的蓄力與資源加成一起放大 */
   #detonate(attacker, target, def) {
     const blast = SKILLS[def.blast];
     const power = def.power ?? 1;

@@ -16,7 +16,7 @@ const spark = (id, name, slot, { delay, radius, lead, phantom, zone, ...o }) => 
 const field = (id, name, slot, zone) => fire(slot, { id, name, pose: 'self', kind: SELF, derived: true, windup: 0, active: 0, recovery: 0, ai: [0, 0], zone: { interval: 0.5, height: 0.9, status: 'burn', ...zone } });
 const sound = (cast, impact, pitch) => ({ cast, impact, pitch });
 
-/** 20 赤羽・索恩：獵人。瞄準越久，最後一箭炸得越大 */
+/** 20 赤羽・索恩：獵人。蓄力箭越滿炸得越大 */
 const THORNE = [
   fire('skill1', { id: 'thorne_blaze', name: '爆炎箭', summary: '命中後在對手身上大範圍引爆', animation: 'bow1', sound: sound('hunt_draw', 'fire_impact', 1.1), kind: PROJECTILE, multiplier: 0.6, windup: 0.4, active: 0.06, recovery: 0.38, range: 22, height: 1.8, reaction: 'light', knockback: 1.5, poise: 14, cooldown: 8, ai: [2.5, 13], blast: 'thorne_burst',
     projectile: arrow({ speed: 34, range: 22, halfWidth: 0.34 }) }),
@@ -113,7 +113,7 @@ const PHIL = [
   field('phil_ash', '餘燼', 'ultimate', { radius: 2.2, duration: 2.6, damage: 10 }),
 ];
 
-/** 57 熾陽・薇恩：太陽騎士。終結技點亮日輪，貼近她就會被灼傷 */
+/** 57 熾陽・薇恩：太陽騎士。重擊點亮日輪，貼近她就會被灼傷 */
 const VAYNE = [
   fire('skill1', { id: 'vayne_surge', name: '熔炎衝擊', summary: '揮出寬大的火浪，削韌極高', pose: 'dash', sound: sound('crown_surge', 'fire_impact', 0.9), kind: PROJECTILE, multiplier: 2.0, windup: 0.4, active: 0.1, recovery: 0.44, range: 8, height: 2, reaction: 'heavy', knockback: 6, poise: 52, armor: true, cooldown: 8, status: 'burn', ai: [1, 7],
     projectile: wave({ speed: 19, halfWidth: 1.7, range: 8 }) }),

@@ -2,6 +2,7 @@ import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { POISE } from '../config/balanceConfig.js';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
+import { BURST_COST } from '../elements/elementDefinitions.js';
 import { lerp } from '../core/math.js';
 
 const RETREAT_COOLDOWN = 7;
@@ -67,6 +68,19 @@ export class AIDecisionSystem {
     return !this.chance(this.profile.resourceSense);
   }
 
+  /**
+   * 是否改用重攻擊；回傳蓄力秒數，不用則為 null。
+   * 對手失衡時來不及躲，最適合蓄滿。
+   */
+  considerHeavy() {
+    const { target, profile, character } = this;
+    const stunned = target.state.is(C.STUNNED);
+    const chance = stunned ? 0.25 + profile.resourceSense * 0.5 : profile.heavyChance;
+    if (!this.chance(chance)) return null;
+    const wantsBurst = character.resource.canSpend(BURST_COST) && this.chance(profile.resourceSense);
+    return stunned || wantsBurst ? 2 : this.between([0, 0.4]);
+  }
+
   #inRange(slot, distance) {
     const [min, max] = this.character.skills.skills[slot].ai;
     return distance >= min && distance <= max;
@@ -103,12 +117,12 @@ export class AIDecisionSystem {
   }
 
   /**
-   * 抓空檔：玩家進入後搖時判斷一次，經過反應時間後才出手。
+   * 抓空檔：玩家進入後搖或原地蓄力時判斷一次，經過反應時間後才出手。
    * @returns {'attack'|'skill1'|'skill2'|null}
    */
   considerOpening(dt, distance) {
     const { attack } = this.target;
-    const exposed = attack?.phase === ATTACK_PHASE.RECOVERY;
+    const exposed = attack?.phase === ATTACK_PHASE.RECOVERY || (attack?.charging && attack.chargeTime > 0.12);
     if (exposed && !this.#seenOpenings.has(attack)) {
       this.#seenOpenings.add(attack);
       if (this.chance(this.profile.openingChance)) {

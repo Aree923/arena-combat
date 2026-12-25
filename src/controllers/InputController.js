@@ -9,6 +9,7 @@ const AXIS_KEYS = Object.freeze({
  * 以 event.code 判讀，因此中文輸入法開啟時仍可操作。
  */
 export class InputController {
+  #heldActions = new Set();
   #held = new Set();
   #pressed = new Set();
   #look = { x: 0, y: 0 };
@@ -27,7 +28,11 @@ export class InputController {
     this.lockUnavailable = false;
     const options = { signal: this.#abort.signal };
     window.addEventListener('keydown', this.#onKeyDown, options);
-    window.addEventListener('keyup', (e) => this.#held.delete(e.code), options);
+    window.addEventListener('keyup', (e) => {
+      this.#held.delete(e.code);
+      this.#heldActions.delete(KEY_ACTIONS[e.code]);
+    }, options);
+    window.addEventListener('mouseup', (e) => e.button === 0 && this.#heldActions.delete('attack'), options);
     window.addEventListener('blur', () => this.enabled && this.onPause(), options);
     element.addEventListener('mousedown', this.#onMouseDown, options);
     element.addEventListener('contextmenu', (e) => e.preventDefault(), options);
@@ -46,6 +51,7 @@ export class InputController {
 
   reset() {
     this.#held.clear();
+    this.#heldActions.clear();
     this.#pressed.clear();
     this.#look.x = this.#look.y = 0;
   }
@@ -73,6 +79,11 @@ export class InputController {
     return axis;
   }
 
+  /** 是否仍按住（長按左鍵蓄力） */
+  isHeld(action) {
+    return this.#heldActions.has(action);
+  }
+
   consume(action) {
     return this.#pressed.delete(action);
   }
@@ -95,13 +106,19 @@ export class InputController {
     if (action || AXIS_KEYS[event.code]) event.preventDefault();
     if (event.repeat) return;
     this.#held.add(event.code);
-    if (action) this.#pressed.add(action);
+    if (action) {
+      this.#pressed.add(action);
+      this.#heldActions.add(action);
+    }
   };
 
   #onMouseDown = (event) => {
     if (!this.enabled) return;
     if (!this.isLocked) this.requestLock();
-    if (event.button === 0) this.#pressed.add('attack');
+    if (event.button === 0) {
+      this.#pressed.add('attack');
+      this.#heldActions.add('attack');
+    }
     if (event.button === 2) this.#pressed.add('ultimate');
   };
 

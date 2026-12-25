@@ -21,7 +21,7 @@ const setup = (id, distance) => {
 const face = () => Math.atan2(sim.enemy.position.x - sim.player.position.x, sim.enemy.position.z - sim.player.position.z);
 const cast = (slot, seconds) => { if (slot === 'ultimate') sim.player.skills.gainEnergy(100); run(sim, seconds, (i) => setCommand(sim.player, { [slot]: i === 0, faceYaw: face() })); };
 const combo = (seconds) => run(sim, seconds, () => setCommand(sim.player, { attack: true, faceYaw: face() }));
-const finisher = (seconds = 1.6) => { sim.player.comboIndex = sim.player.weapon.attacks.length - 1; sim.player.comboTimer = 1; run(sim, seconds, (i) => setCommand(sim.player, { attack: i === 0, faceYaw: face() })); };
+const heavy = (hold, seconds = hold + 1.6) => run(sim, seconds, (i) => setCommand(sim.player, { heavy: i === 0, heavyHold: i < hold * 60, faceYaw: face() }));
 const wait = (seconds, enemy = {}) => run(sim, seconds, () => { setCommand(sim.player, { faceYaw: 0 }); setCommand(sim.enemy, enemy); });
 const count = (id) => hits.filter((h) => h.attack.id === id).length;
 const gap = () => Math.hypot(sim.enemy.position.x - sim.player.position.x, sim.enemy.position.z - sim.player.position.z);
@@ -33,9 +33,9 @@ describe('20 赤羽・索恩', () => {
     cast('skill1', 1.4);
     expect([count('thorne_blaze'), count('thorne_burst')]).toEqual([1, 1]);
   });
-  it('被動：瞄準層數越多，終結箭爆炸範圍越大；閃避後的下一箭必定爆炸，只有一次', () => {
-    const radius = (aim) => { setup(ID, 6); for (let i = 0; i < aim; i++) sim.player.status.apply('focus', sim.player); let r = 0; sim.events.on('strikeLanded', ({ strike }) => { if (strike.def.id === 'thorne_pop') r = strike.radius; }); finisher(); return r; };
-    expect(radius(3)).toBeGreaterThan(radius(0) * 1.8);
+  it('被動：蓄力越滿爆炸範圍越大；閃避後的下一箭必定爆炸，只有一次', () => {
+    const radius = (hold) => { setup(ID, 6); let r = 0; sim.events.on('strikeLanded', ({ strike }) => { if (strike.def.id === 'thorne_pop') r = strike.radius; }); heavy(hold); return r; };
+    expect(radius(1.4)).toBeGreaterThan(radius(0) * 1.8);
     setup(ID, 6);
     run(sim, 0.6, (i) => setCommand(sim.player, { dodge: i === 0, moveX: 1 }));
     expect(sim.player.status.has('hunter')).toBe(true);
@@ -190,9 +190,9 @@ describe('56 鳳羽・菲爾', () => {
 
 describe('57 熾陽・薇恩', () => {
   const ID = 'fire_greatsword_female';
-  it('被動：終結技命中點亮日輪，火環跟著她移動並灼傷附近的人', () => {
+  it('被動：重攻擊命中點亮日輪，火環跟著她移動並灼傷附近的人', () => {
     setup(ID, 1.8);
-    finisher(1.5);
+    heavy(0, 1.5);
     const wheel = sim.combat.hazards.zones.find((z) => z.def.id === 'vayne_wheel');
     expect(wheel).toBeDefined();
     run(sim, 0.6, () => setCommand(sim.player, { moveX: 1 }));
@@ -269,7 +269,7 @@ describe('60 火山・芮卡', () => {
     expect(shards(0)).toBe(0);
     expect(shards(3)).toBe(3);
     setup(ID, 1.8);
-    finisher(1.6);
+    heavy(0, 1.6);
     expect(sim.player.status.stacks('magma')).toBe(1);
   });
 });

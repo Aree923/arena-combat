@@ -44,6 +44,7 @@ export class ThreatSensor {
   #noticeAttack() {
     const { attack } = this.target;
     if (!attack || this.#seen.has(attack) || NOT_DIRECT.has(attack.def.kind)) return;
+    if (attack.charging) return; // 蓄力中無法預知何時出手，放開後才反應
     if (attack.elapsed > attack.def.windup) return;
     if (horizontalDistance(this.character.position, this.target.position) > this.#reach(attack.def)) return;
     const reaction = lerp(...this.profile.dodgeReaction, this.random());

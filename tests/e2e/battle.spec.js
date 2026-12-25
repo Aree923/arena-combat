@@ -147,7 +147,7 @@ test('結算後可以更換角色再開戰', async ({ page }) => {
   expect(await page.evaluate(() => window.__arena.session.simulation.player.weapon.id)).toBe('greatsword');
 });
 
-test('72 種組合都能建立、渲染並使出普攻、兩個技能與大招', async ({ page }) => {
+test('72 種組合都能建立、渲染並使出普攻、重攻擊、兩個技能與大招', async ({ page }) => {
   await start(page);
   const failures = await page.evaluate(async () => {
     const g = window.__arena;
@@ -164,8 +164,8 @@ test('72 種組合都能建立、渲染並使出普攻、兩個技能與大招',
       player.hp = simulation.enemy.hp = 1e6;
       const seen = new Set();
       simulation.events.on('skillStarted', ({ skill }) => seen.add(skill.slot));
-      simulation.events.on('attackStarted', ({ attack }) => seen.add('attack'));
-      for (const slot of ['attack', 'skill1', 'skill2', 'ultimate']) {
+      simulation.events.on('attackStarted', ({ attack }) => seen.add(attack.def.heavy ? 'heavy' : 'attack'));
+      for (const slot of ['attack', 'heavy', 'skill1', 'skill2', 'ultimate']) {
         player.skills.gainEnergy(100);
         player.command[slot] = true;
         for (let i = 0; i < 200 && !seen.has(slot); i++) simulation.step(1 / 60);
@@ -178,7 +178,7 @@ test('72 種組合都能建立、渲染並使出普攻、兩個技能與大招',
       g.scene.renderer.render(g.scene.scene, g.scene.camera);
       const bones = Object.values(g.session.views[0].model.bones);
       const finite = bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x));
-      if (seen.size !== 4 || !finite) failed.push({ choice, seen: [...seen], finite });
+      if (seen.size !== 5 || !finite) failed.push({ choice, seen: [...seen], finite });
     }
     return { failed, count: all.length };
   });
@@ -206,7 +206,21 @@ test('Q 與 E 可各自施放、各自冷卻；能量不足時右鍵無效', asy
   await expect(page.locator('.slot.skill2')).not.toHaveClass(/ready/);
 });
 
-test('能量滿時按滑鼠右鍵施放大招；R 鍵與按住右鍵都沒有其他作用', async ({ page }) => {
+test('長按左鍵蓄力，放開出手', async ({ page }) => {
+  await start(page);
+  const attack = () => page.evaluate(() => {
+    const { attack: a } = window.__arena.session.simulation.player;
+    return { heavy: !!a?.def.heavy, charge: a?.chargeRatio ?? 0, charging: !!a?.charging };
+  });
+  await page.mouse.move(480, 270);
+  await page.mouse.down();
+  await expect.poll(async () => (await attack()).charge, { intervals: [20] }).toBeGreaterThan(0.1);
+  expect((await attack()).heavy).toBe(true);
+  await page.mouse.up();
+  await expect.poll(async () => (await attack()).charging, { intervals: [10] }).toBe(false);
+});
+
+test('能量滿時按滑鼠右鍵施放大招；R 鍵沒有作用', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
     const { events, player } = window.__arena.session.simulation;

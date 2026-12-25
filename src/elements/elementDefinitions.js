@@ -9,8 +9,8 @@ export const ELEMENTS = Object.freeze({
   wind: element('wind', '風', 0x3fcf9a, 0xe2fff0, '機動', '移動就能累積風壓，速度快、可牽引對手。'),
   thunder: element('thunder', '雷', 0x9a5cff, 0xf1e2ff, '速攻', '命中累積電荷，再一次放電爆發。'),
   water: element('water', '水', 0x2f9bff, 0xdff4ff, '續戰', '以閃避累積潮汐，減速、漩渦與回復。'),
-  earth: element('earth', '土', 0xc98a2b, 0xffe9b8, '控場', '整套連段累積岩晶，禁錮對手並震裂大範圍。'),
-  physical: element('physical', '物理', 0xe6e9f2, 0xffffff, '武技', '打滿連段累積戰意，削韌與連續打擊。'),
+  earth: element('earth', '土', 0xc98a2b, 0xffe9b8, '控場', '重擊累積岩晶，禁錮對手並震裂大範圍。'),
+  physical: element('physical', '物理', 0xe6e9f2, 0xffffff, '武技', '打滿連段累積戰意，削韌與連續重擊。'),
 });
 
 export function getElement(id) {
@@ -40,15 +40,15 @@ export const ELEMENT_DODGE = Object.freeze({
  * combo 為打完整套連段的額外獎勵。
  */
 export const RESOURCE_RULES = Object.freeze({
-  fire: Object.freeze({ name: '熱能', basic: 5, combo: 12, skill: 8 }),
-  wind: Object.freeze({ name: '風壓', basic: 4, combo: 8, skill: 6, move: 4 }),
-  thunder: Object.freeze({ name: '電荷', basic: 7, combo: 4, skill: 10 }),
-  water: Object.freeze({ name: '潮汐', basic: 5, combo: 4, skill: 8, evade: 14 }),
-  earth: Object.freeze({ name: '岩晶', basic: 3, combo: 20, skill: 10, hurt: 5 }),
-  physical: Object.freeze({ name: '戰意', basic: 4, combo: 18, skill: 6, evade: 14 }),
+  fire: Object.freeze({ name: '熱能', basic: 5, combo: 8, skill: 8, heavy: 8 }),
+  wind: Object.freeze({ name: '風壓', basic: 4, combo: 8, skill: 6, heavy: 6, move: 4 }),
+  thunder: Object.freeze({ name: '電荷', basic: 7, combo: 4, skill: 10, heavy: 8 }),
+  water: Object.freeze({ name: '潮汐', basic: 5, combo: 4, skill: 8, heavy: 6, evade: 14 }),
+  earth: Object.freeze({ name: '岩晶', basic: 3, combo: 6, skill: 10, heavy: 18, hurt: 5 }),
+  physical: Object.freeze({ name: '戰意', basic: 4, combo: 12, skill: 6, heavy: 12, evade: 14 }),
 });
 
-/** 資源足夠時，整套連段的最後一擊觸發的屬性爆發 */
+/** 滿蓄力重攻擊消耗資源觸發的屬性爆發 */
 export const BURST_COST = 50;
 export const BURSTS = Object.freeze({
   fire: Object.freeze({ name: '爆炎', multiplier: 1.35, status: 'burn' }),

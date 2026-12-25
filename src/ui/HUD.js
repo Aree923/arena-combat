@@ -89,11 +89,10 @@ export class HUD {
     this.dodgeBar = createBar();
     this.dodge = el('div', { class: 'dodge' }, '閃避', this.dodgeBar.root);
     this.player.root.append(this.dodge);
-    // 屬性資源：白線為連段終結技觸發屬性爆發所需的量
+    // 屬性資源：白線為觸發屬性爆發所需的量
     this.resourceBar = createBar();
     this.resourceBar.root.classList.add('resource');
-    this.burstMark = el('u', { style: `left:${BURST_COST}%` });
-    this.resourceBar.root.append(this.burstMark);
+    this.resourceBar.root.append(el('u', { style: `left:${BURST_COST}%` }));
     this.resourceName = el('span');
     this.player.root.append(el('div', { class: 'dodge resource-row' }, this.resourceName, this.resourceBar.root));
     this.escapeBar = createBar();
@@ -104,7 +103,7 @@ export class HUD {
     this.enemy.root.append(this.castName);
     this.reticle = el('div', { class: 'reticle', hidden: true });
     this.notice = el('div', { class: 'notice', role: 'status' });
-    this.hint = el('div', { class: 'hint' }, keyList(7));
+    this.hint = el('div', { class: 'hint' }, keyList(8));
     this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
       node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
     }));
@@ -115,7 +114,6 @@ export class HUD {
     const { events, player, enemy } = simulation;
     this.enemy.name.textContent = `${enemy.config.name}・${enemy.config.title}・${difficulty.name}`;
     this.player.name.textContent = player.config.name;
-    this.burstMark.hidden = !player.usesBurst;
     this.resourceName.textContent = RESOURCE_RULES[player.config.element].name;
     this.resourceBar.root.style.setProperty('--fill', `#${player.config.appearance.glow.toString(16).padStart(6, '0')}`);
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
@@ -169,7 +167,7 @@ export class HUD {
     this.player.update(player);
     this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / player.dodge.cooldown) * 50) / 50);
     this.resourceBar.set(Math.round(player.resource.ratio * 100) / 100);
-    this.resourceBar.root.classList.toggle('burst', player.usesBurst && player.resource.canSpend(BURST_COST));
+    this.resourceBar.root.classList.toggle('burst', player.resource.canSpend(BURST_COST));
     this.escapeBar.set(Math.round((1 - player.cooldowns.remaining('escape') / ESCAPE.cooldown) * 50) / 50);
     for (const slot of Object.values(this.slots)) slot.update(player.skills);
     this.#updateCastName(enemy);
@@ -182,7 +180,7 @@ export class HUD {
     }
   }
 
-  /** 敵人起手時顯示招式名稱，讓玩家有依據判斷何時閃避 */
+  /** 敵人蓄力時顯示招式名稱，讓玩家有依據判斷何時閃避 */
   #updateCastName(enemy) {
     const { attack } = enemy;
     const name = attack?.def.slot && attack.elapsed < attack.def.windup ? attack.def.name : '';

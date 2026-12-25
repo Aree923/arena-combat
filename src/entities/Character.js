@@ -12,9 +12,10 @@ import { getWeapon } from '../weapons/weaponDefinitions.js';
 
 /**
  * 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。
+ * heavy 為起手，heavyHold 為持續按住（蓄力）。
  */
 export const createCommand = () => ({
-  moveX: 0, moveZ: 0, faceYaw: null, attack: false, dodge: false, skill1: false, skill2: false, ultimate: false,
+  moveX: 0, moveZ: 0, faceYaw: null, attack: false, heavy: false, heavyHold: false, dodge: false, skill1: false, skill2: false, ultimate: false,
 });
 
 /**
@@ -66,11 +67,6 @@ export class Character {
     this.dodgeDirection = { x: 0, z: 1 };
   }
 
-  /** 是否使用共用的屬性爆發 */
-  get usesBurst() {
-    return !this.config.ownResource;
-  }
-
   get isAlive() {
     return !this.state.is(C.DEFEATED);
   }
@@ -102,6 +98,11 @@ export class Character {
     return this.canAct || (this.grounded && !!this.attack?.canChain);
   }
 
+  /** 可以開始重攻擊：除了一般起手時機，也可把普攻的前搖改成蓄力（長按左鍵） */
+  get canCharge() {
+    return this.canAttack || (this.grounded && this.state.is(C.ATTACKING) && !this.attack.def.heavy && this.attack.phase === ATTACK_PHASE.WINDUP);
+  }
+
   /** 受擊中掙脫連段；使用獨立冷卻，不受一般閃避冷卻影響 */
   get canEscape() {
     return (
@@ -115,7 +116,7 @@ export class Character {
 
   get canDodge() {
     if (this.canEscape) return true;
-    const cancellable = this.state.is(C.ATTACKING, C.CASTING) && this.attack?.phase === ATTACK_PHASE.RECOVERY;
+    const cancellable = this.state.is(C.ATTACKING, C.CASTING) && (this.attack?.phase === ATTACK_PHASE.RECOVERY || this.attack?.charging);
     return this.grounded && this.cooldowns.isReady('dodge') && (this.canAct || cancellable);
   }
 
@@ -164,12 +165,21 @@ export class Character {
     const slot = SKILL_SLOTS.findLast((s) => command[s] && this.canCast(s));
     if (command.dodge && this.canDodge) this.#startDodge();
     else if (slot) this.#startSkill(slot);
+    else if (command.heavy && this.canCharge) this.#startHeavy();
     else if (command.attack && this.canAttack) this.#startAttack();
   }
 
-  /** 整套連段的最後一擊出手瞬間：資源足夠就觸發屬性爆發。自己有資源用法的角色除外 */
-  #igniteFinisher() {
-    if (!this.usesBurst || this.attack.def !== this.weapon.attacks.at(-1) || !this.resource.canSpend(BURST_COST)) return;
+  #startHeavy() {
+    if (!this.state.change(C.ATTACKING)) return;
+    this.#resetCombo();
+    this.attack = new AttackAction(this.weapon.heavy, this.stats.attackSpeed);
+    this.events.emit('attackStarted', { character: this, attack: this.attack });
+  }
+
+  /** 放開蓄力的瞬間：滿蓄力且資源足夠就觸發屬性爆發 */
+  #releaseHeavy() {
+    this.events.emit('heavyReleased', { character: this });
+    if (this.attack.chargeRatio < 1 || !this.resource.canSpend(BURST_COST)) return;
     this.resource.drain(BURST_COST);
     const burst = BURSTS[this.config.element];
     this.attack.burst = burst;
@@ -224,10 +234,11 @@ export class Character {
   #updateState(dt) {
     const { state } = this;
     if (this.attack) {
-      const { windup } = this.attack.def;
-      const waiting = this.attack.elapsed < windup;
-      this.attack.tick(dt);
-      if (waiting && this.attack.elapsed >= windup) this.#igniteFinisher();
+      const wasCharging = this.attack.charging;
+      const before = this.attack.chargeRatio;
+      this.attack.tick(dt, this.command.heavyHold);
+      if (before < 1 && this.attack.chargeRatio >= 1) this.events.emit('charged', { character: this });
+      if (wasCharging && !this.attack.charging) this.#releaseHeavy();
       if (this.attack.phase === ATTACK_PHASE.DONE) {
         this.attack = null;
         state.change(C.IDLE);
@@ -282,6 +293,10 @@ export class Character {
     }
     if (this.attack?.def.moveScale) {
       this.#accelerate(dt, this.attack.def.moveScale);
+      return;
+    }
+    if (this.attack?.charging && this.attack.chargeTime > 0) {
+      velocity.x = velocity.z = 0; // 蓄力等待時站定，避免持續往前滑
       return;
     }
     if (this.attack) {

@@ -9,7 +9,6 @@ import { FIRE_CHARACTERS } from './fireCharacters.js';
  * id 格式：屬性_武器_性別
  *   combo   專屬普攻連段（取代武器的標準連段）
  *   dodge   專屬閃避參數
- *   ownResource  屬性資源由自己的技能或被動使用，不觸發共用的屬性爆發
  *   skills  skill1（Q）、skill2（E）、ultimate（右鍵），各自獨立冷卻
  */
 const { LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
@@ -25,7 +24,6 @@ export const CHARACTER_DATABASE = Object.freeze({
     difficulty: '中等',
     playstyle: '用突襲切入、以五段連擊累積熱能，趁附刃時間打滿連段，再以火焰領域封鎖場地。',
     stats: { maxHp: 4500, attack: 90 },
-    ownResource: true, // 熱能用在焰心附刃與烈焰領域，不觸發共用的屬性爆發
     // 節奏：快、快、雙連刺、橫掃、爆裂下劈
     combo: [
       { id: 'alder_1', animation: 'attack1', swing: SWING.RIGHT_TO_LEFT, multiplier: 0.59, windup: 0.16, active: 0.1, recovery: 0.28, chainAfter: 0.05, range: 2.3, arc: deg(130), reaction: 'light', knockback: 2, poise: 14, lunge: 0.7 },
@@ -72,7 +70,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     description: '棕金髮、岩石重甲、山脈紋路。',
     role: '站場破韌',
     difficulty: '簡單',
-    playstyle: '血量充足時最強：以石柱困住對手，再用帶霸體的突進與大劍把人打到失衡。',
+    playstyle: '血量充足時最強：以石柱困住對手，再用帶霸體的突進與大劍重擊把人打到失衡。',
     stats: { maxHp: 4800, attack: 83, moveSpeed: 4.8 },
     // 節奏：慢而重，終結技震出三道餘震
     combo: [
@@ -141,9 +139,8 @@ export const CHARACTER_DATABASE = Object.freeze({
     description: '深灰長髮、紅黑重裝、金屬紋飾。',
     role: '蓄積爆發',
     difficulty: '中等',
-    playstyle: '打完整套連段累積戰意，看準時機以戰歌衝擊或終章一次傾瀉；飛斧去回各打一次，逼對手離開。',
+    playstyle: '用重攻擊累積戰意，看準時機以戰歌衝擊或終章一次傾瀉；飛斧去回各打一次，逼對手離開。',
     stats: { maxHp: 4900, attack: 98 },
-    ownResource: true,
     // 節奏：橫掃、雙旋斬、反掃、躍劈
     combo: [
       slash({ id: 'leia_1', animation: 'attack1', multiplier: 1.4, windup: 0.23, active: 0.14, recovery: 0.34, chainAfter: 0.1, range: 2.7, arc: deg(200), reaction: 'heavy', knockback: 3, poise: 28, lunge: 0.8 }),
@@ -153,7 +150,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     ],
     dodge: { name: '迎擊步', distance: 3.7, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.95, counterWindow: 2.2, evadeResource: 12 },
     skills: { skill1: 'leia_warcry', skill2: 'leia_throw', ultimate: 'leia_anthem' },
-    passive: { id: 'war_song', name: '戰歌', description: '連段終結技命中額外獲得 18 戰意；戰意達 50 以上時，削韌 +25%。閃避成功後的反擊時間較長。' },
+    passive: { id: 'war_song', name: '戰歌', description: '重攻擊命中額外獲得 18 戰意；戰意達 50 以上時，削韌 +25%。閃避成功後的反擊時間較長。' },
     look: { face: { eyeTilt: 0.18, browTilt: 0.18, eyeOpen: 0.051, browThickness: 0.0052, mouthWidth: 0.037 },  design: 'leia', hair: 0x63636f, hairDark: 0x42424d, eyes: '#c8323a', coat: 0x2b2024, coatTrim: 0xb0232c, inner: 0x181316, legs: 0x2a2125, boots: 0x2e2226, metal: 0xaab0bd },
   }),
 

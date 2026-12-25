@@ -102,10 +102,10 @@ const PASSIVES = {
     },
   }),
 
-  /** 72 戰歌・蕾雅：整套連段大量累積戰意，戰意高時更容易打出失衡 */
+  /** 72 戰歌・蕾雅：重攻擊大量累積戰意，戰意高時更容易打出失衡 */
   war_song: () => ({
     onHit({ owner, def }) {
-      if (def === owner.weapon.attacks.at(-1)) owner.resource.gain(18);
+      if (def.heavy) owner.resource.gain(18);
     },
     update({ owner }) {
       owner.bonus.poise = owner.resource.value >= 50 ? 1.25 : 1;
@@ -144,6 +144,7 @@ export class PassiveSystem {
   #hitGain({ owner, rules }, def) {
     if (def.derived) return 0; // 被動衍生的傷害不再產生資源
     if (def.slot) return rules.skill ?? 0;
+    if (def.heavy) return rules.heavy ?? 0;
     return (rules.basic ?? 0) + (def === owner.weapon.attacks.at(-1) ? rules.combo ?? 0 : 0);
   }
 

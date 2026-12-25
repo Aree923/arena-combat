@@ -82,7 +82,6 @@ export function createCharacterConfig({ gender, element: elementId, weapon: weap
     passive: entry?.passive ?? null,
     skills: entry?.skills ?? genericSkills(elementId),
     combo: entry?.combo ?? null,
-    ownResource: entry?.ownResource ?? false,
     dodge: createDodge(elementId, weaponId, entry?.dodge),
     stats: Object.freeze({ ...BASE_STATS, ...entry?.stats }),
     appearance: createAppearance(gender, element, rival, mirror, twin, entry?.look),

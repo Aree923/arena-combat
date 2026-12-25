@@ -9,19 +9,19 @@ export const FIRE_CHARACTERS = {
     id: 'fire_bow_male', number: 20, name: '赤羽・索恩',
     personality: '沉得住氣的老獵人，喜歡等對手自己走進射程。',
     description: '橘紅髮、火鳥羽飾、紅金長衣。',
-    role: '瞄準範圍輸出', difficulty: '中等',
-    playstyle: '用箭雨封住去路，再打滿連段，讓最後一箭大範圍引爆；閃避後的第一箭必定爆炸，火鳥去回各打一次。',
+    role: '蓄力範圍輸出', difficulty: '中等',
+    playstyle: '用箭雨封住去路，再以蓄滿的重攻擊引爆；閃避後的第一箭必定爆炸，火鳥去回各打一次。',
     stats: { maxHp: 3800, attack: 65 },
     // 節奏：沉、沉、三箭齊射、爆頭一箭
     combo: [
       arrow({ id: 'thorne_1', multiplier: 0.32, windup: 0.32, active: 0.05, recovery: 0.3, projectile: { speed: 31, range: 20 } }),
       arrow({ id: 'thorne_2', multiplier: 0.32, windup: 0.3, active: 0.05, recovery: 0.3, projectile: { speed: 31, range: 20 } }),
       arrow({ id: 'thorne_3', multiplier: 0.22, windup: 0.4, active: 0.08, recovery: 0.36, chainAfter: 0.12, energyGain: 3, waves: { count: 3, interval: 0.02 }, projectile: { speed: 29, range: 13, spread: [-0.1, 0, 0.1] } }),
-      arrow({ id: 'thorne_4', multiplier: 0.86, windup: 0.56, active: 0.06, recovery: 0.5, chainAfter: null, moveScale: 0.3, reaction: 'heavy', knockback: 5, poise: 28, projectile: { speed: 36, range: 24, halfWidth: 0.24 } }),
+      arrow({ id: 'thorne_4', multiplier: 0.86, windup: 0.56, active: 0.06, recovery: 0.5, chainAfter: null, moveScale: 0.3, reaction: 'heavy', knockback: 5, poise: 28, blast: 'thorne_pop', projectile: { speed: 36, range: 24, halfWidth: 0.24 } }),
     ],
     dodge: { name: '赤羽步', distance: 4.8, duration: 0.38, invulnerableTo: 0.27, cooldown: 1 },
     skills: { skill1: 'thorne_blaze', skill2: 'thorne_rain', ultimate: 'thorne_bird' },
-    passive: { id: 'fire_hunter', name: '獵焰', description: '箭矢命中累積瞄準（最多三層），連段的最後一箭會爆炸，層數越多範圍越大。閃避後 2.6 秒內的下一箭必定爆炸。' },
+    passive: { id: 'fire_hunter', name: '獵焰', description: '重攻擊命中會爆炸，蓄力越滿範圍越大。閃避後 2.6 秒內的下一箭必定爆炸。' },
     look: { design: 'thorne', glow: 0xff6a1e, face: { eyeTilt: 0.08, browTilt: 0.06, eyeOpen: 0.041, jawWidth: 1.06 }, hair: 0xe0612a, hairDark: 0xa13a1c, eyes: '#e0a02a', coat: 0x96281f, coatTrim: 0xdca03a, inner: 0x3a211c, legs: 0x4a3328, boots: 0x5a3622, metal: 0xe2b04a, accent: 0xc9502a },
   }),
 
@@ -29,7 +29,7 @@ export const FIRE_CHARACTERS = {
     id: 'fire_greatsword_male', number: 21, name: '熔岩・德洛',
     personality: '脾氣像熔岩，流得慢，但沒有人擋得住。',
     description: '深紅髮、熔岩紋重甲、橘色發光裂紋。',
-    role: '熔岩佔地', difficulty: '簡單',
+    role: '重擊佔地', difficulty: '簡單',
     playstyle: '一路把地面變成熔岩，逼對手換位；累積三層熔核後打完整套連段，核心迸裂能直接打出失衡。',
     stats: { maxHp: 5200, attack: 87, moveSpeed: 4.7 },
     // 節奏：沉重的反掃、下劈、砸出熔池
@@ -40,7 +40,7 @@ export const FIRE_CHARACTERS = {
     ],
     dodge: { name: '沉步', distance: 3.4, duration: 0.4, invulnerableTo: 0.31, cooldown: 0.98 },
     skills: { skill1: 'delo_pillar', skill2: 'delo_drag', ultimate: 'delo_tide' },
-    passive: { id: 'molten_core', name: '熔核', description: '沉重的招式命中會累積熔核；滿三層後，連段終結技會引發大範圍迸裂。踩進熔岩的對手會變慢。' },
+    passive: { id: 'molten_core', name: '熔核', description: '重攻擊與沉重的招式命中會累積熔核；滿三層後，連段終結技會引發大範圍迸裂。踩進熔岩的對手會變慢。' },
     look: { design: 'delo', glow: 0xff5212, face: { jawWidth: 1.22, chinLength: 0.149, eyeOpen: 0.039, browThickness: 0.0082, browHeight: 0.037, eyeTilt: 0.05, browTilt: 0.16 }, hair: 0x8a2320, hairDark: 0x5a1618, eyes: '#ff8a2a', coat: 0x3d3533, coatTrim: 0xd4571c, inner: 0x211a1a, legs: 0x3a302e, boots: 0x2d2524, metal: 0x6b5d59, accent: 0x51433f },
   }),
 
@@ -72,7 +72,6 @@ export const FIRE_CHARACTERS = {
     role: '熱能壓制', difficulty: '中等',
     playstyle: '貼近持續開火，把熱能撐在六成以上就會過熱增傷；跑動會散熱，要在走位和火力之間取捨。',
     stats: { maxHp: 3800, attack: 65, moveSpeed: 5.4 },
-    ownResource: true,
     // 節奏：雙點、雙點、貫穿重彈
     combo: [
       bullet({ id: 'rein_1', multiplier: 0.2, windup: 0.16, active: 0.05, recovery: 0.24, projectile: { speed: 38, range: 11 } }),
@@ -91,7 +90,7 @@ export const FIRE_CHARACTERS = {
     personality: '火山監牢的獄卒，從來沒有讓人逃走過。',
     description: '暗橘髮、黑金裝甲、火山裂紋。',
     role: '拘束灼燒', difficulty: '簡單',
-    playstyle: '用熾鏈把對手拖到面前，再打完整套連段烙印；燃燒和烙印會同時跳動，拉長戰鬥對你有利。',
+    playstyle: '用熾鏈把對手拖到面前，以重擊烙印；燃燒和烙印會同時跳動，拉長戰鬥對你有利。',
     stats: { maxHp: 5200, attack: 97, moveSpeed: 4.7 },
     // 節奏：下劈、橫掃、雙旋重掃
     combo: [
@@ -101,7 +100,7 @@ export const FIRE_CHARACTERS = {
     ],
     dodge: { name: '獄步', distance: 3.6, duration: 0.37, invulnerableTo: 0.29, cooldown: 0.96 },
     skills: { skill1: 'bruk_quake', skill2: 'bruk_chain', ultimate: 'bruk_volcano' },
-    passive: { id: 'inferno_brand', name: '獄火烙印', description: '連段終結技與熾鏈會烙印對手五秒，與燃燒同時造成持續傷害。' },
+    passive: { id: 'inferno_brand', name: '獄火烙印', description: '重攻擊、連段終結技與熾鏈會烙印對手五秒，與燃燒同時造成持續傷害。' },
     look: { design: 'bruk', glow: 0xff5a18, face: { jawWidth: 1.2, chinLength: 0.147, eyeOpen: 0.04, browThickness: 0.0078, browHeight: 0.037, browTilt: 0.2 }, skin: 0xd9a27e, hair: 0xb5562a, hairDark: 0x73331d, eyes: '#ffb02a', coat: 0x272126, coatTrim: 0xc98a2c, inner: 0x171316, legs: 0x3a2c2a, boots: 0x33241f, metal: 0xc79a3e, accent: 0x5b2a20 },
   }),
 
@@ -112,7 +111,6 @@ export const FIRE_CHARACTERS = {
     role: '突刺連擊', difficulty: '中等',
     playstyle: '先用焰紋強化，再以刺擊快速打完五次普攻；熱能達四成時，整套連段會多一道火柱收尾。',
     stats: { maxHp: 4100, attack: 79 },
-    ownResource: true,
     // 節奏：刺、刺、回斬、三連刺、上挑劈落
     combo: [
       slash({ id: 'aina_1', animation: 'lunge', swing: THRUST, multiplier: 0.54, windup: 0.15, active: 0.09, recovery: 0.26, chainAfter: 0.05, range: 2.6, arc: deg(56), knockback: 1.2, poise: 12, lunge: 0.9 }),
@@ -143,7 +141,7 @@ export const FIRE_CHARACTERS = {
     ],
     dodge: { name: '鳳翔', distance: 5.2, duration: 0.46, invulnerableTo: 0.33, cooldown: 1.04 },
     skills: { skill1: 'phil_plumes', skill2: 'phil_bath', ultimate: 'phil_phoenix' },
-    passive: { id: 'phoenix_ember', name: '浴火重生', description: 'HP 首次低於三成時，震開對手並回復生命（每場一次）。連段的最後一箭命中會留下火場。' },
+    passive: { id: 'phoenix_ember', name: '浴火重生', description: 'HP 首次低於三成時，震開對手並回復生命（每場一次）。重攻擊命中會留下火場，蓄力越滿範圍越大。' },
     look: { design: 'phil', glow: 0xff7a34, light: 0xffe6a8, face: { eyeOpen: 0.055, eyeTilt: 0.04, browTilt: -0.05, mouthCurve: 0.004 }, hair: 0xe8683a, hairDark: 0xb24426, eyes: '#e8a030', coat: 0xc23a2c, coatTrim: 0xeab84a, inner: 0xf5e6d2, legs: 0xf0dcc6, boots: 0xa23326, metal: 0xf0c050, accent: 0xf0a040 },
   }),
 
@@ -152,7 +150,7 @@ export const FIRE_CHARACTERS = {
     personality: '正直到有點固執的太陽騎士，喜歡正面迎戰。',
     description: '橘金短髮、紅黑重甲、太陽紋路。',
     role: '近身壓迫', difficulty: '中等',
-    playstyle: '打完整套連段或閃避成功會點亮日輪，貼著對手就能持續灼傷；躍斬與火浪負責追人和削韌。',
+    playstyle: '重擊命中或閃避成功會點亮日輪，貼著對手就能持續灼傷；躍斬與火浪負責追人和削韌。',
     stats: { maxHp: 4700, attack: 73, moveSpeed: 4.9 },
     // 節奏：橫掃、雙旋斬、躍劈
     combo: [
@@ -162,7 +160,7 @@ export const FIRE_CHARACTERS = {
     ],
     dodge: { name: '日耀迴步', distance: 3.8, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.95 },
     skills: { skill1: 'vayne_surge', skill2: 'vayne_leap', ultimate: 'vayne_core' },
-    passive: { id: 'sun_crest', name: '日輪', description: '連段終結技命中，或閃避成功時，點亮跟隨自身的日輪四秒，持續灼傷附近的對手。' },
+    passive: { id: 'sun_crest', name: '日輪', description: '重攻擊與連段終結技命中，或閃避成功時，點亮跟隨自身的日輪四秒，持續灼傷附近的對手。' },
     look: { design: 'vayne', glow: 0xff8a1e, light: 0xffeaa6, face: { eyeTilt: 0.12, browTilt: 0.1, eyeOpen: 0.05, browThickness: 0.0056 }, hair: 0xf2a247, hairDark: 0xc4752c, eyes: '#f0a020', coat: 0xb02a26, coatTrim: 0xe8b13e, inner: 0x211a1e, legs: 0x2a2126, boots: 0x8f2422, metal: 0xe3b452, accent: 0x2b2228 },
   }),
 
@@ -211,7 +209,7 @@ export const FIRE_CHARACTERS = {
     personality: '豪爽的採礦人，覺得沒有一斧頭解決不了的事。',
     description: '暗紅長髮、黑金重裝、熔岩晶體。',
     role: '蓄晶爆發', difficulty: '中等',
-    playstyle: '用整套連段和熔晶雷採集熔晶，存滿三顆再放地裂，一路連炸；熔晶雷可以預先丟在對手的退路上。',
+    playstyle: '用重攻擊採集熔晶，存滿三顆再放地裂，一路連炸；熔晶雷可以預先丟在對手的退路上。',
     stats: { maxHp: 4800, attack: 94 },
     // 節奏：橫掃、反掃、下劈、砸地
     combo: [
@@ -222,7 +220,7 @@ export const FIRE_CHARACTERS = {
     ],
     dodge: { name: '踏熔步', distance: 3.9, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.92 },
     skills: { skill1: 'rika_fissure', skill2: 'rika_mines', ultimate: 'rika_eruption' },
-    passive: { id: 'magma_miner', name: '採晶', description: '連段終結技與熔晶雷命中可採到熔晶（最多三顆），火山地裂命中時每顆多炸一次；帶著熔晶貼身時削韌提高 12%。' },
+    passive: { id: 'magma_miner', name: '採晶', description: '重攻擊與連段終結技命中可採到熔晶（最多三顆），火山地裂命中時每顆多炸一次；帶著熔晶貼身時削韌提高 12%。' },
     look: { design: 'rika', glow: 0xff3c1c, face: { eyeTilt: 0.08, browTilt: 0.12, eyeOpen: 0.05, mouthWidth: 0.038, mouthCurve: 0.004, browThickness: 0.0056 }, skin: 0xeebb98, hair: 0x8f2a2c, hairDark: 0x5c181e, eyes: '#ff7a2a', coat: 0x2f262a, coatTrim: 0xcf9434, inner: 0x5a4238, legs: 0x4a3a34, boots: 0x3a2a24, metal: 0xc99a44, accent: 0x7a3a2c },
   }),
 };

@@ -10,7 +10,7 @@ export function createMainMenu({ onSelect }) {
       'div',
       { class: 'panel' },
       el('h1', {}, '雲上試煉'),
-      el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；累積屬性資源，再用整套連段的最後一擊引爆。'),
+      el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
       el('div', { class: 'stack' }, button('選擇角色', onSelect, true), toggle),
       keys,
     ),

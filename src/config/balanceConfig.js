@@ -47,9 +47,17 @@ export const POISE = Object.freeze({
   protection: 0.4,
 });
 
+/** 蓄力重攻擊：按住越久，傷害與削韌越高 */
+export const CHARGE = Object.freeze({
+  holdPoint: 0.75, // 停在前搖的這個比例等待放開
+  maxTime: 0.8,
+  damage: 0.8, // 滿蓄力額外倍率
+  poise: 0.7,
+});
+
 export const DASH_ATTACK = Object.freeze({ window: 0.28 }); // 閃避結束後可接衝刺攻擊的時間
 
-/** 脫身：被普通命中後可用閃避掙脫連段；擊退與失衡時不行 */
+/** 脫身：被輕擊或重擊命中後可用閃避掙脫連段；擊退與失衡時不行 */
 export const ESCAPE = Object.freeze({ delay: 0.12, cooldown: 7 });
 
 /** 大招能量 */
@@ -68,7 +76,6 @@ export const STATUS_EFFECTS = Object.freeze({
   thunder_mark: Object.freeze({ name: '雷印', duration: 8, maxStacks: 3 }),
   wind_shadow: Object.freeze({ name: '風影', duration: 3, buff: true }),
   // 火屬性角色。perStack 為每層都造成一份傷害
-  focus: Object.freeze({ name: '瞄準', duration: 4, maxStacks: 3, buff: true }),
   hunter: Object.freeze({ name: '獵焰', duration: 2.6, buff: true }),
   lava: Object.freeze({ name: '熔岩', duration: 1, speed: 0.7 }),
   molten: Object.freeze({ name: '熔核', duration: 14, maxStacks: 3, buff: true }),

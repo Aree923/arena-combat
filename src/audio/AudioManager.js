@@ -62,9 +62,11 @@ export class AudioManager {
     events.on('attackStarted', ({ character, attack }) => {
       const { def } = attack;
       const shot = RANGED_SHOT[character.weapon.id];
-      const weight = def.windup > 0.24 ? 'swing_heavy' : 'swing_light';
-      this.play(shot ?? weight, { pitch: 0.94 + Math.random() * 0.12, volume: 0.8 });
+      const weight = def.windup > 0.24 || def.heavy ? 'swing_heavy' : 'swing_light';
+      if (!def.heavy) this.play(shot ?? weight, { pitch: 0.94 + Math.random() * 0.12, volume: 0.8 });
     });
+    events.on('heavyReleased', ({ character }) => this.play(RANGED_SHOT[character.weapon.id] ?? 'swing_heavy', { pitch: 0.85 }));
+    events.on('charged', ({ character }) => character === player && this.play('charge_full'));
     events.on('burst', () => this.play('burst'));
     events.on('skillStarted', ({ skill }) => this.play(skill.sound.cast, { pitch: skill.sound.pitch }));
     events.on('skillReleased', ({ skill }) => skill.sound && this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7 }));
