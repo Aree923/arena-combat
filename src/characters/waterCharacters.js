@@ -32,7 +32,7 @@ export const WATER_CHARACTERS = {
   water_daggers_male: entry('water_daggers_male', 'milo', 16, '雨燕・米洛', {
     personality: '調皮的信差少年，總在雨停前趕到。', description: '湖藍髮、輕型白衣、透明水晶飾件。', role: '分身協同', difficulty: '中等',
     playstyle: '每次閃避都存下水影，之後的普攻會由水影補刀；閃避成功一次拿滿三層，抓準時機最賺。',
-    stats: { maxHp: 3980, attack: 72.7 },
+    stats: { maxHp: 4100, attack: 76.1 },
     combo: melee('milo', 'daggers', [['attack1', 0.54, 0.1, 0.07, 0.18, 1.9, 120], ['dagger2', 0.54, 0.09, 0.07, 0.18, 1.9, 120], ['dagger4', 0.38, 0.1, 0.18, 0.19, 2, 260, { multiHit: { count: 2, interval: 0.09 }, energyGain: 3 }], ['dagger2', 0.58, 0.09, 0.07, 0.19, 1.9, 130], ['dagger5', 1.3, 0.17, 0.1, 0.35, 2.2, 90]]),
     dodge: { name: '點水', distance: 4.8, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.78 },
     passive: { id: 'milo_shadow', name: '水影', description: '閃避獲得一層水影，閃避成功再得兩層（最多三層）；每次普攻命中消耗一層，由水影補上一刀。' },
@@ -41,7 +41,7 @@ export const WATER_CHARACTERS = {
   water_pistol_male: entry('water_pistol_male', 'ed', 17, '雨幕・艾德', {
     personality: '疲憊的老偵探，下雨天腦袋特別清楚。', description: '灰藍髮、長版防水外套、雨滴飾紋。', role: '減速消耗', difficulty: '簡單',
     playstyle: '一直打中就能讓對手越來越慢，第六次命中還會短暫動不了；積水彈鋪路，雨幕連射拉開距離。',
-    stats: { maxHp: 3860, attack: 66.1 },
+    stats: { maxHp: 3940, attack: 68.1 },
     combo: volley('ed', 'pistol', [[0.22, 0.18, 0.05, 0.26, 36, 13], [0.22, 0.12, 0.05, 0.26, 36, 13], [0.22, 0.12, 0.05, 0.27, 36, 13], [0.7, 0.32, 0.05, 0.5, 40, 15]]),
     dodge: { name: '踏雨', distance: 4.4, duration: 0.46, invulnerableTo: 0.34, cooldown: 1.02 },
     passive: { id: 'ed_drench', name: '濕透', description: '命中讓對手變濕：三層起減速，第六層短暫禁錮。對浸濕的對手傷害提高 12%。' },
@@ -50,7 +50,7 @@ export const WATER_CHARACTERS = {
   water_axe_male: entry('water_axe_male', 'ron', 18, '冰河・羅恩', {
     personality: '北地的守墓人，一句話能讓房間降溫。', description: '冰白髮、深藍重裝、冰晶肩甲。', role: '凍結控制', difficulty: '中等',
     playstyle: '冰面減速、冰刺列追擊，四次命中就能凍結對手；凍住的瞬間正是蓄滿重攻擊的時機。',
-    stats: { maxHp: 5020, attack: 85.2, moveSpeed: 4.7 },
+    stats: { maxHp: 5140, attack: 88.2, moveSpeed: 4.7 },
     combo: melee('ron', 'axe', [['attack1', 1.4, 0.27, 0.14, 0.36, 2.7, 200], ['attack3', 1.45, 0.27, 0.12, 0.36, 2.8, 80], ['slam', 2.25, 0.43, 0.1, 0.57, 3, 0]]),
     dodge: { name: '霜步', distance: 3.7, duration: 0.42, invulnerableTo: 0.33, cooldown: 0.97 },
     passive: { id: 'ron_chill', name: '寒流', description: '命中累積寒流，第四層（重攻擊為第三層）凍結對手 1.1 秒。' },

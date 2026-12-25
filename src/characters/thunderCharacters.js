@@ -95,7 +95,7 @@ export const THUNDER_CHARACTERS = {
   thunder_axe_female: entry('thunder_axe_female', 'freya', 48, '雷霆・芙蕾', {
     personality: '爽朗的女武神，越危險笑得越開心。', description: '深藍短髮、銀紫裝甲、閃電肩飾。', role: '閃避反擊', difficulty: '困難', ownResource: true,
     playstyle: '盯著對手起手再閃，成功就充滿雷能；接下來兩次命中都帶迴雷，存夠雷能再放雷能震盪。',
-    stats: { maxHp: 5000, attack: 95.3 },
+    stats: { maxHp: 4820, attack: 90.1 },
     combo: melee('freya', 'axe', [['attack2', 1.3, 0.23, 0.13, 0.33, 2.7, 190], ['attack3', 1.4, 0.25, 0.12, 0.35, 2.8, 80], ['attack1', 2.1, 0.38, 0.16, 0.54, 2.9, 260]]),
     dodge: { name: '雷躍', distance: 4.4, duration: 0.33, invulnerableTo: 0.27, cooldown: 0.84, counterWindow: 1.8 },
     passive: { id: 'freya_riposte', name: '迴雷', description: '閃避成功獲得 35 點電荷，接下來兩次命中各追加一道迴雷。' },

@@ -123,7 +123,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '場地控制',
     difficulty: '簡單',
     playstyle: '鋪好水域再開火，水域中的每一發都更痛；囚星泡困住想靠近的對手，暴雨則追著人下。',
-    stats: { maxHp: 3800, attack: 66 },
+    stats: { maxHp: 4000, attack: 71 },
     // 節奏：三連點射、雙發、水彈
     combo: [
       ...[1, 2, 3].map((n) => bullet({ id: `amy_${n}`, multiplier: 0.19, windup: n === 1 ? 0.17 : 0.09, active: 0.05, recovery: 0.26, knockback: 1, projectile: { speed: 36, range: 11 } })),

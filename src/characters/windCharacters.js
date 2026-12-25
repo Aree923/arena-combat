@@ -14,7 +14,7 @@ export const WIND_CHARACTERS = {
   wind_bow_male: entry('wind_bow_male', 'ivan', 2, '蒼羽・艾文', {
     personality: '講話慢條斯理，從不在風停之前鬆弦。', description: '淺綠髮、羽毛披肩、輕盈長衣。', role: '定點狙擊', difficulty: '中等',
     playstyle: '站穩腳步就會蓄風，讓終結箭一次放出；先用風阱把人困住，再補上穿嵐箭。',
-    stats: { maxHp: 4380, attack: 82.7 },
+    stats: { maxHp: 4520, attack: 86.6 },
     combo: volley('ivan', 'bow', [[0.34, 0.32, 0.05, 0.3, 30, 20], [0.34, 0.28, 0.05, 0.3, 30, 20], [0.4, 0.3, 0.05, 0.32, 32, 21], [0.92, 0.54, 0.06, 0.5, 38, 25, { projectile: { pierce: true } }]]),
     dodge: { name: '乘羽', distance: 5.2, duration: 0.48, invulnerableTo: 0.34, cooldown: 1.02 },
     passive: { id: 'ivan_still', name: '聽風', description: '沒有全速移動時每 0.75 秒蓄風一層（最多四層），終結箭或重攻擊命中時逐層爆發。' },
@@ -86,7 +86,7 @@ export const WIND_CHARACTERS = {
   wind_pistol_female: entry('wind_pistol_female', 'nova', 41, '浮羽・諾薇', {
     personality: '反應慢半拍的天文迷，抬頭看天比看路多。', description: '白綠髮、輕盈科技服、漂浮羽飾。', role: '空中壓制', difficulty: '中等',
     playstyle: '腳步不要停，移動時傷害更高；浮空掃射預判對手去路，羽落步撤退時留下延遲爆開的浮羽。',
-    stats: { maxHp: 3480, attack: 63.6, moveSpeed: 5.4 },
+    stats: { maxHp: 3540, attack: 65.5, moveSpeed: 5.4 },
     combo: volley('nova', 'pistol', [[0.12, 0.15, 0.1, 0.24, 40, 12, { moveScale: 0.8, waves: { count: 2, interval: 0.06 } }], [0.12, 0.1, 0.1, 0.24, 40, 12, { moveScale: 0.8, waves: { count: 2, interval: 0.06 } }], [0.12, 0.1, 0.15, 0.25, 40, 12, { moveScale: 0.8, waves: { count: 3, interval: 0.055 } }], [0.6, 0.27, 0.05, 0.45, 42, 14, { projectile: { pierce: true } }]]),
     dodge: { name: '羽落', distance: 5.5, duration: 0.42, invulnerableTo: 0.3, cooldown: 0.96 },
     passive: { id: 'nova_light', name: '輕羽', description: '移動時傷害提高 12%；移動中以普攻命中額外獲得風壓。' },

@@ -50,7 +50,7 @@ export const FIRE_CHARACTERS = {
     description: '黑紅髮、暗色短衣、橘色火焰紋路。',
     role: '疊層引爆', difficulty: '困難',
     playstyle: '用快刀把燼痕疊到五層，再以引燼一次炸開；留影能換到背後，原地的殘影會替你收尾。',
-    stats: { maxHp: 3800, attack: 71 },
+    stats: { maxHp: 3800, attack: 68 },
     // 節奏：快、快、雙連刺、反手、交叉穿心
     combo: [
       slash({ id: 'calo_1', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.55, windup: 0.1, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(120), knockback: 1.4, poise: 9 }),
@@ -131,7 +131,7 @@ export const FIRE_CHARACTERS = {
     description: '橘紅長髮、紅金羽衣、鳳凰頭飾。',
     role: '追蹤續戰', difficulty: '簡單',
     playstyle: '火羽會自己找人，專心走位就好；被貼近時用浴火彈開並回復，瀕死時還能重生一次。',
-    stats: { maxHp: 3500, attack: 60 },
+    stats: { maxHp: 3500, attack: 57 },
     // 節奏：雙羽、雙羽、追羽、鳳鳴一箭
     combo: [
       arrow({ id: 'phil_1', multiplier: 0.18, windup: 0.24, active: 0.12, recovery: 0.28, energyGain: 3, waves: { count: 2, interval: 0.09 }, projectile: { speed: 26, range: 17 } }),
@@ -210,7 +210,7 @@ export const FIRE_CHARACTERS = {
     description: '暗紅長髮、黑金重裝、熔岩晶體。',
     role: '蓄晶爆發', difficulty: '中等',
     playstyle: '用重攻擊採集熔晶，存滿三顆再放地裂，一路連炸；熔晶雷可以預先丟在對手的退路上。',
-    stats: { maxHp: 4800, attack: 94 },
+    stats: { maxHp: 4800, attack: 90 },
     // 節奏：橫掃、反掃、下劈、砸地
     combo: [
       slash({ id: 'rika_1', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 1.2, windup: 0.22, active: 0.13, recovery: 0.33, chainAfter: 0.08, range: 2.6, arc: deg(190), reaction: 'heavy', knockback: 2, poise: 25, lunge: 0.8 }),

@@ -86,7 +86,7 @@ export const PHYSICAL_CHARACTERS = {
   physical_daggers_female: entry('physical_daggers_female', 'mirei', 70, '殘月・米蕾', {
     personality: '沉靜的守夜人，只在月光下說實話。', description: '銀灰長髮、黑白輕裝、月形飾品。', role: '月影追擊', difficulty: '困難',
     playstyle: '閃避成功後的四次命中都有月影追擊；月返能隨時繞背，讓下一次閃避更容易成功。',
-    stats: { maxHp: 3920, attack: 74.3 },
+    stats: { maxHp: 4040, attack: 77.8 },
     combo: melee('mirei', 'daggers', [['dagger4', 0.5, 0.1, 0.07, 0.18, 1.9, 130], ['dagger2', 0.5, 0.09, 0.07, 0.17, 1.9, 130], ['attack2', 0.52, 0.09, 0.07, 0.17, 1.9, 130], ['dagger4', 0.36, 0.1, 0.18, 0.19, 2.1, 300, { multiHit: { count: 2, interval: 0.1 }, energyGain: 3 }], ['dagger2', 0.54, 0.09, 0.07, 0.19, 1.9, 130], ['dagger5', 1.2, 0.17, 0.1, 0.34, 2.2, 90]]),
     dodge: { name: '月隱', distance: 4.6, duration: 0.36, invulnerableTo: 0.29, cooldown: 0.78, counterWindow: 1.8 },
     passive: { id: 'mirei_moon', name: '月影', description: '閃避成功後，接下來四次命中都由月影追擊。極速期間攻擊加快 25%。' },
