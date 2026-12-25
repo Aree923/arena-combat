@@ -1,3 +1,5 @@
+import { VOICES } from './voices.js';
+
 /**
  * 音效配方，全部即時合成，不使用任何外部音檔。
  * 每層：type 為波形或 'noise'；f 為 [起始, 結束] 頻率（noise 為濾波頻率）；
@@ -93,6 +95,7 @@ export const SOUNDS = Object.freeze({
   crater_crack: [n([1100, 120], 0.34, 0.54, { q: 0.8 }), t('square', [130, 52], 0.2, 0.16)],
   crater_toss: [t('triangle', [240, 480], 0.18, 0.2), n([600, 1700], 0.24, 0.28, { q: 1.2 })],
   crater_erupt: [n([90, 700], 1.0, 0.6, { q: 0.5 }), t('sine', [34, 88], 1.0, 0.5)],
+  ...VOICES, // 風、雷、水、土、物理角色的起手音
   // 介面
   ui_click: [t('triangle', [660, 880], 0.06, 0.16)],
   battle_start: [t('triangle', [330, 330], 0.14, 0.2), t('triangle', [495, 495], 0.3, 0.22, { at: 0.13 })],

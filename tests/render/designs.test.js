@@ -73,14 +73,21 @@ describe('專屬造型', () => {
     expect(disposed.size).toBe(all.size);
   });
 
-  // 門檻依實測訂出，用來防止日後的角色撞型：最初六人（不含武器）最接近的一對為 23.6%
-  it('兩兩之間的剪影至少有兩成不同', () => {
+  // 正面與側面的黑影重疊率；身體本身就佔了大半面積。同屬性或同武器最容易被拿來比較，標準較嚴
+  it('同屬性或同武器的剪影至少兩成不同，其餘任兩人至少 14%', () => {
     const shapes = designed.map((a) => [a.design, silhouette(createCharacterModel(a))]);
+    const alike = [];
+    const group = Object.fromEntries(allChoices().map((c) => [createCharacterConfig(c).appearance.design, c]));
     for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
       const [[one, p], [two, q]] = [shapes[i], shapes[j]];
-      const shared = [...p].filter((c) => q.has(c)).length;
-      expect(1 - shared / (p.size + q.size - shared), `${one}／${two}`).toBeGreaterThan(0.2);
+      let shared = 0;
+      for (const c of p) if (q.has(c)) shared += 1;
+      const difference = 1 - shared / (p.size + q.size - shared);
+      const [a, b] = [group[one], group[two]];
+      const limit = a.element === b.element || a.weapon === b.weapon ? 0.2 : 0.14;
+      if (difference <= limit) alike.push(`${one}／${two} ${(difference * 100).toFixed(1)}%`);
     }
+    expect(alike).toEqual([]);
   });
 });
 

@@ -15,6 +15,11 @@ import { DORN } from './dorn.js';
 import { ETHAN } from './ethan.js';
 import { LEIA } from './leia.js';
 import { LISE } from './lise.js';
+import { EARTH_DESIGNS } from './earthSet.js';
+import { PHYSICAL_DESIGNS } from './physicalSet.js';
+import { THUNDER_DESIGNS } from './thunderSet.js';
+import { WATER_DESIGNS } from './waterSet.js';
+import { WIND_DESIGNS } from './windSet.js';
 
 /**
  * 專屬造型。鍵值對應角色資料的 look.design。
@@ -24,4 +29,4 @@ import { LISE } from './lise.js';
  *   weapons   { right, left } 建模函式；握把沿 +Z、原點在握把中心
  *   hair、body 建模函式，參數為 MeshKit
  */
-export const DESIGNS = Object.freeze({ alder: ALDER, ethan: ETHAN, dorn: DORN, lise: LISE, amy: AMY, leia: LEIA, bruk: BRUK, calo: CALO, delo: DELO, rein: REIN, thorne: THORNE, aina: AINA, evi: EVI, lina: LINA, phil: PHIL, rika: RIKA, vayne: VAYNE });
+export const DESIGNS = Object.freeze({ alder: ALDER, ethan: ETHAN, dorn: DORN, lise: LISE, amy: AMY, leia: LEIA, bruk: BRUK, calo: CALO, delo: DELO, rein: REIN, thorne: THORNE, aina: AINA, evi: EVI, lina: LINA, phil: PHIL, rika: RIKA, vayne: VAYNE, ...WIND_DESIGNS, ...THUNDER_DESIGNS, ...WATER_DESIGNS, ...EARTH_DESIGNS, ...PHYSICAL_DESIGNS });

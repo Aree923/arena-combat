@@ -1,6 +1,11 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { arrow, bullet, define, deg, slash } from './define.js';
+import { EARTH_CHARACTERS } from './earthCharacters.js';
 import { FIRE_CHARACTERS } from './fireCharacters.js';
+import { PHYSICAL_CHARACTERS } from './physicalCharacters.js';
+import { THUNDER_CHARACTERS } from './thunderCharacters.js';
+import { WATER_CHARACTERS } from './waterCharacters.js';
+import { WIND_CHARACTERS } from './windCharacters.js';
 
 /**
  * 角色資料庫。每筆為一名「專屬設計已完成」的角色；
@@ -155,4 +160,9 @@ export const CHARACTER_DATABASE = Object.freeze({
   }),
 
   ...FIRE_CHARACTERS,
+  ...WIND_CHARACTERS,
+  ...THUNDER_CHARACTERS,
+  ...WATER_CHARACTERS,
+  ...EARTH_CHARACTERS,
+  ...PHYSICAL_CHARACTERS,
 });

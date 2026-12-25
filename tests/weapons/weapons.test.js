@@ -91,10 +91,15 @@ describe('武器行為', () => {
 });
 
 describe('72 種組合', () => {
-  it('性別不影響任何戰鬥資料', () => {
-    const { appearance: a, name: n1, id: i1, gender: g1, ...female } = createCharacterConfig({ gender: 'female', element: 'wind', weapon: 'axe' });
-    const { appearance: b, name: n2, id: i2, gender: g2, ...male } = createCharacterConfig({ gender: 'male', element: 'wind', weapon: 'axe' });
-    expect(male).toEqual(female);
+  it('同屬性同武器的男女是兩名不同的角色：名字、招式、連段、被動與閃避都不同', () => {
+    for (const { gender, element, weapon } of allChoices().filter((c) => c.gender === 'female')) {
+      const [a, b] = [gender, 'male'].map((g) => createCharacterConfig({ gender: g, element, weapon }));
+      expect(a.name).not.toBe(b.name);
+      expect(a.passive.id).not.toBe(b.passive.id);
+      expect(a.dodge).not.toEqual(b.dodge);
+      expect(Object.values(a.skills).filter((id) => Object.values(b.skills).includes(id))).toEqual([]);
+      expect(a.combo.map(({ multiplier, windup }) => [multiplier, windup])).not.toEqual(b.combo.map(({ multiplier, windup }) => [multiplier, windup]));
+    }
     sim = null;
   });
   it('全部可建立，AI 都能用它造成傷害並施放技能', { timeout: 60_000 }, () => {

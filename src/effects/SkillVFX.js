@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
-import { isFireStyle } from './FireVFX.js';
 
 const POOL = 6; // 雙方各三波
 const ZONE_POOL = 16; // 沿路留火的招式會同時存在多個區域
 const SMALL_POOL = 16;
 const STRIKE_POOL = 16;
+/** 由 FireVFX、CharacterVFX、NatureVFX 自行繪製的投射物，這裡不再畫波浪 */
+const SPECIAL_STYLES = new Set(['bird', 'chain', 'plume', 'axe', 'tornado', 'fissure', 'boulder']);
 const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb', 'bubble']);
-const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, thunder_mark: 0xb58cff, wind_shadow: 0x9ff5cf, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e, cinder: 0xff4a2a, brand: 0xff2a12, cinder_form: 0xff5a30, fire_dance: 0xffa04a, rekindle: 0xffd27a });
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, thunder_mark: 0xb58cff, wind_shadow: 0x9ff5cf, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e, cinder: 0xff4a2a, brand: 0xff2a12, cinder_form: 0xff5a30, fire_dance: 0xffa04a, rekindle: 0xffd27a, frost: 0xbfe9ff, frozen: 0xe6f8ff, mired: 0xd6b060, tailwind: 0xa8f5d8, vera_storm: 0x7fe6c4, mia_rush: 0xb0a4ff, silo_rush: 0xdfe4f2, mirei_rush: 0xe8ecfa, iris_hawk: 0xffffff, winnie_zone: 0xb8cce4, glen_rage: 0xff7a5a, carrie_dawn: 0xffc09a, marg_break: 0xe8a040, siro_sync: 0x8fe4f8, quinn_ring: 0xc8a860, elen_vow: 0xffd884, vik_vengeance: 0xb07aff, freya_surge: 0xb8b0ff, nor_lock: 0xff5a4a, vicky_petal: 0xffe09a, serin_rime: 0xe0f6ff, kain_mark: 0xc06bff, rinya_scar: 0xa66bff, wind_sync: 0x8ff0c8 });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -84,29 +85,29 @@ export class SkillVFX {
   }
 
   #createZone(geometry) {
-    return shaderMesh(geometry, `varying vec2 vUv; uniform float time; uniform float fade; uniform vec3 color; ${NOISE}
+    return shaderMesh(geometry, `varying vec2 vUv; uniform float time; uniform float fade; uniform vec3 color; uniform vec3 light; ${NOISE}
       void main(){
         vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard;
         float n=noise(p*5.+vec2(0.,-time*1.6))*.6+noise(p*11.+vec2(time,-time*2.))*.4;
         float flame=smoothstep(.42,.72,n+smoothstep(.55,1.,r)*.22);
         float rim=smoothstep(.9,.97,r);
-        vec3 c=mix(color,vec3(1.,.93,.7),smoothstep(.62,.85,n));
+        vec3 c=mix(color,light,smoothstep(.62,.85,n));
         gl_FragColor=vec4(c,max(flame*.8,max(rim*.9,.16))*fade);
         #include <colorspace_fragment>
-      }`, { time: this.#time, fade: { value: 1 }, color: { value: new THREE.Color() } });
+      }`, { time: this.#time, fade: { value: 1 }, color: { value: new THREE.Color() }, light: { value: new THREE.Color() } });
   }
 
   #createWave() {
-    return shaderMesh(waveGeometry(1, 2.3), `varying vec2 vUv; uniform float time; uniform vec3 color; ${NOISE}
+    return shaderMesh(waveGeometry(1, 2.3), `varying vec2 vUv; uniform float time; uniform vec3 color; uniform vec3 light; ${NOISE}
       void main(){
         float n=noise(vec2(vUv.x*9.,vUv.y*3.-time*7.))*.65+noise(vec2(vUv.x*20.,vUv.y*6.-time*11.))*.35;
         float body=smoothstep(1.02,.35,vUv.y+n*.45-.1);
         float a=body*smoothstep(0.,.1,vUv.x)*smoothstep(1.,.9,vUv.x);
         if(a<.02) discard;
-        vec3 c=mix(color,vec3(1.,.97,.8),smoothstep(.75,.15,vUv.y+n*.5-.1));
+        vec3 c=mix(color,mix(light,vec3(1.),.3),smoothstep(.75,.15,vUv.y+n*.5-.1));
         gl_FragColor=vec4(c,a);
         #include <colorspace_fragment>
-      }`, { time: this.#time, color: { value: new THREE.Color() } });
+      }`, { time: this.#time, color: { value: new THREE.Color() }, light: { value: new THREE.Color() } });
   }
 
   #createSmall() {
@@ -195,13 +196,14 @@ export class SkillVFX {
       mesh.position.set(zone.position.x, 0.025, zone.position.z);
       mesh.scale.setScalar(zone.radius);
       mesh.material.uniforms.color.value.set(glow);
+      mesh.material.uniforms.light.value.set(light);
       mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2);
       for (let k = 0; k < bursts; k += i < 4 ? 1 : 3) this.#flame({ ...zone.position, y: 0 }, glow, zone.radius * 1.35, 0.3, light);
     });
   }
 
   #updateWaves(bursts) {
-    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style) && p.def.projectile.style !== 'axe' && !isFireStyle(p.def.projectile.style)); // 飛斧與火鳥等由專屬特效繪製
+    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style) && !SPECIAL_STYLES.has(p.def.projectile.style));
     this.waves.forEach((mesh, i) => {
       const wave = large[i];
       mesh.visible = !!wave;
@@ -213,6 +215,7 @@ export class SkillVFX {
       mesh.scale.set(halfWidth, style === 'blade' ? 0.55 : 1, 1);
       mesh.position.y = style === 'blade' ? 0.45 : 0;
       mesh.material.uniforms.color.value.set(glow);
+      mesh.material.uniforms.light.value.set(light);
       for (let k = 0; k < bursts * 4; k++) this.#flame(wave.position, glow, wave.def.projectile.halfWidth * 1.7, 0.36, light);
     });
   }

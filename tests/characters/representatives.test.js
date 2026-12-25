@@ -29,9 +29,8 @@ const gap = () => Math.hypot(sim.enemy.position.x - sim.player.position.x, sim.e
 
 describe('已完成的專屬角色', () => {
   const all = Object.values(CHARACTER_DATABASE);
-  it('火屬性十二名全部完成；招式、連段、被動與閃避互不共用', () => {
-    expect(all.map((c) => c.number)).toEqual([19, 8, 27, 40, 53, 72, 20, 21, 22, 23, 24, 55, 56, 57, 58, 59, 60]);
-    expect(all.filter((c) => c.id.startsWith('fire_'))).toHaveLength(12);
+  it('72 名全部完成，編號 1 到 72 不缺不重複；招式、連段、被動與閃避互不共用', () => {
+    expect(all.map((c) => c.number).sort((a, b) => a - b)).toEqual(Array.from({ length: 72 }, (_, i) => i + 1));
     expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
     expect(new Set(all.flatMap((c) => Object.values(c.skills))).size).toBe(all.length * 3);
     expect(new Set(all.flatMap((c) => c.combo.map((a) => a.id))).size).toBe(all.reduce((n, c) => n + c.combo.length, 0));

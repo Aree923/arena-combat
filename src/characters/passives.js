@@ -2,13 +2,15 @@ import { RESOURCE_RULES } from '../elements/elementDefinitions.js';
 import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { FIRE_PASSIVES } from './firePassives.js';
+import { ROSTER_PASSIVES } from './rosterPassives.js';
 
 const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
 
 /**
  * 被動技能。每個被動是一組事件掛勾，由 PassiveSystem 呼叫：
  *   onHit({ owner, target, def, hazards })
- *   onHurt / onEvade / onDodge({ owner, foe, hazards })
+ *   onHurt / onEvade / onDodge / onStagger({ owner, foe, hazards })
+ *   onRelease({ owner, foe, attack, index, hazards })   每次放出投射物、打擊或範圍的瞬間
  *   update({ owner, foe, hazards, dt })   可寫入 owner.bonus（傷害與削韌倍率）
  * 只能透過角色與戰場的公開方法作用，不改動核心戰鬥程式。
  */
@@ -112,6 +114,7 @@ const PASSIVES = {
     },
   }),
   ...FIRE_PASSIVES,
+  ...ROSTER_PASSIVES,
 };
 
 /** 為雙方角色掛上屬性資源規則與專屬被動 */
@@ -138,6 +141,8 @@ export class PassiveSystem {
       t.owner.resource.gain(t.rules.evade ?? 0);
       t.passive.onEvade?.({ owner: target, foe: t.foe, hazards });
     });
+    events.on('released', ({ character, attack, index }) => of(character).passive.onRelease?.({ owner: character, foe: of(character).foe, attack, index, hazards }));
+    events.on('staggered', ({ attacker, target }) => of(attacker).passive.onStagger?.({ owner: attacker, foe: target, hazards }));
     events.on('dodged', ({ character }) => of(character).passive.onDodge?.({ owner: character, foe: of(character).foe, hazards }));
   }
 

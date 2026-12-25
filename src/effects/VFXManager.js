@@ -3,6 +3,7 @@ import { SWING } from '../weapons/weaponDefinitions.js';
 import { ParticlePool } from './ParticleEffects.js';
 import { CharacterVFX } from './CharacterVFX.js';
 import { FireVFX } from './FireVFX.js';
+import { NatureVFX } from './NatureVFX.js';
 import { SkillVFX } from './SkillVFX.js';
 import { SlashArc } from './SlashArc.js';
 
@@ -21,6 +22,7 @@ export class VFXManager {
     this.skills = new SkillVFX(scene, views, hazards, this.particles);
     this.exclusive = new CharacterVFX(scene, events, views, hazards, this.particles);
     this.fire = new FireVFX(scene, views, hazards, this.particles);
+    this.nature = new NatureVFX(scene, views, hazards, this.particles);
     this.rings = Array.from({ length: RING_COUNT }, () => this.#createRing(scene));
     this.nextRing = 0;
     events.on('hit', (e) => this.#onHit(e));
@@ -177,6 +179,7 @@ export class VFXManager {
     this.skills.update(dt);
     this.exclusive.update(dt);
     this.fire.update(dt);
+    this.nature.update(dt);
     this.particles.update(dt);
     this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
     for (const ring of this.rings) {
@@ -198,6 +201,7 @@ export class VFXManager {
     this.skills.dispose();
     this.exclusive.dispose();
     this.fire.dispose();
+    this.nature.dispose();
     this.particles.dispose();
     this.slashes.forEach((s) => s.dispose());
     for (const ring of this.rings) {

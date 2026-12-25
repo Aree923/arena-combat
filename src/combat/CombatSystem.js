@@ -95,6 +95,7 @@ export class CombatSystem {
       const strikeDef = growth ? { ...base, strike: { ...base.strike, radius: base.strike.radius + growth * index } } : base;
       this.hazards.spawnStrike(attacker, strikeDef, def.strike.place === 'trace' ? from : this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
     }
+    this.events.emit('released', { character: attacker, attack: action, index });
     if (index > 0) return;
     if (def.zone) this.hazards.spawnZone(attacker, action.empower(def), def.zone.place === 'target' ? target.position : attacker.position);
     const extra = (def.spend?.buffDuration ?? 0) * (action.spentRatio ?? 0);

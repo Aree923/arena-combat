@@ -1,8 +1,19 @@
 import { ARENA } from '../config/gameConfig.js';
-import { horizontalDistance, turnTowards, yawOf } from '../core/math.js';
+import { clamp, horizontalDistance, turnTowards, yawOf } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 
 const STRIKE_LOCK = 0.3;
+
+/**
+ * 往兩側張開的投射物要在目標處匯合，近距離必須轉得更急，否則會從兩旁飛過。
+ * 發射時依距離決定一次，之後不再改變；上限為原本的四倍。
+ */
+function convergingTurnRate({ def, angle }, distance) {
+  const { turnRate, speed } = def.projectile;
+  if (Math.abs(angle) < 0.3) return turnRate;
+  const needed = (2.5 * speed * Math.sin(Math.abs(angle))) / Math.max(distance, 0.5);
+  return clamp(needed, turnRate, turnRate * 4);
+}
 
 /** 投射物與地面區域的位置與生命週期。只負責「碰到了誰」，傷害由 CombatSystem 結算。 */
 export class HazardSystem {
@@ -21,7 +32,7 @@ export class HazardSystem {
     const z = Math.cos(yaw);
     const d = def.projectile.spawnDistance;
     this.projectiles.push({
-      id: this.#nextId++, owner, def, yaw, direction: { x, z }, travelled: 0, returning: false,
+      id: this.#nextId++, owner, def, yaw, angle, turnRate: null, direction: { x, z }, travelled: 0, returning: false,
       position: { x: owner.position.x + x * d, y: owner.position.y, z: owner.position.z + z * d },
       hitIds: new Set(), evadedIds: new Set(),
     });
@@ -62,8 +73,9 @@ export class HazardSystem {
     if (!turnRate || !target || p.returning) return;
     const dx = target.position.x - p.position.x;
     const dz = target.position.z - p.position.z;
+    p.turnRate ??= convergingTurnRate(p, Math.hypot(dx, dz));
     if (dx * p.direction.x + dz * p.direction.z <= 0) return;
-    p.yaw = turnTowards(p.yaw, yawOf(dx, dz), turnRate * dt);
+    p.yaw = turnTowards(p.yaw, yawOf(dx, dz), p.turnRate * dt);
     p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
   }
 

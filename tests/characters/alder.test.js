@@ -34,9 +34,9 @@ describe('角色資料庫', () => {
       expect(() => createPassive(c.passive.id)).not.toThrow();
     }
   });
-  it('未收錄的角色標示為非專屬，不會冒充完成', () => {
+  it('專屬角色與測試用的通用組合分得清楚', () => {
     expect(createCharacterConfig(ALDER)).toMatchObject({ exclusive: true, name: '焰心・阿爾' });
-    expect(createCharacterConfig({ gender: 'female', element: 'wind', weapon: 'sword' }).exclusive).toBe(false);
+    expect(createCharacterConfig({ gender: 'female', element: 'wind', weapon: 'sword', generic: true }).exclusive).toBe(false);
   });
 });
 

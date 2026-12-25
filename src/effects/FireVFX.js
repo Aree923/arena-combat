@@ -4,9 +4,6 @@ const BIRDS = 12; // 雙方的火鳥、鳳凰與火羽共用
 const LINKS = 26;
 const CORES = 3;
 const HOT = new THREE.Color(0xffe0b0);
-const FLYING = new Set(['bird', 'chain', 'plume']);
-/** 這些投射物由本檔繪製，SkillVFX 不必再畫火浪 */
-export const isFireStyle = (style) => FLYING.has(style);
 
 /** 由三角形清單建立幾何；每個頂點為 [x, y, z, rim]，rim 決定由內到外的顏色 */
 function strip(triangles) {
@@ -50,7 +47,7 @@ const flameMaterial = () => new THREE.ShaderMaterial({
     }`,
 });
 
-/** 火屬性專屬畫面：火鳥與鳳凰、小太陽、熾鏈、浮游光核。只為場上角色會用到的部分建立物件。 */
+/** 飛鳥與飛羽、小太陽、鎖鏈、環繞自身的光核；顏色取自施放者，因此各屬性共用。只為場上角色會用到的部分建立物件。 */
 export class FireVFX {
   #p = new THREE.Vector3();
   #v = new THREE.Vector3();
@@ -67,7 +64,7 @@ export class FireVFX {
     const zone = (name) => skills.some((s) => s.fx?.zone === name);
     this.birds = style('bird') || style('plume') || zone('phoenix') ? this.#createBirds() : [];
     this.suns = zone('sun') ? views.map(() => this.#createSun()) : [];
-    this.cores = zone('orbit') ? views.map(() => this.#createCores()) : [];
+    this.cores = zone('orbit') || zone('bells') ? views.map(() => this.#createCores()) : [];
     this.chain = style('chain') ? this.#createChain() : null;
     this.pulls = [];
     this.foeOf = (owner) => views.find((v) => v.character !== owner).character;
@@ -211,7 +208,7 @@ export class FireVFX {
   }
 
   #updateCores(bursts) {
-    const zones = this.hazards.zones.filter((z) => z.def.fx?.zone === 'orbit');
+    const zones = this.hazards.zones.filter((z) => z.def.fx?.zone === 'orbit' || z.def.fx?.zone === 'bells');
     this.cores.forEach(({ mesh }, i) => {
       const zone = zones[i];
       mesh.visible = !!zone;

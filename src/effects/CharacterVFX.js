@@ -13,7 +13,17 @@ const [STONE, BASALT, LAVA] = [0x9a8468, 0x4a3431, 0xff7a2a].map((c) => new THRE
 
 const usesStyle = (character, style) => character.skills.list.some((s) => s.projectile?.style === style);
 /** 該角色的技能或衍生打擊是否會用到殘影 */
-const usesPhantom = (character) => character.skills.list.some((s) => [s, SKILLS[s.strike?.skill], SKILLS[s.zone?.eruption]].some((d) => d?.strike?.phantom));
+const PHANTOM_USERS = new Set(Object.values(SKILLS).filter((s) => s.strike?.phantom).map((s) => s.id.split('_')[0]));
+const usesPhantom = (character) => character.skills.list.some((s) => PHANTOM_USERS.has(s.id.split('_')[0]));
+/** 晶體系的土屬性角色：岩柱改成發光晶柱 */
+const CRYSTAL = new Set(['aisa', 'vicky', 'elen', 'rico']);
+/** 地面升起物的樣子：石柱、熔岩尖刺、冰柱或晶柱 */
+function pillarStyle(character) {
+  const { appearance: look, element } = character.config;
+  if (element === 'fire') return { sharp: true, colors: [BASALT, LAVA], ring: true };
+  if (element === 'earth' && !CRYSTAL.has(look.design)) return { sharp: false, colors: [STONE] };
+  return { sharp: true, colors: [new THREE.Color(look.glow).lerp(new THREE.Color(look.light), 0.35), new THREE.Color(look.light)] };
+}
 
 /**
  * 專屬角色的畫面：殘影分身、石柱、飛斧、雨雲。
@@ -35,34 +45,44 @@ export class CharacterVFX {
     this.axes = views.filter((v) => usesStyle(v.character, 'axe')).map((v) => this.#createAxe(v));
     /** 自地面升起後沉沒的石柱 */
     this.columns = [];
-    const blunt = views.some((v) => v.character.config.element === 'earth'); // 土屬性為石柱，火屬性為熔岩尖刺
-    this.rocks = new THREE.InstancedMesh(new THREE.CylinderGeometry(blunt ? 0.62 : 0.12, 1, 1, 6).translate(0, 0.5, 0), new THREE.MeshToonMaterial(), ROCKS);
-    this.rocks.frustumCulled = false;
-    this.rocks.castShadow = true;
-    this.rocks.count = 0;
-    scene.add(this.rocks);
+    this.styles = new Map(views.map((v) => [v.character, pillarStyle(v.character)]));
+    /** 平頂的石柱與收尖的冰、晶、熔岩各一批；只建立場上會用到的 */
+    this.rocks = [false, true].filter((sharp) => [...this.styles.values()].some((s) => s.sharp === sharp)).map((sharp) => {
+      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(sharp ? 0.1 : 0.62, 1, 1, 6).translate(0, 0.5, 0), new THREE.MeshToonMaterial(), ROCKS);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.count = 0;
+      mesh.userData.sharp = sharp;
+      return mesh;
+    });
+    scene.add(...this.rocks);
     events.on('strikeLanded', ({ strike }) => {
-      if (!strike.def.fx?.pillar) return;
-      if (strike.owner.config.element === 'fire') {
+      const power = strike.def.fx?.pillar;
+      if (!power) return;
+      const style = this.styles.get(strike.owner);
+      if (style.ring) {
         // 熔岩尖刺：沿外圈斜向竄起，中間留空，不會擋住對手
         const n = 7;
         for (let k = 0; k < n; k++) {
           const a = (k / n) * Math.PI * 2 + strike.id;
           const r = strike.radius * 0.72;
-          this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, 0.17 + (k % 3) * 0.05, 0.55 + (k % 3) * 0.24, 0.55, k % 2 ? LAVA : BASALT);
+          this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, 0.17 + (k % 3) * 0.05, 0.55 + (k % 3) * 0.24, 0.55, style, k);
         }
         return;
       }
-      this.#raise(strike.position.x, strike.position.z, 0.95, 4.2, 0.7);
+      // 高度跟著範圍走：小範圍的岩刺不會擋住對手
+      const height = Math.min(4.2, strike.radius * 1.6 * power);
+      const r = strike.radius;
+      this.#raise(strike.position.x, strike.position.z, r * (style.sharp ? 0.24 : 0.36), height, 0.7, style, 0);
       for (let k = 0; k < 4; k++) {
         const a = k * 1.7 + strike.id;
-        this.#raise(strike.position.x + Math.sin(a) * 1.35, strike.position.z + Math.cos(a) * 1.35, 0.4, 1.3 + (k % 3) * 0.4, 0.6);
+        this.#raise(strike.position.x + Math.sin(a) * r * 0.55, strike.position.z + Math.cos(a) * r * 0.55, r * 0.15, height * (0.32 + (k % 3) * 0.1), 0.6, style, k + 1);
       }
     });
   }
 
-  #raise(x, z, radius, height, life, color = STONE) {
-    if (this.columns.length < ROCKS) this.columns.push({ x, z, radius, height, life, color, age: 0, tilt: Math.sin(x * 7 + z * 3) * 0.12 });
+  #raise(x, z, radius, height, life, { sharp, colors }, k) {
+    if (this.columns.length < ROCKS) this.columns.push({ x, z, radius, height, life, sharp, color: colors[k % colors.length], age: 0, tilt: Math.sin(x * 7 + z * 3) * 0.12 });
   }
 
   /** 沿用角色的幾何與動作片段，只換成半透明的發光材質 */
@@ -165,30 +185,33 @@ export class CharacterVFX {
   }
 
   #updateRocks(dt) {
-    let i = 0;
-    const put = (x, z, radius, height, tilt, color = STONE) => {
-      if (i >= ROCKS || height <= 0.01) return;
+    for (const mesh of this.rocks) mesh.count = 0;
+    const put = (x, z, radius, height, tilt, color, sharp) => {
+      const mesh = this.rocks.find((m) => m.userData.sharp === sharp);
+      if (!mesh || mesh.count >= ROCKS || height <= 0.01) return;
       this.#q.setFromEuler(this.#e.set(tilt, x * 5, -tilt));
-      this.rocks.setColorAt(i, color);
-      this.rocks.setMatrixAt(i++, this.#m.compose(this.#p.set(x, 0, z), this.#q, this.#v.set(radius, height, radius)));
+      mesh.setColorAt(mesh.count, color);
+      mesh.setMatrixAt(mesh.count++, this.#m.compose(this.#p.set(x, 0, z), this.#q, this.#v.set(radius, height, radius)));
     };
     for (const zone of this.hazards.zones) {
       if (!zone.def.zone.cage) continue;
       const { duration } = zone.def.zone;
+      const { sharp, colors } = this.styles.get(zone.owner);
       const grow = Math.min(1, (duration - zone.remaining) / 0.14, zone.remaining / 0.2);
       for (let k = 0; k < CAGE_PILLARS; k++) {
         const a = (k / CAGE_PILLARS) * Math.PI * 2;
-        put(zone.position.x + Math.sin(a) * (zone.radius + 0.25), zone.position.z + Math.cos(a) * (zone.radius + 0.25), 0.34, (1.25 + (k % 3) * 0.3) * grow, 0.1 * ((k % 2) * 2 - 1));
+        put(zone.position.x + Math.sin(a) * (zone.radius + 0.25), zone.position.z + Math.cos(a) * (zone.radius + 0.25), 0.34, (1.25 + (k % 3) * 0.3) * grow, 0.1 * ((k % 2) * 2 - 1), colors[k % colors.length], sharp);
       }
     }
     for (const c of this.columns) {
       c.age += dt;
-      put(c.x, c.z, c.radius, c.height * Math.min(1, c.age / 0.08, (c.life - c.age) / 0.25), c.tilt, c.color);
+      put(c.x, c.z, c.radius, c.height * Math.min(1, c.age / 0.08, (c.life - c.age) / 0.25), c.tilt, c.color, c.sharp);
     }
     this.columns = this.columns.filter((c) => c.age < c.life);
-    this.rocks.count = i;
-    this.rocks.instanceMatrix.needsUpdate = true;
-    if (this.rocks.instanceColor) this.rocks.instanceColor.needsUpdate = true;
+    for (const mesh of this.rocks) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   /** 雷雲與暴雨：雲層飄在區域上空，雨絲落向地面 */
@@ -225,9 +248,11 @@ export class CharacterVFX {
       a.spin.removeFromParent();
       a.spin.traverse((o) => o.isMesh && o.material.dispose());
     }
-    this.rocks.removeFromParent();
-    this.rocks.geometry.dispose();
-    this.rocks.material.dispose();
-    this.rocks.dispose();
+    for (const mesh of this.rocks) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
   }
 }

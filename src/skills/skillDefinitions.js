@@ -1,5 +1,10 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
+import { EARTH_SKILLS } from './earthSkills.js';
 import { FIRE_SKILLS } from './fireSkills.js';
+import { PHYSICAL_SKILLS } from './physicalSkills.js';
+import { THUNDER_SKILLS } from './thunderSkills.js';
+import { WATER_SKILLS } from './waterSkills.js';
+import { WIND_SKILLS } from './windSkills.js';
 import { HIT_KIND, arrow, skill, wave } from './skillFactory.js';
 
 export { HIT_KIND };
@@ -135,5 +140,5 @@ const ANTHEM = [
 ];
 
 export const SKILLS = Object.freeze(
-  Object.fromEntries([FIRE, WIND, THUNDER, WATER, EARTH, PHYSICAL, EMBER, FEATHER, MOUNTAIN, MIRAGE, RAIN, ANTHEM, FIRE_SKILLS].flat().map((s) => [s.id, s])),
+  Object.fromEntries([FIRE, WIND, THUNDER, WATER, EARTH, PHYSICAL, EMBER, FEATHER, MOUNTAIN, MIRAGE, RAIN, ANTHEM, FIRE_SKILLS, WIND_SKILLS, THUNDER_SKILLS, WATER_SKILLS, EARTH_SKILLS, PHYSICAL_SKILLS].flat().map((s) => [s.id, s])),
 );
