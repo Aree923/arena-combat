@@ -10,7 +10,7 @@ export function createMainMenu({ onSelect }) {
       'div',
       { class: 'panel' },
       el('h1', {}, '雲上試煉'),
-      el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；被連段時按閃避可以脫身。'),
+      el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過或彈開對手的攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
       el('div', { class: 'stack' }, button('選擇角色', onSelect, true), toggle),
       keys,
     ),
@@ -73,6 +73,7 @@ export function createResultScreen({ onRestart, onSelect, onQuit }) {
         ['造成傷害', report.damageDealt],
         ['受到傷害', report.damageTaken],
         ['閃避成功', `${report.evades} 次`],
+        ['完美防禦', `${report.perfectBlocks} 次`],
       ];
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
     },

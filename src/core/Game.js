@@ -1,6 +1,6 @@
 import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
-import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../config/characterConfig.js';
+import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../characters/characterFactory.js';
 import { CameraController } from '../controllers/CameraController.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
@@ -77,13 +77,13 @@ export class Game {
   openSelect() {
     if (!this.state.change(G.CHARACTER_SELECT)) return;
     this.#createSession();
-    this.ui.select.setName(this.session.simulation.player.config);
+    this.ui.select.setCharacter(this.session.simulation.player.config);
   }
 
   #changeChoice(choice) {
     this.choice = choice;
     this.#createSession();
-    this.ui.select.setName(this.session.simulation.player.config);
+    this.ui.select.setCharacter(this.session.simulation.player.config);
   }
 
   /** 開戰時才抽選隨機項目；再戰一場會保留同一個對手 */

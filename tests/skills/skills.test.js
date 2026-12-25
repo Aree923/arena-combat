@@ -51,24 +51,32 @@ describe('Q 焰突', () => {
   });
 });
 
-describe('E 熾環', () => {
+describe('熾環（重型武器的通用技能）', () => {
+  beforeEach(() => {
+    sim.dispose();
+    sim = createBattle({ player: { weapon: 'axe' } });
+    hits = [];
+    ticks = [];
+    sim.events.on('hit', (e) => hits.push(e));
+    sim.events.on('tick', (e) => ticks.push(e));
+  });
   it('範圍命中，包含背後', () => {
     setup(-3);
-    cast('skill2', 0.7);
+    cast('skill1', 0.7);
     expect(hits).toHaveLength(1);
   });
   it('抓準時機閃避可以避開衝擊', () => {
     setup(2);
     const dodgeAt = Math.round((RING.windup - 0.08) * 60);
     run(sim, RING.windup + RING.active + 0.02, (i) => {
-      setCommand(sim.player, { skill2: i === 0 });
+      setCommand(sim.player, { skill1: i === 0 });
       setCommand(sim.enemy, { dodge: i === dodgeAt, moveZ: 1 });
     });
     expect(hits).toEqual([]);
   });
   it('地面火焰持續傷害，時間到後消失', () => {
     setup(10);
-    cast('skill2', 0.7);
+    cast('skill1', 0.7);
     place(sim, sim.enemy, 0, 2);
     run(sim, 1.1);
     const zone = ticks.filter((t) => t.source === 'zone');

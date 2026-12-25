@@ -1,3 +1,5 @@
+import { CHARGE } from '../config/balanceConfig.js';
+
 export const ATTACK_PHASE = Object.freeze({
   WINDUP: 'windup',
   ACTIVE: 'active',
@@ -18,6 +20,17 @@ export class AttackAction {
     this.releases = 0;
     /** 多段命中目前的段次 */
     this.round = 0;
+    /** 重攻擊蓄力：按住時停在前搖等待 */
+    this.charging = !!definition.heavy;
+    this.chargeTime = 0;
+    /** 滿蓄力觸發的屬性爆發資料 */
+    this.burst = null;
+    /** 施放時消耗資源得到的傷害倍率 */
+    this.power = 1;
+  }
+
+  get chargeRatio() {
+    return Math.min(1, this.chargeTime / CHARGE.maxTime);
   }
 
   get duration() {
@@ -47,7 +60,22 @@ export class AttackAction {
   /** 目前這一段的命中資料；最後一段之前套用 early 覆寫 */
   get currentHit() {
     const { multiHit, early } = this.def;
-    return multiHit && early && this.round < multiHit.count - 1 ? { ...this.def, ...early } : this.def;
+    return this.empower(multiHit && early && this.round < multiHit.count - 1 ? { ...this.def, ...early } : this.def);
+  }
+
+  /** 套用蓄力、屬性爆發與資源加成；沒有加成時回傳原資料 */
+  empower(def) {
+    const charge = this.chargeRatio;
+    if (charge === 0 && !this.burst && this.power === 1) return def;
+    const { multiplier = 1, poiseScale = 1, status = def.status } = this.burst ?? {};
+    return {
+      ...def,
+      base: this.def,
+      multiplier: def.multiplier * (1 + CHARGE.damage * charge) * multiplier * this.power,
+      poise: def.poise * (1 + CHARGE.poise * charge) * poiseScale,
+      status,
+      burst: this.burst?.name,
+    };
   }
 
   /** 霸體：受擊不會中斷 */
@@ -61,9 +89,17 @@ export class AttackAction {
     return chainAfter !== null && this.elapsed >= windup + active + chainAfter;
   }
 
-  tick(dt) {
+  /** @param {boolean} [holding] 是否仍按住重攻擊 */
+  tick(dt, holding = false) {
     this.previous = this.elapsed;
     this.elapsed += dt * this.speed;
+    if (!this.charging) return;
+    const hold = this.def.windup * CHARGE.holdPoint;
+    if (this.elapsed < hold) return;
+    if (holding && this.chargeTime < CHARGE.maxTime) {
+      this.elapsed = hold;
+      this.chargeTime += dt;
+    } else this.charging = false;
   }
 
   /** 刀鋒已掃過的比例，同時供判定與刀光使用 */

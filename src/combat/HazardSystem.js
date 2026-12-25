@@ -64,7 +64,7 @@ export class HazardSystem {
       onProjectile(p, step);
     }
     this.projectiles = this.projectiles.filter(
-      (p) => p.hitIds.size === 0 && p.travelled < p.def.projectile.range && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
+      (p) => (p.def.projectile.pierce || p.hitIds.size === 0) && p.travelled < p.def.projectile.range && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
     );
     for (const z of this.zones) {
       z.remaining -= dt;

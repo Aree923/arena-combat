@@ -165,7 +165,7 @@ const SKILL_CLIPS = {
 
 const ATTACK_POSES = {
   attack1: P.ATTACK1, attack2: P.ATTACK2, attack3: P.ATTACK3,
-  dagger2: P.DAGGER2, dagger4: P.DAGGER4, dagger5: P.DAGGER5, bow1: P.BOW1, pistol1: P.PISTOL1,
+  lunge: P.LUNGE, dagger2: P.DAGGER2, dagger4: P.DAGGER4, dagger5: P.DAGGER5, bow1: P.BOW1, pistol1: P.PISTOL1,
 };
 
 /** 同一個動畫可被多段攻擊使用但時間不同，因此片段以攻擊 id 命名 */
@@ -185,6 +185,13 @@ export function createClips(attacks) {
     bake('walk', 0.86, (t) => gait(t / 0.86, WALK)),
     bake('run', 0.62, (t) => gait(t / 0.62, RUN)),
     keyed('dodge', [[0, P.STANCE], [0.07, P.DODGE_POSE, easeOut], [DODGE.duration * 0.7, P.DODGE_POSE], [DODGE.duration, P.STANCE]]),
+    keyed('guard', [[0, P.STANCE], [0.08, P.GUARD_POSE, easeOut], [0.5, P.GUARD_POSE]]),
+    bake('guard_walk', 1.1, (t) => {
+      // 腿部走路、上半身維持格擋
+      const g = gait(t / 1.1, WALK);
+      const legs = Object.fromEntries(['thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'].map((k) => [k, g[k]]));
+      return { ...P.GUARD_POSE, ...legs };
+    }),
     keyed('hit_flinch', [[0, P.STANCE], [0.04, mix(P.STANCE, P.HIT_POSE, 0.6), easeOut], [flinch.duration, P.STANCE]]),
     keyed('hit_light', [[0, P.STANCE], [0.05, P.HIT_POSE, easeOut], [0.16, P.HIT_POSE], [light.duration, P.STANCE]]),
     keyed('hit_heavy', [[0, P.HIT_POSE], [0.06, P.HEAVY_HIT_POSE, easeOut], [0.3, P.HEAVY_HIT_POSE], [heavy.duration, P.STANCE]]),

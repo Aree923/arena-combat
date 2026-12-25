@@ -27,6 +27,7 @@ test.beforeEach(async ({ page }) => {
   // 固定對手，讓結果可重現
   await page.getByLabel('對手元素').selectOption('fire');
   await page.getByLabel('對手武器').selectOption('sword');
+  await page.getByRole('radio', { name: '女性' }).check(); // 通用技能角色作為基準
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -47,7 +48,7 @@ async function fightUntilResult(page) {
   await page.keyboard.up('KeyW');
 }
 
-test('從主選單進入戰鬥，以三段連擊擊敗 AI，看到結算並重新開始', async ({ page }) => {
+test('從主選單進入戰鬥，以四段連擊擊敗 AI，看到結算並重新開始', async ({ page }) => {
   await page.getByRole('radio', { name: '簡單' }).check(); // 腳本只會連打，選擇必勝的難度讓結果穩定
   await start(page);
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
@@ -58,7 +59,7 @@ test('從主選單進入戰鬥，以三段連擊擊敗 AI，看到結算並重�
     events.on('attackStarted', ({ character, attack }) => character === player && window.__used.add(attack.def.id));
   });
   await fightUntilResult(page);
-  expect(await page.evaluate(() => [...window.__used].sort())).toEqual(['sword_1', 'sword_2', 'sword_3']);
+  expect(await page.evaluate(() => [...window.__used].sort())).toEqual(['sword_1', 'sword_2', 'sword_3', 'sword_4']);
   const end = await read(page);
   expect(end.flow).toBe('VICTORY');
   expect(end.enemy.hp).toBe(0);
@@ -145,7 +146,7 @@ test('結算後可以更換角色再開戰', async ({ page }) => {
   expect(await page.evaluate(() => window.__arena.session.simulation.player.weapon.id)).toBe('greatsword');
 });
 
-test('72 種組合都能建立、渲染並施放三個技能', async ({ page }) => {
+test('72 種組合都能建立、渲染並使出普攻、重攻擊、技能與大招', async ({ page }) => {
   await start(page);
   const failures = await page.evaluate(async () => {
     const g = window.__arena;
@@ -162,8 +163,8 @@ test('72 種組合都能建立、渲染並施放三個技能', async ({ page }) 
       player.hp = simulation.enemy.hp = 1e6;
       const seen = new Set();
       simulation.events.on('skillStarted', ({ skill }) => seen.add(skill.slot));
-      simulation.events.on('attackStarted', () => seen.add('attack'));
-      for (const slot of ['attack', 'skill1', 'skill2', 'ultimate']) {
+      simulation.events.on('attackStarted', ({ attack }) => seen.add(attack.def.heavy ? 'heavy' : 'attack'));
+      for (const slot of ['attack', 'heavy', 'skill1', 'ultimate']) {
         player.skills.gainEnergy(100);
         player.command[slot] = true;
         for (let i = 0; i < 200 && !seen.has(slot); i++) simulation.step(1 / 60);
@@ -183,26 +184,42 @@ test('72 種組合都能建立、渲染並施放三個技能', async ({ page }) 
   expect(failures).toEqual({ failed: [], count: 72 });
 });
 
-test('Q、E 技能可施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {
+test('Q 施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {
   await start(page);
-  const skills = () =>
-    page.evaluate(() => {
-      const { skills: s } = window.__arena.session.simulation.player;
-      return { q: s.isReady('skill1'), e: s.isReady('skill2'), r: s.isReady('ultimate') };
-    });
-  expect(await skills()).toEqual({ q: true, e: true, r: false });
+  const ready = (slot) => page.evaluate((k) => window.__arena.session.simulation.player.skills.isReady(k), slot);
+  expect([await ready('skill1'), await ready('ultimate')]).toEqual([true, false]);
   await page.keyboard.press('KeyR');
   await page.waitForTimeout(300);
   expect((await read(page)).player.state).not.toBe('Casting');
   await page.keyboard.press('KeyQ');
-  await expect.poll(async () => (await skills()).q).toBe(false);
+  await expect.poll(() => ready('skill1')).toBe(false);
   await expect(page.locator('.slot.skill1')).not.toHaveClass(/ready/);
-  await expect
-    .poll(async () => {
-      if ((await skills()).e) await page.keyboard.press('KeyE');
-      return (await skills()).e;
-    })
-    .toBe(false);
+});
+
+test('E 按住防禦、放開解除；右鍵按住蓄力、放開出手', async ({ page }) => {
+  await start(page);
+  const player = () => page.evaluate(() => {
+    const { state, attack } = window.__arena.session.simulation.player;
+    return { state: state.current, id: attack?.def.id, charge: attack?.chargeRatio ?? 0, charging: !!attack?.charging };
+  });
+  await page.keyboard.down('KeyE');
+  await expect.poll(async () => (await player()).state, { intervals: [20] }).toBe('Guarding');
+  await page.keyboard.up('KeyE');
+  await expect.poll(async () => (await player()).state, { intervals: [20] }).not.toBe('Guarding');
+  await page.mouse.down({ button: 'right' });
+  await expect.poll(async () => (await player()).charge, { intervals: [20] }).toBeGreaterThan(0.1);
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => (await player()).charging, { intervals: [10] }).toBe(false);
+});
+
+test('焰心・阿爾：選擇畫面標示專屬技能，Q 會附刃並顯示熱能', async ({ page }) => {
+  await page.getByRole('radio', { name: '男性' }).check();
+  await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
+  await expect(page.locator('.tag')).toHaveText('專屬技能');
+  await start(page);
+  await expect(page.locator('.resource-row')).toContainText('熱能');
+  await page.keyboard.press('KeyQ');
+  await expect(page.locator('.player .chips')).toContainText('焰心附刃');
 });
 
 test('Esc 暫停時模擬完全停止，繼續後恢復', async ({ page }) => {

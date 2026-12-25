@@ -5,7 +5,7 @@ const POOL = 6; // 雙方各三波
 const SMALL_POOL = 12;
 const STRIKE_POOL = 12;
 const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb']);
-const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, guard: 0xf0b45a });
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, guard: 0xf0b45a, ember_edge: 0xff5a1e });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -155,6 +155,10 @@ export class SkillVFX {
       for (const id of character.status.ids) {
         if (STATUS_COLORS[id]) for (let k = 0; k < bursts; k += 2) this.#flame(view.position, STATUS_COLORS[id], 0.6, 0.18, 0xffffff);
       }
+    }
+    // 蓄力：越久粒子越密
+    if (attack?.charging && attack.chargeTime > 0) {
+      for (let k = 0; k < bursts * (1 + attack.chargeRatio * 3); k++) this.#flame(view.position, glow, 0.8, 0.16 + attack.chargeRatio * 0.12, light);
     }
     const shield = this.shields[this.views.indexOf(view)];
     shield.visible = character.isAlive && character.status.shield > 0;

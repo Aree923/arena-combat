@@ -471,3 +471,15 @@ export const SELF = { windup: pose({ at: [0, -0.16, 0], spine: [0.25, 0, 0], che
 
 /** 旋身：持劍手平伸，由片段產生器轉動 hips */
 export const SPIN = pose({ at: [0, -0.12, 0], hips: [0.1, 0, 0], armR: [-0.15, 0, -1.45], foreR: [-0.05, 0, 0], handR: [1.4, 0, 0], armL: [-0.15, 0, 1.3], foreL: [-0.3, 0, 0] });
+
+/** 舉武器格擋：重心放低，武器橫在身前 */
+export const GUARD_POSE = pose({
+  ...AIM_LEGS, at: [0, -0.12, 0], hips: [0.08, -0.2, 0], spine: [0.08, 0, 0], chest: [0.05, 0.05, 0], neck: [0, 0.1, 0], head: [0.05, 0.1, 0],
+  armR: [-1.05, 0.15, -0.1], foreR: [-1.25, 0, 0], handR: [0.75, 1.15, 0], armL: [-1.15, -0.25, 0.1], foreL: [-1.45, 0, 0], handL: [0.4, -0.3, 0],
+});
+/** 直刺：普攻第三段與衝刺攻擊 */
+export const LUNGE = {
+  windup: pose({ ...ATTACK1.windup, armR: [0.35, -0.3, -0.3], foreR: [-1.7, 0, 0], handR: [1.2, 0, 0] }),
+  contact: THRUST,
+  finish: THRUST,
+};

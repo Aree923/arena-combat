@@ -39,6 +39,12 @@ export class AIController {
     return A.SKILL;
   }
 
+  /** 普通攻擊或重攻擊 */
+  #chooseStrike() {
+    this.chargeGoal = this.decide.considerHeavy();
+    return this.chargeGoal === null ? A.ATTACK : A.HEAVY;
+  }
+
   /** 攻擊或受擊告一段落後的去向 */
   #regroup() {
     return this.decide.shouldRetreat() ? A.RETREAT : A.MAINTAIN;
@@ -63,7 +69,38 @@ export class AIController {
             return undefined;
           }
           this.timer -= dt;
-          return this.timer <= 0 ? A.ATTACK : undefined;
+          return this.timer <= 0 ? this.#chooseStrike() : undefined;
+        },
+      },
+      [A.HEAVY]: {
+        enter: () => {
+          this.didAttack = false;
+          this.timer = this.chargeGoal;
+        },
+        update: (dt) => {
+          if (character.attack) {
+            this.didAttack = true;
+            this.timer -= character.attack.chargeTime > 0 ? dt : 0;
+            character.command.heavyHold = this.timer > 0;
+            return undefined;
+          }
+          if (this.didAttack) return this.#regroup();
+          if (this.distance > attackRange * 1.4) return A.APPROACH;
+          character.command.heavy = true;
+          character.command.heavyHold = this.timer > 0;
+          return undefined;
+        },
+      },
+      [A.GUARD]: {
+        enter: () => {
+          this.timer = 0.35 + this.random() * 0.25;
+        },
+        update: (dt) => {
+          this.timer -= dt;
+          const threatened = this.target.attack && this.target.attack.phase !== ATTACK_PHASE.RECOVERY;
+          if (this.timer <= 0 && !threatened) return this.random() < profile.punishChance && this.distance < attackRange * 1.5 ? A.ATTACK : A.MAINTAIN;
+          character.command.guard = true;
+          return undefined;
         },
       },
       [A.ATTACK]: {
@@ -200,14 +237,23 @@ export class AIController {
       this.yaw = yawOf(target.position.x - character.position.x, target.position.z - character.position.z);
     }
     character.command.faceYaw = this.yaw ?? character.yaw;
-    if (this.sensor.update(dt) && character.canDodge) {
+    if (this.sensor.update(dt)) this.#react();
+    this.decide.tick(dt);
+    if (!character.command.dodge) {
+      machine.update(dt);
+      this.#leaveFire();
+    }
+  }
+
+  /** 看見攻擊後的應對：防禦或閃避 */
+  #react() {
+    const { character, machine } = this;
+    if (this.decide.prefersGuard()) {
+      if (character.canAct) machine.change(A.GUARD);
+    } else {
       this.#dodge();
       machine.change(A.DODGE);
-      return;
     }
-    this.decide.tick(dt);
-    machine.update(dt);
-    this.#leaveFire();
   }
 
   /** 往側面閃避，並稍微後退 */

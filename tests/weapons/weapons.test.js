@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { HIT_REACTIONS } from '../../src/config/balanceConfig.js';
-import { allChoices, createCharacterConfig } from '../../src/config/characterConfig.js';
+import { allChoices, createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { WEAPONS } from '../../src/weapons/weaponDefinitions.js';
 import { addAI, createBattle, place, run, setCommand } from '../helpers.js';
@@ -23,7 +23,7 @@ const comboTime = (w) => w.attacks.reduce((t, a) => t + a.windup + a.active + (a
 
 describe('武器資料', () => {
   it.each(Object.values(WEAPONS).map((w) => [w.name, w]))('%s：數值完整，受擊反應有效', (_, w) => {
-    for (const a of w.attacks) {
+    for (const a of [...w.attacks, w.heavy, w.dash]) {
       expect(HIT_REACTIONS[a.reaction]).toBeDefined();
       for (const key of ['multiplier', 'windup', 'active', 'recovery', 'poise']) expect(a[key]).toBeGreaterThan(0);
     }
@@ -97,7 +97,7 @@ describe('72 種組合', () => {
     expect(male).toEqual(female);
     sim = null;
   });
-  it('全部可建立，AI 都能用它造成傷害並施放技能', () => {
+  it('全部可建立，AI 都能用它造成傷害並施放技能', { timeout: 60_000 }, () => {
     const choices = allChoices();
     expect(new Set(choices.map((c) => createCharacterConfig(c).id)).size).toBe(72);
     for (const [i, choice] of choices.entries()) {
@@ -108,7 +108,7 @@ describe('72 種組合', () => {
       sim.events.on('skillStarted', ({ character }) => character === sim.enemy && (casts += 1));
       addAI(sim, sim.enemy, sim.player, i + 1);
       addAI(sim, sim.player, sim.enemy, i + 500);
-      run(sim, 25);
+      run(sim, 45);
       expect(sim.report.damageTaken, JSON.stringify(choice)).toBeGreaterThan(200);
       expect(casts, JSON.stringify(choice)).toBeGreaterThan(0);
       sim.dispose();

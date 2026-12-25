@@ -27,13 +27,13 @@ describe('攻防互動', () => {
     expect(dodges).toBeGreaterThan(5);
     expect(sim.report.hits).toBeGreaterThan(5);
   });
-  it('會使用三種技能，且遵守冷卻與能量', () => {
+  it('會使用技能與大招，且遵守冷卻與能量', () => {
     const casts = [];
     addAI(sim, sim.enemy, sim.player, 9);
     sim.player.hp = 1e6;
     sim.events.on('skillStarted', ({ skill }) => casts.push([skill.slot, sim.elapsed]));
     run(sim, 90);
-    expect(new Set(casts.map(([s]) => s))).toEqual(new Set(['skill1', 'skill2', 'ultimate']));
+    expect(new Set(casts.map(([s]) => s))).toEqual(new Set(['skill1', 'ultimate']));
     const q = casts.filter(([s]) => s === 'skill1').map(([, t]) => t);
     for (let i = 1; i < q.length; i++) expect(q[i] - q[i - 1]).toBeGreaterThan(6.9);
   });

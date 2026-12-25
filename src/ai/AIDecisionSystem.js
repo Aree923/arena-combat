@@ -2,6 +2,7 @@ import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { POISE } from '../config/balanceConfig.js';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
+import { BURST_COST } from '../elements/elementDefinitions.js';
 import { lerp } from '../core/math.js';
 
 const RETREAT_COOLDOWN = 7;
@@ -37,7 +38,9 @@ export class AIDecisionSystem {
     let roll = this.random();
     const { comboLength } = this.profile;
     const index = comboLength.findIndex((chance) => (roll -= chance) < 0);
-    return index < 0 ? comboLength.length : index + 1;
+    const steps = index < 0 ? comboLength.length : index + 1;
+    // 比例換算成該武器的段數（各武器段數不同）
+    return Math.max(1, Math.round((this.character.weapon.attacks.length * steps) / comboLength.length));
   }
 
   get #targetIsVulnerable() {
@@ -51,7 +54,32 @@ export class AIDecisionSystem {
     const holdUltimate = this.profile.savesUltimate && !this.#targetIsVulnerable;
     const usable = (slot) => skills.isReady(slot) && this.#inRange(slot, distance);
     if (!holdUltimate && usable('ultimate')) return 'ultimate';
-    return ['skill2', 'skill1'].find(usable) ?? null;
+    return usable('skill1') && this.#worthSpending('skill1') ? 'skill1' : null;
+  }
+
+  /** 消耗型技能：懂得資源管理的 AI 會等資源累積過半 */
+  #worthSpending(slot) {
+    const { spend } = this.character.skills.skills[slot];
+    if (!spend || this.character.resource.value >= spend.max * 0.5) return true;
+    return !this.chance(this.profile.resourceSense);
+  }
+
+  /** 應對攻擊時防禦或閃避；不能閃避時一律防禦 */
+  prefersGuard() {
+    return !this.character.canDodge || this.chance(this.profile.guardChance);
+  }
+
+  /**
+   * 是否改用重攻擊；回傳蓄力秒數，不用則為 null。
+   * 對手防禦或硬直時最適合蓄力：前者會被削破韌性，後者來不及躲。
+   */
+  considerHeavy() {
+    const { target, profile, character } = this;
+    const stunned = target.state.is(C.STUNNED);
+    const chance = target.isGuarding || stunned ? 0.25 + profile.resourceSense * 0.5 : profile.heavyChance;
+    if (!this.chance(chance)) return null;
+    const wantsBurst = character.resource.canSpend(BURST_COST) && this.chance(profile.resourceSense);
+    return stunned || wantsBurst ? 2 : this.between(target.isGuarding ? [0.3, 0.7] : [0, 0.4]);
   }
 
   #inRange(slot, distance) {
@@ -72,23 +100,20 @@ export class AIDecisionSystem {
   comboSkill(distance) {
     const { skills } = this.character;
     if (!this.chance(this.profile.comboSkillChance)) return null;
-    return (
-      ['skill2', 'skill1'].find((slot) => {
-        const { kind } = skills.skills[slot];
-        if (!skills.isReady(slot) || kind === HIT_KIND.SELF) return false;
-        // 連段後雙方貼近，突進與投射類不必顧慮最短距離
-        return this.#inRange(slot, kind === HIT_KIND.AREA ? distance : Math.max(distance, skills.skills[slot].ai[0]));
-      }) ?? null
-    );
+    const { kind, ai } = skills.skills.skill1;
+    if (!skills.isReady('skill1') || kind === HIT_KIND.SELF) return null;
+    // 連段後雙方貼近，突進與投射類不必顧慮最短距離
+    return this.#inRange('skill1', kind === HIT_KIND.AREA ? distance : Math.max(distance, ai[0])) ? 'skill1' : null;
   }
 
   /**
-   * 抓空檔：玩家進入後搖時判斷一次，經過反應時間後才出手。
+   * 抓空檔：玩家進入後搖或原地蓄力時判斷一次，經過反應時間後才出手。
    * @returns {'attack'|'skill1'|null}
    */
   considerOpening(dt, distance) {
     const { attack } = this.target;
-    if (attack?.phase === ATTACK_PHASE.RECOVERY && !this.#seenOpenings.has(attack)) {
+    const exposed = attack?.phase === ATTACK_PHASE.RECOVERY || (attack?.charging && attack.chargeTime > 0.12);
+    if (exposed && !this.#seenOpenings.has(attack)) {
       this.#seenOpenings.add(attack);
       if (this.chance(this.profile.openingChance)) {
         this.#opening = { attack, delay: this.between(this.profile.openingReaction) };

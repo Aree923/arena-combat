@@ -1,10 +1,13 @@
 import { BattleSimulation } from '../src/combat/BattleSimulation.js';
-import { DEFAULT_CHOICE, createCharacterConfig } from '../src/config/characterConfig.js';
+import { createCharacterConfig } from '../src/characters/characterFactory.js';
 import { TIME } from '../src/config/gameConfig.js';
 import { AIController } from '../src/controllers/AIController.js';
 import { DIFFICULTY } from '../src/ai/difficultyProfiles.js';
 import { createRng } from '../src/core/math.js';
 import { createCommand } from '../src/entities/Character.js';
+
+/** 測試基準：屬性通用技能的火＋單手劍 */
+const DEFAULT_CHOICE = { gender: 'female', element: 'fire', weapon: 'sword' };
 
 export function createBattle(options = {}) {
   const { player = {}, enemy = {} } = options;
@@ -42,6 +45,7 @@ export function addAI(sim, character, target, seed = 1, difficulty = 'normal') {
 
 export function fakeInput() {
   const queue = new Set();
+  const held = new Set();
   return {
     x: 0,
     y: 0,
@@ -50,5 +54,7 @@ export function fakeInput() {
       return { x: this.x, y: this.y };
     },
     consume: (a) => queue.delete(a),
+    held,
+    isHeld: (a) => held.has(a),
   };
 }

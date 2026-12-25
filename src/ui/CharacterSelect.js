@@ -1,5 +1,5 @@
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../ai/difficultyProfiles.js';
-import { DEFAULT_CHOICE, GENDERS } from '../config/characterConfig.js';
+import { DEFAULT_CHOICE, GENDERS } from '../characters/characterFactory.js';
 import { ELEMENTS } from '../elements/elementDefinitions.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { WEAPONS } from '../weapons/weaponDefinitions.js';
@@ -40,6 +40,7 @@ export class CharacterSelect {
     this.weaponLine = el('p');
     this.elementLine = el('p');
     this.skills = el('ul');
+    this.tag = el('span', { class: 'tag' });
     this.difficultyLine = el('p', { class: 'summary', role: 'status' }, DIFFICULTY[DEFAULT_DIFFICULTY].summary);
     this.root = el(
       'section',
@@ -69,6 +70,7 @@ export class CharacterSelect {
         'div',
         { class: 'details' },
         this.name,
+        this.tag,
         this.weaponLine,
         this.elementLine,
         this.skills,
@@ -78,9 +80,15 @@ export class CharacterSelect {
     this.#renderDetails();
   }
 
-  /** 由 Game 在建立預覽後告知名稱 */
-  setName(config) {
+  /** 由 Game 在建立預覽後告知目前角色 */
+  setCharacter(config) {
     this.name.textContent = config.name;
+    this.tag.textContent = config.exclusive ? '專屬技能' : '通用技能・專屬技能開發中';
+    this.tag.classList.toggle('done', config.exclusive);
+    if (config.playstyle) this.elementLine.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
+    const rows = [['Q', SKILLS[config.skills.skill1].name], ['R', SKILLS[config.skills.ultimate].name]];
+    if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
+    this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
   }
 
   #renderDetails() {
@@ -88,9 +96,5 @@ export class CharacterSelect {
     const weapon = WEAPONS[this.#choice.weapon];
     this.weaponLine.replaceChildren(el('b', {}, `${weapon.name}・${weapon.role}`), ` ${weapon.summary}`);
     this.elementLine.replaceChildren(el('b', {}, `${element.name}・${element.role}`), ` ${element.summary}`);
-    const keys = { skill1: 'Q', skill2: 'E', ultimate: 'R' };
-    this.skills.replaceChildren(
-      ...Object.entries(element.skills).map(([slot, id]) => el('li', {}, el('kbd', {}, keys[slot]), SKILLS[id].name)),
-    );
   }
 }

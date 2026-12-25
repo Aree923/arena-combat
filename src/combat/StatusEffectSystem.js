@@ -22,6 +22,16 @@ export class StatusEffects {
     return this.#product('speed');
   }
 
+  /** 普通攻擊的傷害加成（附刃類增益） */
+  get basicDamageScale() {
+    return this.#product('basicDamage');
+  }
+
+  /** 普通攻擊額外附加的狀態 */
+  get basicStatus() {
+    return [...this.#active.values()].find((e) => e.def.basicStatus)?.def.basicStatus ?? null;
+  }
+
   get damageTakenScale() {
     return this.#product('damageTaken');
   }
@@ -35,12 +45,13 @@ export class StatusEffects {
     return this.#active.get('shield')?.shield ?? 0;
   }
 
-  apply(id, source) {
+  /** @param {number} [extra] 額外持續秒數 */
+  apply(id, source, extra = 0) {
     const def = STATUS_EFFECTS[id];
     if (!def) throw new Error(`Unknown status: ${id}`);
     const existing = this.#active.get(id);
     // 保留原本的跳動節奏，避免反覆刷新造成額外或遺漏的跳動
-    this.#active.set(id, { def, source, remaining: def.duration, tick: existing?.tick ?? def.interval, shield: def.shield ?? 0 });
+    this.#active.set(id, { def, source, remaining: def.duration + extra, tick: existing?.tick ?? def.interval, shield: def.shield ?? 0 });
   }
 
   /** 護盾先吸收傷害；回傳剩餘傷害 */

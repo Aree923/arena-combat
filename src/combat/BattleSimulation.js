@@ -4,6 +4,7 @@ import { EventBus } from '../core/EventBus.js';
 import { Character } from '../entities/Character.js';
 import { separateCharacters } from '../physics/CollisionManager.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { PassiveSystem } from '../characters/passives.js';
 import { CombatSystem } from './CombatSystem.js';
 
 export const OUTCOME = Object.freeze({ VICTORY: 'victory', DEFEAT: 'defeat' });
@@ -29,8 +30,9 @@ export class BattleSimulation {
     this.elapsed = 0;
     this.hitStop = 0;
     this.outcome = null;
-    this.report = { damageDealt: 0, damageTaken: 0, hits: 0, evades: 0 };
+    this.report = { damageDealt: 0, damageTaken: 0, hits: 0, evades: 0, perfectBlocks: 0 };
     this.#listen();
+    this.passives = new PassiveSystem(this.events, this.characters, this.combat.hazards);
   }
 
   #listen() {
@@ -40,6 +42,12 @@ export class BattleSimulation {
         this.report.damageDealt += damage;
         this.report.hits += 1;
       } else this.report.damageTaken += damage;
+    });
+    this.events.on('blocked', ({ attacker, target, damage, perfect }) => {
+      this.hitStop = perfect ? DODGE.evadePause : HIT_REACTIONS.flinch.hitStop;
+      if (attacker === this.player) this.report.damageDealt += damage;
+      else this.report.damageTaken += damage;
+      if (perfect && target === this.player) this.report.perfectBlocks += 1;
     });
     this.events.on('tick', ({ attacker, damage }) => {
       if (attacker === this.player) this.report.damageDealt += damage;
@@ -74,7 +82,10 @@ export class BattleSimulation {
     separateCharacters(this.player, this.enemy);
     for (const c of this.characters) this.physics.syncCharacter(c.id, c.position);
     this.physics.step();
-    if (!this.outcome) this.combat.update(dt, this.characters);
+    if (!this.outcome) {
+      this.combat.update(dt, this.characters);
+      this.passives.update(dt);
+    }
     this.#checkOutcome();
   }
 

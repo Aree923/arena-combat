@@ -1,16 +1,21 @@
 import { ENERGY } from '../config/balanceConfig.js';
-import { getElement } from '../elements/elementDefinitions.js';
 import { SKILLS } from './skillDefinitions.js';
 
-export const SKILL_SLOTS = Object.freeze(['skill1', 'skill2', 'ultimate']);
+export const SKILL_SLOTS = Object.freeze(['skill1', 'ultimate']);
 
 /** 技能的使用條件、冷卻與大招能量。玩家與 AI 各持有一份，規則相同。 */
 export class SkillManager {
-  constructor(elementId, cooldowns) {
+  /** @param {{skill1:string, ultimate:string}} skillIds */
+  constructor(skillIds, cooldowns) {
     this.cooldowns = cooldowns;
     this.energy = 0;
-    const { skills } = getElement(elementId);
-    this.skills = Object.fromEntries(SKILL_SLOTS.map((slot) => [slot, SKILLS[skills[slot]]]));
+    this.skills = Object.fromEntries(
+      SKILL_SLOTS.map((slot) => {
+        const def = SKILLS[skillIds[slot]];
+        if (!def) throw new Error(`Unknown skill: ${skillIds[slot]}`);
+        return [slot, def];
+      }),
+    );
   }
 
   get list() {

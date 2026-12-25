@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { STATUS_EFFECTS } from '../../src/config/balanceConfig.js';
 import { COMBAT_STATE as C } from '../../src/combat/CombatState.js';
-import { ELEMENTS } from '../../src/elements/elementDefinitions.js';
+import { ELEMENTS, genericSkills } from '../../src/elements/elementDefinitions.js';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { createBattle, place, run, setCommand } from '../helpers.js';
@@ -10,8 +10,9 @@ beforeAll(initPhysics);
 let sim;
 let hits;
 afterEach(() => sim.dispose());
-const setup = (element, distance) => {
-  sim = createBattle({ player: { element } });
+/** heavy 為 true 時使用重型武器，取得該屬性的第二種通用技能 */
+const setup = (element, distance, heavy = false) => {
+  sim = createBattle({ player: { element, weapon: heavy ? 'greatsword' : 'sword' } });
   place(sim, sim.player, 0, 0, 0);
   place(sim, sim.enemy, 0, distance, Math.PI);
   sim.player.skills.gainEnergy(100);
@@ -20,18 +21,18 @@ const setup = (element, distance) => {
 };
 const cast = (slot, seconds) => run(sim, seconds, (i) => setCommand(sim.player, { [slot]: i === 0, faceYaw: 0 }));
 
-it('六種元素各有三個不重複的技能', () => {
+it('六種屬性各有三個通用技能', () => {
   setup('fire', 5);
-  const ids = Object.values(ELEMENTS).flatMap((e) => Object.values(e.skills));
+  const ids = Object.keys(ELEMENTS).flatMap((e) => [genericSkills(e, 'sword'), genericSkills(e, 'axe')].flatMap((k) => Object.values(k)));
   expect(new Set(ids).size).toBe(18);
   for (const id of ids) expect(SKILLS[id]).toBeDefined();
 });
 
 describe('風', () => {
   it('御風提高移動速度並重置閃避', () => {
-    setup('wind', 9);
+    setup('wind', 9, true);
     sim.player.cooldowns.start('dodge', 5);
-    cast('skill2', 0.7);
+    cast('skill1', 0.7);
     expect(sim.player.cooldowns.isReady('dodge')).toBe(true);
     run(sim, 0.5, () => setCommand(sim.player, { moveX: 1 }));
     expect(Math.hypot(sim.player.velocity.x, sim.player.velocity.z)).toBeCloseTo(sim.player.stats.moveSpeed * STATUS_EFFECTS.haste.speed, 1);
@@ -49,16 +50,16 @@ describe('風', () => {
 
 describe('雷', () => {
   it('落雷有預警時間，離開範圍即可避開', () => {
-    setup('thunder', 7);
-    cast('skill2', 0.4);
+    setup('thunder', 7, true);
+    cast('skill1', 0.4);
     expect(sim.combat.hazards.strikes).toHaveLength(1);
     place(sim, sim.enemy, 5, 7);
     run(sim, 1);
     expect(hits).toEqual([]);
   });
   it('命中附加麻痺並降低速度', () => {
-    setup('thunder', 7);
-    cast('skill2', 0.8);
+    setup('thunder', 7, true);
+    cast('skill1', 0.8);
     expect(sim.enemy.status.has('shock')).toBe(true);
     expect(sim.enemy.status.speedScale).toBe(STATUS_EFFECTS.shock.speed);
   });
@@ -71,8 +72,8 @@ describe('雷', () => {
 
 describe('水', () => {
   it('水盾先吸收傷害且不被打斷，破盾後才扣血', () => {
-    setup('water', 9);
-    cast('skill2', 0.5);
+    setup('water', 9, true);
+    cast('skill1', 0.5);
     const { hp } = sim.player;
     expect(sim.player.status.absorb(100)).toBe(0);
     expect(sim.player.status.shield).toBe(STATUS_EFFECTS.shield.shield - 100);
@@ -80,9 +81,9 @@ describe('水', () => {
     expect(sim.player.hp).toBe(hp);
   });
   it('回復不會超過最大 HP', () => {
-    setup('water', 9);
+    setup('water', 9, true);
     sim.player.hp -= 10;
-    cast('skill2', 5);
+    cast('skill1', 5);
     expect(sim.player.hp).toBe(sim.player.stats.maxHp);
   });
 });
@@ -94,8 +95,8 @@ describe('土', () => {
     expect(hits).toHaveLength(1);
   });
   it('磐石減傷且受擊不中斷', () => {
-    setup('earth', 1.8);
-    cast('skill2', 0.7);
+    setup('earth', 1.8, true);
+    cast('skill1', 0.7);
     run(sim, 0.4, (i) => setCommand(sim.enemy, { attack: i === 0 }));
     expect(sim.player.hp).toBe(4500 - Math.round(68 * STATUS_EFFECTS.guard.damageTaken));
     expect(sim.player.state.current).not.toBe(C.HIT);
@@ -104,8 +105,8 @@ describe('土', () => {
 
 describe('物理', () => {
   it('旋刃三段、無雙六段，最後一段才擊退，且不附加狀態', () => {
-    setup('physical', 1.6);
-    cast('skill2', 1.4);
+    setup('physical', 1.6, true);
+    cast('skill1', 1.4);
     expect(hits.map((h) => h.attack.reaction)).toEqual(['heavy', 'heavy', 'knockback']);
     sim.dispose();
     setup('physical', 1.8);

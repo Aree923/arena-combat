@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DODGE, ENERGY, ESCAPE, POISE, STATUS_EFFECTS } from '../config/balanceConfig.js';
+import { BURST_COST, RESOURCE_RULES } from '../elements/elementDefinitions.js';
 import { el, keyList } from './dom.js';
 
 const NUMBER_POOL = 18;
@@ -20,7 +21,7 @@ function createBar() {
   };
 }
 
-const SLOT_KEYS = Object.freeze({ skill1: 'Q', skill2: 'E', ultimate: 'R' });
+const SLOT_KEYS = Object.freeze({ skill1: 'Q', ultimate: 'R' });
 
 function createSkillSlot(slot) {
   const name = el('span');
@@ -88,6 +89,12 @@ export class HUD {
     this.dodgeBar = createBar();
     this.dodge = el('div', { class: 'dodge' }, '閃避', this.dodgeBar.root);
     this.player.root.append(this.dodge);
+    // 屬性資源：白線為觸發屬性爆發所需的量
+    this.resourceBar = createBar();
+    this.resourceBar.root.classList.add('resource');
+    this.resourceBar.root.append(el('u', { style: `left:${BURST_COST}%` }));
+    this.resourceName = el('span');
+    this.player.root.append(el('div', { class: 'dodge resource-row' }, this.resourceName, this.resourceBar.root));
     this.escapeBar = createBar();
     this.dodge.append('脫身', this.escapeBar.root);
     this.slots = Object.fromEntries(Object.keys(SLOT_KEYS).map((slot) => [slot, createSkillSlot(slot)]));
@@ -96,7 +103,7 @@ export class HUD {
     this.enemy.root.append(this.castName);
     this.reticle = el('div', { class: 'reticle', hidden: true });
     this.notice = el('div', { class: 'notice', role: 'status' });
-    this.hint = el('div', { class: 'hint' }, keyList(6));
+    this.hint = el('div', { class: 'hint' }, keyList(8));
     this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
       node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
     }));
@@ -107,6 +114,8 @@ export class HUD {
     const { events, player, enemy } = simulation;
     this.enemy.name.textContent = `${enemy.config.name}・${enemy.config.title}・${difficulty.name}`;
     this.player.name.textContent = player.config.name;
+    this.resourceName.textContent = RESOURCE_RULES[player.config.element].name;
+    this.resourceBar.root.style.setProperty('--fill', `#${player.config.appearance.glow.toString(16).padStart(6, '0')}`);
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
     this.#hintTimer = HINT_DURATION;
     this.hint.hidden = false;
@@ -120,6 +129,11 @@ export class HUD {
       if (counter && target === enemy) this.announce('反擊！');
     });
     events.on('tick', ({ target, damage }) => this.#showNumber(target, damage, target === player, false, true));
+    events.on('blocked', ({ target, damage, perfect }) => {
+      if (damage > 0) this.#showNumber(target, damage, target === player, false, true);
+      if (perfect) this.announce(target === player ? '完美防禦' : '被彈開');
+    });
+    events.on('burst', ({ character, burst }) => character === player && this.announce(burst.name));
     events.on('escaped', ({ character }) => this.announce(character === player ? '脫身' : '對手脫身'));
     events.on('staggered', ({ target }) => this.announce(target === player ? '架勢崩潰' : '破防'));
     events.on('evaded', ({ target }) => {
@@ -156,6 +170,8 @@ export class HUD {
     this.enemy.update(enemy);
     this.player.update(player);
     this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / DODGE.cooldown) * 50) / 50);
+    this.resourceBar.set(Math.round(player.resource.ratio * 100) / 100);
+    this.resourceBar.root.classList.toggle('burst', player.resource.canSpend(BURST_COST));
     this.escapeBar.set(Math.round((1 - player.cooldowns.remaining('escape') / ESCAPE.cooldown) * 50) / 50);
     for (const slot of Object.values(this.slots)) slot.update(player.skills);
     this.#updateCastName(enemy);

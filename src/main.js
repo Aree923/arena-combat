@@ -1,4 +1,4 @@
-import { allChoices } from './config/characterConfig.js';
+import { allChoices } from './characters/characterFactory.js';
 import { Game } from './core/Game.js';
 import { el } from './ui/dom.js';
 

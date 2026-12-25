@@ -1,6 +1,6 @@
-import { COUNTER, ENERGY } from '../config/balanceConfig.js';
+import { COUNTER, ENERGY, GUARD } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
-import { HIT_KIND } from '../skills/skillDefinitions.js';
+import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
 import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
 import { meleeArcHits } from './HitDetection.js';
@@ -71,15 +71,16 @@ export class CombatSystem {
     const index = action.releases;
     action.releases += 1;
     const isEarly = def.early && def.waves && index < count - 1;
-    const hit = isEarly ? { ...def, ...def.early } : def;
+    const hit = action.empower(isEarly ? { ...def, ...def.early } : def);
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
     if (def.projectile) this.hazards.spawnProjectile(attacker, hit);
     if (def.strike) {
       this.hazards.spawnStrike(attacker, hit, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
     }
     if (index > 0) return;
-    if (def.zone) this.hazards.spawnZone(attacker, def, def.zone.place === 'target' ? target.position : attacker.position);
-    for (const id of def.buffs ?? []) attacker.status.apply(id, attacker);
+    if (def.zone) this.hazards.spawnZone(attacker, action.empower(def), def.zone.place === 'target' ? target.position : attacker.position);
+    const extra = (def.spend?.buffDuration ?? 0) * (action.spentRatio ?? 0);
+    for (const id of def.buffs ?? []) attacker.status.apply(id, attacker, extra);
     if (def.refreshDodge) attacker.cooldowns.start('dodge', 0);
     if (def.slot || def.kind === HIT_KIND.AREA) this.events.emit('skillReleased', { character: attacker, skill: def });
   }
@@ -123,30 +124,70 @@ export class CombatSystem {
 
   #resolve({ attacker, target, def, record, origin, direction: fallback }) {
     record.hitIds.add(target.id);
+    if (!target.isAlive) return;
+    const direction = this.#direction(attacker, target, origin, fallback);
+    if (target.guards(direction)) {
+      this.#resolveBlock({ attacker, target, def, direction, melee: record === attacker.attack });
+      return;
+    }
+    const basic = !def.slot && !def.heavy;
     const counter = attacker.counterTimer > 0;
     attacker.counterTimer = 0;
     const raw = computeDamage({
       attack: attacker.stats.attack,
-      multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1),
+      multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1),
       defense: target.stats.defense,
     });
     const shielded = target.status.shield > 0;
     const reduced = Math.round(raw * target.status.damageTakenScale);
     const damage = Math.min(target.hp, target.status.absorb(reduced));
-    const direction = this.#direction(attacker, target, origin, fallback);
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
       damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1),
     });
-    if (def.status && target.isAlive) target.status.apply(def.status, attacker);
+    const status = def.status ?? (basic ? attacker.status.basicStatus : null);
+    if (status && target.isAlive) target.status.apply(status, attacker);
     attacker.skills.gainEnergy(def.energyGain ?? ENERGY.onHit);
     target.skills.gainEnergy(ENERGY.onHurt);
-    this.events.emit('hit', { attacker, target, damage, direction, attack: def, staggered, counter, blocked: shielded ? reduced - damage : 0 });
+    this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter, blocked: shielded ? reduced - damage : 0 });
     if (staggered) this.events.emit('staggered', { attacker, target });
     this.#checkDefeated(target, attacker);
   }
 
+  /** 防禦：一般防禦減傷並消耗韌性；完美防禦無傷，近戰攻擊者會被彈開 */
+  #resolveBlock({ attacker, target, def, direction, melee }) {
+    const perfect = target.isPerfectGuard;
+    const raw = computeDamage({ attack: attacker.stats.attack, multiplier: def.multiplier, defense: target.stats.defense });
+    const damage = perfect ? 0 : Math.min(target.hp, target.status.absorb(Math.round(raw * GUARD.damageTaken * target.status.damageTakenScale)));
+    const broken = target.receiveBlock({ damage, direction, poise: def.poise * (def.heavy ? GUARD.heavyCrush : 1), perfect });
+    target.skills.gainEnergy(perfect ? ENERGY.onPerfectBlock : ENERGY.onBlock);
+    if (perfect) {
+      target.counterTimer = COUNTER.window;
+      if (melee && !attacker.attack?.hasArmor) {
+        attacker.receiveHit({ damage: 0, direction: { x: -direction.x, z: -direction.z }, knockback: 3, reaction: 'heavy', poise: 25 });
+      }
+    }
+    this.events.emit('blocked', { attacker, target, damage, perfect, attack: def });
+    if (broken) this.events.emit('staggered', { attacker, target });
+    this.#checkDefeated(target, attacker);
+  }
+
+  /** 火焰領域：每次跳動在敵人腳下引爆，結束時於中心附近終結 */
+  #eruptZone(zone, ticked, characters) {
+    const { eruption, finale } = zone.def.zone;
+    if (!eruption && !finale) return;
+    const target = characters.find((c) => c !== zone.owner && c.isAlive);
+    if (!target) return;
+    const inside = horizontalDistance(zone.position, target.position) <= zone.radius;
+    const power = zone.def.multiplier / (zone.def.base ?? zone.def).multiplier;
+    const spawn = (id) => this.hazards.spawnStrike(zone.owner, { ...SKILLS[id], multiplier: SKILLS[id].multiplier * power }, target.position);
+    if (zone.remaining <= 1e-9) {
+      if (finale && inside) spawn(finale);
+    } else if (ticked && inside && eruption) spawn(eruption);
+  }
+
   #updateZone(zone, ticked, characters) {
+    this.#eruptZone(zone, ticked, characters);
     const { damage, height, pull } = zone.def.zone;
     for (const target of characters) {
       if (target === zone.owner || !target.isAlive || target.isProtected || target.isInvulnerable) continue;

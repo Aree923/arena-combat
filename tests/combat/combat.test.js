@@ -64,7 +64,7 @@ describe('攻擊結算', () => {
     sim.events.on('attackStarted', () => (starts += 1));
     place(sim, sim.enemy, 0, 12);
     run(sim, 3.1, () => setCommand(sim.player, { attack: true }));
-    expect(starts).toBeLessThanOrEqual(6);
+    expect(starts).toBeLessThanOrEqual(7); // 一套四段約 2.1 秒
   });
 });
 

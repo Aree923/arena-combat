@@ -7,7 +7,7 @@ import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { WEAPONS } from '../../src/weapons/weaponDefinitions.js';
 import { addAI, createBattle, place, run, setCommand } from '../helpers.js';
 
-const [A1, A2, A3] = WEAPONS.sword.attacks;
+const [A1, A2, , A4] = WEAPONS.sword.attacks;
 let sim;
 let log;
 beforeAll(initPhysics);
@@ -23,9 +23,9 @@ afterEach(() => sim.dispose());
 const hold = () => setCommand(sim.player, { attack: true, faceYaw: 0 });
 
 describe('攻擊連段', () => {
-  it('持續攻擊依序打出三段，每段只結算一次', () => {
-    run(sim, 1.7, hold);
-    expect(log.hits).toEqual([['sword_1', 68], ['sword_2', 79], ['sword_3', 134]]);
+  it('持續攻擊依序打出四段，每段只結算一次', () => {
+    run(sim, 2.15, hold);
+    expect(log.hits).toEqual([['sword_1', 68], ['sword_2', 79], ['sword_3', 76], ['sword_4', 134]]);
   });
   it('只按一次不會自動接下一段', () => {
     run(sim, 1.5, (i) => setCommand(sim.player, { attack: i === 0 }));
@@ -43,7 +43,7 @@ describe('攻擊連段', () => {
   it('閃避取消後搖會重置連段', () => {
     const cancel = Math.round((A1.windup + A1.active + 0.02) * 60) + 6;
     run(sim, 1.4, (i) => setCommand(sim.player, { attack: i === 0 || i > cancel + 5, dodge: i > 5 && i <= cancel + 5 }));
-    expect(log.starts.slice(0, 2)).toEqual(['sword_1', 'sword_1']);
+    expect(log.starts.slice(0, 2)).toEqual(['sword_1', 'sword_dash']); // 閃避後接衝刺攻擊，而不是第二段
   });
   it('被打斷後連段歸零', () => {
     run(sim, 0.1, hold);
@@ -61,9 +61,9 @@ describe('揮砍方向', () => {
     expect(at(A2, -1.4, 1.4, 0.1)).toBe(false);
   });
   it('下劈落下過半才命中，且打不到側面', () => {
-    expect(at(A3, 0, 2, 0.3)).toBe(false);
-    expect(at(A3, 0, 2, 0.6)).toBe(true);
-    expect(at(A3, 2, 0.4, 1)).toBe(false);
+    expect(at(A4, 0, 2, 0.3)).toBe(false);
+    expect(at(A4, 0, 2, 0.6)).toBe(true);
+    expect(at(A4, 2, 0.4, 1)).toBe(false);
   });
 });
 
@@ -79,7 +79,7 @@ describe('受擊反應', () => {
       return result;
     };
     const light = push('light', A1.knockback);
-    const launch = push('knockback', A3.knockback);
+    const launch = push('knockback', A4.knockback);
     expect(light.z).toBeLessThan(0.4);
     expect(launch.z).toBeGreaterThan(1.8);
     expect([light.safe, launch.safe]).toEqual([false, true]);
@@ -169,5 +169,5 @@ it('AI 會使用長度不一的連段', () => {
   addAI(sim, sim.enemy, sim.player, 5);
   sim.player.hp = 1e6;
   run(sim, 40);
-  expect([...seen].sort()).toEqual(['sword_1', 'sword_2', 'sword_3']);
+  for (const id of ['sword_1', 'sword_2', 'sword_3', 'sword_4', 'sword_heavy']) expect(seen).toContain(id);
 });

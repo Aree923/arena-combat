@@ -1,6 +1,7 @@
-import { ELEMENTS, getElement } from '../elements/elementDefinitions.js';
+import { ELEMENTS, genericSkills, getElement } from '../elements/elementDefinitions.js';
 import { WEAPONS, getWeapon } from '../weapons/weaponDefinitions.js';
-import { BASE_STATS } from './balanceConfig.js';
+import { BASE_STATS } from '../config/balanceConfig.js';
+import { CHARACTER_DATABASE } from './characterDatabase.js';
 
 export const GENDERS = Object.freeze({
   female: Object.freeze({ id: 'female', name: '女性' }),
@@ -28,36 +29,44 @@ const RIVAL = Object.freeze({ hair: 0xdfe4f2, hairDark: 0xb7c1e2, coat: 0x343a63
 /** 雙方同元素時，對手改用洋紅色特效，才能分辨是誰的招式 */
 const MIRROR_GLOW = Object.freeze({ glow: 0xff3f8f, light: 0xffd6e6 });
 
-function createAppearance(gender, element, rival, mirror) {
+function createAppearance(gender, element, rival, mirror, look) {
   const p = PALETTES[element.id];
   const base = {
     gender, skin: gender === 'male' ? 0xf7d3b8 : 0xffe0cc, hair: p.hair, hairDark: p.hairDark, eyes: p.eyes,
     coat: 0xf4efe9, coatTrim: p.trim, inner: 0x2b2433, legs: 0x2b2433, boots: p.boots, metal: 0xe3b866,
     blade: 0xffecd2, glow: element.glow, light: element.light,
-    hairStyle: gender === 'male' ? 'short' : 'ponytail',
+    hairStyle: gender === 'male' ? 'short' : 'ponytail', ...look,
   };
   if (!rival) return Object.freeze(base);
   return Object.freeze({ ...base, ...RIVAL, ...(mirror && MIRROR_GLOW), blade: 0xdfe8ff, hairStyle: gender === 'male' ? 'short' : 'bob' });
 }
 
 /**
- * 角色工廠：性別只影響外觀，元素決定技能，武器決定普通攻擊。
+ * 角色工廠。資料庫有收錄的角色使用專屬技能、被動與能力值；
+ * 其餘組合以屬性通用技能組成（exclusive: false），仍可完整遊玩。
  * @param {{gender:string, element:string, weapon:string, rival?:boolean, mirror?:boolean}} choice
  */
 export function createCharacterConfig({ gender, element: elementId, weapon: weaponId, rival = false, mirror = false }) {
   if (!GENDERS[gender]) throw new Error(`Unknown gender: ${gender}`);
   const element = getElement(elementId);
   const weapon = getWeapon(weaponId);
+  const id = `${elementId}_${weaponId}_${gender}`;
+  const entry = CHARACTER_DATABASE[id];
+  const genericName = rival ? '暮衛' : NAMES[elementId][gender === 'male' ? 1 : 0];
   return Object.freeze({
-    id: `${gender}_${elementId}_${weaponId}`,
-    name: rival ? '暮衛' : NAMES[elementId][gender === 'male' ? 1 : 0],
+    id, exclusive: !!entry, gender, element: elementId, weapon: weaponId,
+    name: entry?.name ?? genericName,
     title: `${element.name}・${weapon.name}`,
-    gender, element: elementId, weapon: weaponId, stats: BASE_STATS,
-    appearance: createAppearance(gender, element, rival, mirror),
+    role: entry?.role ?? `${element.role}・${weapon.role}`,
+    playstyle: entry?.playstyle ?? null,
+    passive: entry?.passive ?? null,
+    skills: entry?.skills ?? genericSkills(elementId, weaponId),
+    stats: Object.freeze({ ...BASE_STATS, ...entry?.stats }),
+    appearance: createAppearance(gender, element, rival, mirror, entry?.look),
   });
 }
 
-export const DEFAULT_CHOICE = Object.freeze({ gender: 'female', element: 'fire', weapon: 'sword' });
+export const DEFAULT_CHOICE = Object.freeze({ gender: 'male', element: 'fire', weapon: 'sword' });
 
 /** 所有可選組合（2 × 6 × 6 = 72） */
 export function allChoices() {

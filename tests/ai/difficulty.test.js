@@ -98,7 +98,6 @@ describe('三種難度', () => {
       setCommand(sim.player, { attack: i % 50 === 0, faceYaw: sim.enemy.yaw + Math.PI });
     });
     expect(last.skill1).toBeDefined();
-    expect(last.skill2).toBeDefined();
   });
 
   it('未知難度會明確報錯', () => expect(() => getDifficulty('nope')).toThrow(/Unknown difficulty/));

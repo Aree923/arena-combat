@@ -23,6 +23,9 @@ export class VFXManager {
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
     events.on('skillReleased', (e) => this.#onSkillReleased(e));
+    events.on('blocked', (e) => this.#onBlocked(e));
+    events.on('charged', ({ character }) => this.#onCharged(character));
+    events.on('burst', ({ character }) => this.#onBurst(character));
     events.on('strikeLanded', ({ strike }) => this.#onStrike(strike));
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
@@ -102,6 +105,36 @@ export class VFXManager {
       p.set(position.x + Math.sin(a) * r, 0.1, position.z + Math.cos(a) * r);
       this.#v.set(Math.sin(a) * 3, 3 + Math.random() * 7, Math.cos(a) * 3);
       this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.35 + Math.random() * 0.25, size: falling ? 0.06 : 0.2, gravity: 14, drag: 1.5, stretch: falling ? 1 : 0.1 });
+    }
+  }
+
+  /** 防禦火花；完美防禦為金色大環 */
+  #onBlocked({ target, perfect, attacker }) {
+    const { x, z } = target.forward;
+    const p = this.#p.set(target.position.x + x * 0.5, target.position.y + 1.15, target.position.z + z * 0.5);
+    this.#ring(p, perfect ? 0xffe08a : 0xdfe8ff, { size: perfect ? 1.5 : 0.7, life: perfect ? 0.4 : 0.18 });
+    if (perfect) this.views.find((v) => v.character === attacker)?.flash();
+    for (let i = 0; i < (perfect ? 30 : 12); i++) {
+      this.#v.set(x * 3 + (Math.random() - 0.5) * 8, (Math.random() - 0.2) * 6, z * 3 + (Math.random() - 0.5) * 8);
+      this.particles.spawn({ position: p, velocity: this.#v, color: perfect ? 0xffe08a : 0xffffff, life: 0.25 + Math.random() * 0.2, size: 0.045, drag: 4, gravity: 8, stretch: 1.4 });
+    }
+  }
+
+  /** 蓄滿提示：武器前閃光 */
+  #onCharged(character) {
+    const p = this.#p.copy(character.position).setY(1.2);
+    this.#ring(p, 0xffffff, { size: 0.9, life: 0.25 });
+    this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xffffff, life: 0.12, size: 0.9 });
+  }
+
+  /** 屬性爆發：自身噴發屬性色粒子 */
+  #onBurst(character) {
+    const { glow, light } = character.config.appearance;
+    const p = this.#p.copy(character.position).setY(0.9);
+    this.#ring(p, glow, { size: 1.8, life: 0.4 });
+    for (let i = 0; i < 40; i++) {
+      this.#v.set((Math.random() - 0.5) * 11, Math.random() * 7, (Math.random() - 0.5) * 11);
+      this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.5, size: 0.13, drag: 3, stretch: 0.6 });
     }
   }
 
