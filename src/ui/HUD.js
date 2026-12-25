@@ -96,9 +96,9 @@ export class HUD {
     this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.slotRow, this.reticle, this.notice, this.hint);
   }
 
-  bind({ simulation }) {
+  bind({ simulation, difficulty }) {
     const { events, player, enemy } = simulation;
-    this.enemy.name.textContent = enemy.config.name;
+    this.enemy.name.textContent = `${enemy.config.name}・${difficulty.name}`;
     this.player.name.textContent = player.config.name;
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
     this.#hintTimer = HINT_DURATION;

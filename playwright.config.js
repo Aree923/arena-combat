@@ -7,6 +7,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
+    actionTimeout: 10_000,
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 960, height: 540 },
     launchOptions: {

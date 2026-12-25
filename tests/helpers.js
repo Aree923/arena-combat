@@ -30,8 +30,8 @@ export function place(sim, character, x, z, yaw = character.yaw) {
   sim.physics.step();
 }
 
-export function addAI(sim, character, target, seed = 1) {
-  const ai = new AIController({ character, target, profile: DIFFICULTY.baseline, hazards: sim.combat.hazards, random: createRng(seed) });
+export function addAI(sim, character, target, seed = 1, difficulty = 'normal') {
+  const ai = new AIController({ character, target, profile: DIFFICULTY[difficulty], hazards: sim.combat.hazards, random: createRng(seed) });
   sim.controllers.push(ai);
   return ai;
 }

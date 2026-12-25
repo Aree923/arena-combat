@@ -44,6 +44,8 @@
 8. **預警範圍即判定範圍。** `SkillVFX` 的大小與位置直接讀取技能定義與模擬狀態。
 9. **AI 閃避需要反應時間。** `ThreatSensor` 只看玩家也看得到的資訊，每次攻擊只擲骰一次。
 
+10. **AI 分三層。** `ThreatSensor` 判斷威脅，`AIDecisionSystem` 決定要做什麼，`AIController` 執行狀態流程。`difficultyProfiles` 只有機率與反應時間，測試會檢查其中沒有戰鬥數值。
+
 ## 擴充方式
 
 - **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `poses.js` 加入姿勢，並在 `animationClips.js` 登記。投射物需在 Milestone 5 新增判定類型。

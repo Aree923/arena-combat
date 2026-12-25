@@ -44,6 +44,7 @@ async function fightUntilResult(page) {
 }
 
 test('從主選單進入戰鬥，以三段連擊擊敗 AI，看到結算並重新開始', async ({ page }) => {
+  await page.getByRole('radio', { name: '簡單' }).check(); // 腳本只會連打，選擇必勝的難度讓結果穩定
   await start(page);
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
   expect((await read(page)).locked).toBe(true);
@@ -90,6 +91,18 @@ test('移動、跳躍、閃避、切換鎖定', async ({ page }) => {
   await expect.poll(async () => (await read(page)).locked).toBe(false);
   await page.keyboard.press('Tab');
   await expect.poll(async () => (await read(page)).locked).toBe(true);
+});
+
+test('選擇難度會套用到對手，並在重新開始後保留', async ({ page }) => {
+  await page.getByRole('radio', { name: '困難' }).check();
+  await expect(page.getByText('專抓出招後的空檔')).toBeVisible();
+  await start(page);
+  const id = () => page.evaluate(() => window.__arena.session.ai.profile.id);
+  expect(await id()).toBe('hard');
+  await expect(page.locator('.enemy')).toContainText('暮衛・困難');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '重新開始' }).click();
+  expect(await id()).toBe('hard');
 });
 
 test('Q、E 技能可施放並進入冷卻；能量不足時 R 無效', async ({ page }) => {

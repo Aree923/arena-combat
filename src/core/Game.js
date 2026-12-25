@@ -1,3 +1,4 @@
+import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
 import { CHARACTERS } from '../config/characterConfig.js';
 import { CameraController } from '../controllers/CameraController.js';
@@ -22,6 +23,7 @@ export class Game {
 
   constructor({ canvas, ui }) {
     this.state = new GameState();
+    this.difficulty = DEFAULT_DIFFICULTY;
     this.scene = new SceneManager(canvas);
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
@@ -31,6 +33,7 @@ export class Game {
       onStart: () => this.startBattle(),
       onRestart: () => this.startBattle(),
       onResume: () => this.resume(),
+      onDifficulty: (id) => (this.difficulty = id),
       onQuit: () => this.quitToMenu(),
       onSensitivity: (value) => (this.input.sensitivity = value),
     });
@@ -56,6 +59,7 @@ export class Game {
       camera: this.camera,
       playerConfig: CHARACTERS.emberBlade,
       enemyConfig: CHARACTERS.duskWarden,
+      difficulty: this.difficulty,
     });
     this.accumulator.reset();
     this.#finishTimer = 0;
@@ -153,7 +157,7 @@ export class Game {
     if (this.#finishTimer < RESULT_DELAY) return;
     const { player, enemy, elapsed, report } = this.session.simulation;
     const victory = outcome === OUTCOME.VICTORY;
-    this.ui.result.show({ victory, player: player.config, enemy: enemy.config, elapsed, report });
+    this.ui.result.show({ victory, player: player.config, enemy: enemy.config, elapsed, report, difficulty: this.session.difficulty });
     this.state.change(victory ? G.VICTORY : G.DEFEAT);
   }
 }

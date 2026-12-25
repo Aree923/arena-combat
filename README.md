@@ -1,6 +1,6 @@
 # 雲上試煉（arena-combat）
 
-3D 動漫風即時競技場戰鬥遊戲。目前進度：**Milestone 3（First Complete Character）**，並提前加入 Milestone 4 的 AI 閃避與技能決策。
+3D 動漫風即時競技場戰鬥遊戲。目前進度：**Milestone 4（AI System）**。
 玩家可進入競技場、鎖定敵人、移動、跳躍、閃避、攻擊，並擊敗會主動進攻的 AI。
 
 ## 安裝與啟動
@@ -36,6 +36,16 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 
 閃避成功後 1.4 秒內的下一擊傷害與削韌提高 60%。能量由命中、受傷與閃避成功累積。
 
+## 難度
+
+在主選單選擇。難度只改變 AI 的反應時間與決策，HP、傷害、冷卻與玩家相同。
+
+| 難度 | 對手行為 |
+|---|---|
+| 簡單 | 出手慢、多為單段攻擊，很少閃避 |
+| 普通 | 會閃避、脫身、反擊，偶爾抓空檔 |
+| 困難 | 專抓出招後的空檔，連段接技能，保留大招，劣勢時後撤 |
+
 ## 測試
 
 ```bash
@@ -50,6 +60,7 @@ npm run test:e2e                  # 真實瀏覽器測試
 ## 文件
 
 - [架構說明](docs/ARCHITECTURE.md)
-- [Milestone 3 測試報告、已知限制與後續工作](docs/TEST_REPORT_M3.md)
+- [Milestone 4 測試報告、已知限制與後續工作](docs/TEST_REPORT_M4.md)
+- [Milestone 3 測試報告](docs/TEST_REPORT_M3.md)
 - [Milestone 2 測試報告](docs/TEST_REPORT_M2.md)
 - [Milestone 1 測試報告](docs/TEST_REPORT_M1.md)

@@ -1,11 +1,14 @@
 import { AI_STATE as A, AIStateMachine } from '../ai/AIStateMachine.js';
+import { AIDecisionSystem } from '../ai/AIDecisionSystem.js';
 import { ThreatSensor } from '../ai/ThreatSensor.js';
 import { createCommand } from '../entities/Character.js';
+import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
-import { clamp, horizontalDistance, lerp, yawOf } from '../core/math.js';
+import { clamp, horizontalDistance, yawOf } from '../core/math.js';
 
 /**
- * 基本對戰 AI：觀察 → 接近 → 出手或技能 → 走位；看見攻擊時嘗試閃避並反擊。
+ * 對戰 AI 的狀態流程：觀察 → 接近 → 出手或技能 → 走位／後撤；看見攻擊時嘗試閃避並反擊。
+ * 要做什麼由 AIDecisionSystem 決定，威脅判斷由 ThreatSensor 負責。
  * 只能寫入 Character.command，因此與玩家受到完全相同的規則限制。
  */
 export class AIController {
@@ -15,7 +18,7 @@ export class AIController {
     this.profile = profile;
     this.random = random;
     this.sensor = new ThreatSensor({ character, target, profile, hazards, random });
-    this.skillTimer = profile.skillInterval;
+    this.decide = new AIDecisionSystem({ character, target, profile, random });
     this.skillSlot = null;
     this.strafeSign = 1;
     this.timer = 0;
@@ -26,33 +29,19 @@ export class AIController {
     return this.machine.current;
   }
 
-  #between([lo, hi]) {
-    return lerp(lo, hi, this.random());
+  /** 共用的進攻時機判斷：抓空檔優先，其次才是定期考慮技能 */
+  #seekAttack(dt) {
+    const opening = this.decide.considerOpening(dt, this.distance);
+    if (opening === 'attack') return A.ATTACK;
+    const slot = opening ?? this.decide.considerSkill(dt, this.distance);
+    if (!slot) return undefined;
+    this.skillSlot = slot;
+    return A.SKILL;
   }
 
-  #rollComboLength() {
-    let roll = this.random();
-    const index = this.profile.comboLength.findIndex((chance) => (roll -= chance) < 0);
-    return index < 0 ? this.profile.comboLength.length : index + 1;
-  }
-
-  /** 依距離挑選合適的技能；不適合或沒準備好時回傳 null */
-  #pickSkill() {
-    const { skills } = this.character;
-    const d = this.distance;
-    if (skills.isReady('ultimate') && d > 2 && d < 9) return 'ultimate';
-    if (skills.isReady('skill2') && d < 2.8) return 'skill2';
-    if (skills.isReady('skill1') && d > 3 && d < 6) return 'skill1';
-    return null;
-  }
-
-  /** 定期考慮施放技能，而不是一轉好就放 */
-  #considerSkill(dt) {
-    this.skillTimer -= dt;
-    if (this.skillTimer > 0) return false;
-    this.skillTimer = this.profile.skillInterval;
-    this.skillSlot = this.#pickSkill();
-    return this.skillSlot !== null && this.random() < this.profile.skillChance;
+  /** 攻擊或受擊告一段落後的去向 */
+  #regroup() {
+    return this.decide.shouldRetreat() ? A.RETREAT : A.MAINTAIN;
   }
 
   #createStates() {
@@ -64,10 +53,11 @@ export class AIController {
       },
       [A.APPROACH]: {
         enter: () => {
-          this.timer = this.#between(profile.reaction);
+          this.timer = this.decide.between(profile.reaction);
         },
         update: (dt) => {
-          if (this.#considerSkill(dt)) return A.SKILL;
+          const next = this.#seekAttack(dt);
+          if (next) return next;
           if (this.distance > attackRange) {
             this.#move(1, 0);
             return undefined;
@@ -79,11 +69,13 @@ export class AIController {
       [A.ATTACK]: {
         enter: () => {
           this.didAttack = false;
-          this.comboGoal = this.#rollComboLength();
+          this.comboSkill = undefined;
+          this.comboGoal = this.decide.comboLength();
         },
         update: () => {
           if (character.attack) {
             this.didAttack = true;
+            if (this.#cancelIntoSkill()) return A.SKILL;
             // comboIndex 為下一段的索引；0 代表已打完最後一段
             const { comboIndex } = character;
             character.command.attack = comboIndex > 0 && comboIndex < this.comboGoal && this.distance < attackRange * 1.6;
@@ -91,7 +83,7 @@ export class AIController {
           }
           if (this.didAttack) {
             this.didAttack = false;
-            return A.MAINTAIN;
+            return this.#regroup();
           }
           if (this.distance > attackRange * 1.4) return A.APPROACH;
           character.command.attack = true;
@@ -100,15 +92,27 @@ export class AIController {
       },
       [A.MAINTAIN]: {
         enter: () => {
-          this.timer = this.#between(profile.rest);
+          this.timer = this.decide.between(profile.rest);
           this.strafeSign = this.random() < 0.5 ? -1 : 1;
         },
         update: (dt) => {
-          if (this.#considerSkill(dt)) return A.SKILL;
+          const next = this.#seekAttack(dt);
+          if (next) return next;
           const radial = clamp(this.distance - profile.keepDistance, -1, 1);
           this.#move(radial * 0.8, this.strafeSign * profile.strafeSpeed);
           this.timer -= dt;
           return this.timer <= 0 ? A.APPROACH : undefined;
+        },
+      },
+      [A.RETREAT]: {
+        enter: () => {
+          this.timer = 1.6;
+          this.strafeSign = this.random() < 0.5 ? -1 : 1;
+        },
+        update: (dt) => {
+          this.timer -= dt;
+          this.#move(-1, this.strafeSign * 0.5);
+          return this.timer <= 0 || this.distance > 7 ? A.MAINTAIN : undefined;
         },
       },
       [A.SKILL]: {
@@ -116,7 +120,7 @@ export class AIController {
           this.didCast = false;
         },
         update: () => {
-          if (character.attack) {
+          if (character.attack?.def.slot) {
             this.didCast = true;
             return undefined;
           }
@@ -134,7 +138,7 @@ export class AIController {
       [A.HIT]: {
         enter: () => {
           this.willEscape = this.random() < profile.escapeChance;
-          this.timer = this.#between(profile.dodgeReaction);
+          this.timer = this.decide.between(profile.dodgeReaction);
         },
         // 被連續壓制時有機會搶在玩家下一劍之前反擊，讓無腦連打有風險
         update: () => {
@@ -143,14 +147,25 @@ export class AIController {
             this.#dodge();
             return A.DODGE;
           }
-          return this.random() < profile.counterChance ? A.ATTACK : A.MAINTAIN;
+          return this.random() < profile.counterChance ? A.ATTACK : this.#regroup();
         },
       },
       [A.STUNNED]: {
-        update: () => (character.state.is(C.STUNNED) ? undefined : A.MAINTAIN),
+        update: () => (character.state.is(C.STUNNED) ? undefined : this.#regroup()),
       },
       [A.DEFEATED]: {},
     };
+  }
+
+  /** 連段命中後的取消接技；每次進攻只決定一次 */
+  #cancelIntoSkill() {
+    const { attack, comboIndex } = this.character;
+    const landed = attack.hitIds.size > 0 && attack.phase === ATTACK_PHASE.RECOVERY;
+    if (!landed || comboIndex !== this.comboGoal % this.character.weapon.attacks.length) return false;
+    if (this.comboSkill === undefined) this.comboSkill = this.decide.comboSkill();
+    if (!this.comboSkill) return false;
+    this.skillSlot = this.comboSkill;
+    return true;
   }
 
   /** @param {number} radial 朝向目標為正 @param {number} side 繞行方向 */
@@ -190,6 +205,7 @@ export class AIController {
       machine.change(A.DODGE);
       return;
     }
+    this.decide.tick(dt);
     machine.update(dt);
     this.#leaveFire();
   }

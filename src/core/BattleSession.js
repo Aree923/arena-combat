@@ -1,4 +1,4 @@
-import { DIFFICULTY } from '../ai/difficultyProfiles.js';
+import { getDifficulty } from '../ai/difficultyProfiles.js';
 import { BattleSimulation } from '../combat/BattleSimulation.js';
 import { LockOnSystem } from '../combat/LockOnSystem.js';
 import { AIController } from '../controllers/AIController.js';
@@ -11,7 +11,8 @@ import { CharacterView } from '../entities/CharacterView.js';
  * 重新開始＝dispose 後建立新的 session，因此不可能殘留上一場的狀態。
  */
 export class BattleSession {
-  constructor({ scene, input, camera, playerConfig, enemyConfig }) {
+  constructor({ scene, input, camera, playerConfig, enemyConfig, difficulty }) {
+    this.difficulty = getDifficulty(difficulty);
     this.simulation = new BattleSimulation({ playerConfig, enemyConfig });
     const { events, player, enemy } = this.simulation;
     this.views = [player, enemy].map((c) => new CharacterView(c, scene));
@@ -32,7 +33,7 @@ export class BattleSession {
         lockOn: this.lockOn,
         getCameraYaw: () => this.cameraController.yaw,
       }),
-      (this.ai = new AIController({ character: enemy, target: player, profile: DIFFICULTY.baseline, hazards: this.simulation.combat.hazards })),
+      (this.ai = new AIController({ character: enemy, target: player, profile: this.difficulty, hazards: this.simulation.combat.hazards })),
     );
     this.lockOn.acquireNearest();
   }
