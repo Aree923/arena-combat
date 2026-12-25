@@ -62,7 +62,7 @@ function createVitals(className) {
     root,
     name,
     update(character) {
-      const names = character.status.ids.map((id) => STATUS_EFFECTS[id].name).join('|');
+      const names = character.status.ids.map((id) => STATUS_EFFECTS[id].name + (STATUS_EFFECTS[id].maxStacks ? ` ${character.status.stacks(id)}` : '')).join('|');
       if (names !== shownChips) {
         shownChips = names;
         chips.replaceChildren(...(names ? names.split('|') : []).map((n) => el('span', {}, n)));

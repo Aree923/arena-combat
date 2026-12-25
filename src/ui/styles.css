@@ -64,6 +64,19 @@ button { font: inherit; }
 .select .tag.done { background: var(--red); }
 .select li { align-items: flex-start; font-size: 15px; line-height: 1.5; }
 .select li kbd { flex: none; }
+[hidden] { display: none !important; }
+.roster { display: flex; flex-wrap: wrap; gap: 6px; }
+.roster button { font: inherit; font-size: 14px; font-weight: 700; min-height: 34px; padding: 0 10px; border: 0; color: var(--paper); background: rgb(255 245 232 / 0.16); cursor: pointer; }
+.roster button:hover { background: rgb(255 245 232 / 0.3); }
+.roster button[aria-pressed='true'] { background: var(--red); }
+@media (max-height: 760px) {
+  .select .panel, .select .details { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+  .select .choice label span, .rival select { min-height: 32px; font-size: 14px; }
+  .select .choice legend { margin-bottom: 2px; }
+  .select .details p, .select li { font-size: 13px; line-height: 1.4; }
+  .select ul { gap: 5px; }
+}
+.select { overflow-y: auto; }
 .select .actions { display: grid; gap: 10px; margin-top: 6px; }
 @media (max-width: 760px) { .select { flex-direction: column; background: rgb(38 22 31 / 0.72); } .select .panel, .select .details { width: auto; padding: 20px; margin: 0; } }
 

@@ -1,6 +1,6 @@
 import { STATUS_EFFECTS } from '../config/balanceConfig.js';
 
-/** 管理單一角色身上的狀態（減益與增益）。重複附加只會刷新，不會疊加。 */
+/** 管理單一角色身上的狀態（減益與增益）。重複附加會刷新時間；只有設定 maxStacks 的狀態才會疊層。 */
 export class StatusEffects {
   #active = new Map();
 
@@ -38,7 +38,21 @@ export class StatusEffects {
     if (!def) throw new Error(`Unknown status: ${id}`);
     const existing = this.#active.get(id);
     // 保留原本的跳動節奏，避免反覆刷新造成額外或遺漏的跳動
-    this.#active.set(id, { def, source, remaining: def.duration + extra, tick: existing?.tick ?? def.interval });
+    this.#active.set(id, {
+      def, source, remaining: def.duration + extra, tick: existing?.tick ?? def.interval,
+      stacks: Math.min(def.maxStacks ?? 1, (existing?.stacks ?? 0) + 1),
+    });
+  }
+
+  stacks(id) {
+    return this.#active.get(id)?.stacks ?? 0;
+  }
+
+  /** 移除狀態，回傳移除前的層數 */
+  remove(id) {
+    const count = this.stacks(id);
+    this.#active.delete(id);
+    return count;
   }
 
   /** @param {(amount:number, source:object, id:string)=>void} onTick 傷害為正、治療為負 */

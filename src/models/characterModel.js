@@ -162,7 +162,17 @@ function buildHead(out, a) {
   }
   buildBangs(out, a);
   if (a.hairStyle === 'ponytail') buildPonytail(out, a);
+  else if (a.hairStyle === 'long') buildLongHair(out, a);
   else buildBob(out, a);
+}
+
+/** 披肩長髮：及頸髮束之外，再由後腦垂下五束長髮，跟著馬尾骨骼擺動 */
+function buildLongHair(out, a) {
+  buildBob(out, a);
+  const weights = (p) => (p.y > 1.5 ? [['head', 1]] : blendY('pony2', 'pony1', 1.3, 0.14)(p));
+  for (const [x, width, end, color] of [[-0.085, 0.042, 1.02, a.hairDark], [-0.045, 0.048, 0.94, a.hair], [0, 0.05, 0.9, a.hairDark], [0.045, 0.048, 0.95, a.hair], [0.085, 0.042, 1.03, a.hairDark]]) {
+    out.add(strand([[x * 0.6, 1.66, -0.09], [x, 1.52, -0.15], [x * 1.25, 1.26, -0.2], [x * 1.1, end, -0.215]], { width, thickness: width * 0.4, out: [x, 0, -1], steps: 14, segments: 8 }), color, weights);
+  }
 }
 
 function buildBangs(out, a) {
@@ -229,6 +239,70 @@ function buildBob(out, a) {
   }
 }
 
+/** 角色專屬配件；key 對應資料庫的 look.accessory */
+const ACCESSORIES = {
+  /** 羽狀肩飾與發光箭袋 */
+  feathers(out, a) {
+    for (const [side, s] of SIDES) {
+      for (let k = 0; k < 4; k++) {
+        const y = 1.35 - k * 0.03;
+        out.add(strand([[0.17 * s, y, 0.03 - k * 0.03], [(0.25 + k * 0.012) * s, y + 0.045 - k * 0.03, -0.01 - k * 0.035], [(0.33 + k * 0.01) * s, y + 0.01 - k * 0.05, -0.05 - k * 0.04]], { width: 0.028, thickness: 0.007, out: [0, 1, 0.2] }), k % 2 ? a.glow : a.metal, `arm${side}`);
+      }
+    }
+    out.add(strand([[0.1, 1.36, -0.15], [0.02, 1.2, -0.165], [-0.07, 1.02, -0.15]], { width: 0.042, thickness: 0.036, out: [0, 0, -1], profile: () => 1, segments: 10 }), a.boots, 'chest');
+    for (const o of [-0.022, 0, 0.022]) out.add(strand([[0.1 + o, 1.35, -0.15], [0.13 + o, 1.42, -0.15], [0.155 + o, 1.49, -0.15]], { width: 0.009, thickness: 0.009, out: [0, 0, -1], profile: () => 1 }), a.glow, 'chest');
+  },
+  /** 岩石重甲：大塊肩甲、胸甲與發光山脈紋 */
+  rock(out, a) {
+    for (const [side, s] of SIDES) {
+      out.add(ellipsoid([0.215 * s, 1.345, 0], [0.11, 0.085, 0.11], 6), a.metal, `arm${side}`);
+      out.add(ellipsoid([0.235 * s, 1.425, -0.01], [0.055, 0.06, 0.055], 5), a.coat, `arm${side}`);
+      out.add(ellipsoid([0.24 * s, 1.335, 0.075], [0.03, 0.022, 0.03], 5), a.glow, `arm${side}`);
+      out.add(ellipsoid([0.2 * s, 0.98, 0.01], [0.055, 0.075, 0.055], 6), a.metal, `fore${side}`);
+      out.add(ellipsoid([0.1 * s, 0.9, 0.06], [0.07, 0.09, 0.05], 6), a.metal, `thigh${side}`);
+    }
+    out.add(ellipsoid([0, 1.24, 0.085], [0.135, 0.1, 0.055], 7), a.metal, 'chest');
+    for (const [from, to] of [[[-0.09, 1.21], [-0.03, 1.27]], [[-0.03, 1.27], [0.01, 1.22]], [[0.01, 1.22], [0.045, 1.26]], [[0.045, 1.26], [0.09, 1.2]]]) {
+      out.add(strand([[...from, 0.142], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 0.146], [...to, 0.142]], { width: 0.008, thickness: 0.006, out: [0, 0, 1], profile: () => 1, steps: 3 }), a.glow, 'chest');
+    }
+  },
+  /** 輕薄披帶：自肩後垂下、末端亮色 */
+  scarf(out, a) {
+    out.add(loft([[1.33, 0.085, 0.082], [1.36, 0.098, 0.096], [1.4, 0.088, 0.086, 0, -0.004], [1.41, 0.07, 0.066]], 18), a.light, 'chest');
+    for (const [side, s] of SIDES) {
+      out.add(strand([[0.07 * s, 1.36, -0.09], [0.13 * s, 1.15, -0.2], [0.17 * s, 0.85, -0.27], [0.2 * s, 0.5, -0.33]], { width: 0.045, thickness: 0.005, out: [0.3 * s, 0.2, -1], profile: (t) => 0.7 + t * 0.7, steps: 14 }), s > 0 ? a.light : a.glow, blendY(`tail${side}`, 'chest', 1.1, 0.16));
+    }
+  },
+  /** 雨滴裝飾：耳墜、胸前與腰側的水滴，額上星形髮飾 */
+  drops(out, a) {
+    const drop = (x, y, z, r, bone) => {
+      out.add(ellipsoid([x, y, z], [r, r * 1.15, r], 10), a.glow, bone);
+      out.add(ellipsoid([x, y + r * 1.25, z], [r * 0.42, r * 0.9, r * 0.42], 8), a.light, bone);
+    };
+    for (const [side, s] of SIDES) {
+      drop(0.13 * s, 1.475, 0.03, 0.015, 'head');
+      drop(0.135 * s, 0.9, 0.05, 0.026, 'hips');
+      drop(0.155 * s, 0.84, -0.03, 0.02, 'hips');
+      out.add(loft([[1.1, 0.044, 0.044, 0.172 * s], [1.105, 0.05, 0.05, 0.172 * s], [1.125, 0.05, 0.05, 0.171 * s], [1.13, 0.044, 0.044, 0.171 * s]], 14), a.glow, `arm${side}`);
+    }
+    drop(0, 1.24, 0.128, 0.018, 'chest');
+    for (let k = 0; k < 4; k++) {
+      const t = (k * Math.PI) / 4;
+      out.add(strand([[0.07 - Math.cos(t) * 0.03, 1.665 - Math.sin(t) * 0.03, 0.125], [0.07, 1.665, 0.132], [0.07 + Math.cos(t) * 0.03, 1.665 + Math.sin(t) * 0.03, 0.125]], { width: 0.006, thickness: 0.005, out: [0, 0, 1], profile: (u) => Math.sin(u * Math.PI) + 0.1, steps: 6 }), a.metal, 'head');
+    }
+  },
+  /** 紅黑重裝：雙肩尖甲、腰甲與背後短披風 */
+  plates(out, a) {
+    for (const [side, s] of SIDES) {
+      out.add(ellipsoid([0.185 * s, 1.335, 0], [0.082, 0.062, 0.084], 10), a.metal, `arm${side}`);
+      out.add(ellipsoid([0.205 * s, 1.29, 0], [0.072, 0.045, 0.076], 10), a.coatTrim, `arm${side}`);
+      out.add(strand([[0.2 * s, 1.37, 0], [0.26 * s, 1.42, -0.01], [0.31 * s, 1.5, -0.03]], { width: 0.026, thickness: 0.024, out: [0, 0, 1], profile: (t) => 1 - t * 0.95 }), a.metal, `arm${side}`);
+      out.add(strand([[0.1 * s, 1.0, 0.06], [0.145 * s, 0.92, 0.07], [0.16 * s, 0.82, 0.07]], { width: 0.055, thickness: 0.012, out: [0.7 * s, 0.2, 0.7], profile: (t) => 1 - t * 0.5 }), a.metal, 'hips');
+    }
+    out.add(strand([[0, 1.36, -0.1], [0, 1.15, -0.16], [0, 0.9, -0.2]], { width: 0.15, thickness: 0.008, out: [0, 0.1, -1], profile: (t) => 0.75 + t * 0.35, segments: 10 }), a.coatTrim, blendY('hips', 'chest', 1.08, 0.12));
+  },
+};
+
 function createFace(appearance, headBone) {
   // 與頭部相同曲面的正面切片，稍微外推避免 z-fighting
   const geometry = deform(new THREE.SphereGeometry(1, 24, 20, Math.PI / 2 - 0.92, 1.84, 0.95, 1.72), (v) => shapeHead(v, 1.006));
@@ -253,6 +327,7 @@ export function createCharacterModel(appearance, weaponType) {
   buildArms(collector, appearance, shoulder);
   (male ? buildTrousers : buildLegs)(collector, appearance);
   buildHead(collector, appearance);
+  if (appearance.accessory) ACCESSORIES[appearance.accessory](collector, appearance);
 
   const geometry = collector.build();
   const bodyMaterial = createToonMaterial();

@@ -1,3 +1,5 @@
+import { CHARACTER_DATABASE } from '../characters/characterDatabase.js';
+import { SKILL_SLOTS } from '../skills/SkillManager.js';
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { DEFAULT_CHOICE, GENDERS } from '../characters/characterFactory.js';
 import { ELEMENTS } from '../elements/elementDefinitions.js';
@@ -42,12 +44,23 @@ export class CharacterSelect {
     this.skills = el('ul');
     this.tag = el('span', { class: 'tag' });
     this.difficultyLine = el('p', { class: 'summary', role: 'status' }, DIFFICULTY[DEFAULT_DIFFICULTY].summary);
+    // 專屬設計完成的角色：直接點名字，等同選好性別、元素與武器
+    this.roster = el('div', { class: 'roster', role: 'group', 'aria-label': '專屬角色' }, ...Object.values(CHARACTER_DATABASE).map(({ id, name }) => {
+      const [element, weapon, gender] = id.split('_');
+      return el('button', { type: 'button', 'data-id': id, onclick: () => {
+        this.#choice = { gender, element, weapon };
+        for (const [key, value] of Object.entries(this.#choice)) this.root.querySelector(`input[name="${key}"][value="${value}"]`).checked = true;
+        this.#renderDetails();
+        onChoice({ ...this.#choice });
+      } }, name);
+    }));
     this.root = el(
       'section',
       { class: 'screen select' },
       el(
         'div',
         { class: 'panel' },
+        this.roster,
         radioGroup({ name: 'gender', legend: '性別', items: GENDERS, value: this.#choice.gender, onChange: update('gender') }),
         radioGroup({ name: 'element', legend: '元素', items: ELEMENTS, value: this.#choice.element, onChange: update('element') }),
         radioGroup({ name: 'weapon', legend: '武器', items: WEAPONS, value: this.#choice.weapon, onChange: update('weapon') }),
@@ -85,8 +98,11 @@ export class CharacterSelect {
     this.name.textContent = config.name;
     this.tag.textContent = config.exclusive ? '專屬設計' : '屬性通用技能・專屬設計開發中';
     this.tag.classList.toggle('done', config.exclusive);
+    this.weaponLine.hidden = config.exclusive; // 專屬角色有自己的連段，武器通用說明不適用
     if (config.playstyle) this.elementLine.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
-    const rows = [['Q', SKILLS[config.skills.skill1].name], ['E', SKILLS[config.skills.skill2].name], ['R', SKILLS[config.skills.ultimate].name], ['閃避', config.dodge.name]];
+    for (const b of this.roster.children) b.setAttribute('aria-pressed', String(b.dataset.id === config.id));
+    const describe = ({ name, summary }) => (summary ? `${name}：${summary}` : name);
+    const rows = [...['Q', 'E', 'R'].map((key, i) => [key, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), ['閃避', config.dodge.name]];
     if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
     this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
   }

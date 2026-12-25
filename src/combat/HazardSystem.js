@@ -13,11 +13,14 @@ export class HazardSystem {
     this.strikes = [];
   }
 
-  spawnProjectile(owner, def) {
-    const { x, z } = owner.forward;
+  /** @param {number} [angle] 相對面向的偏角，用於扇形射擊 */
+  spawnProjectile(owner, def, angle = 0) {
+    const yaw = owner.yaw + angle;
+    const x = Math.sin(yaw);
+    const z = Math.cos(yaw);
     const d = def.projectile.spawnDistance;
     this.projectiles.push({
-      id: this.#nextId++, owner, def, yaw: owner.yaw, direction: { x, z }, travelled: 0,
+      id: this.#nextId++, owner, def, yaw, direction: { x, z }, travelled: 0, returning: false,
       position: { x: owner.position.x + x * d, y: owner.position.y, z: owner.position.z + z * d },
       hitIds: new Set(), evadedIds: new Set(),
     });
@@ -55,12 +58,31 @@ export class HazardSystem {
   #steer(p, dt, characters) {
     const { turnRate = 0 } = p.def.projectile;
     const target = characters.find((c) => c !== p.owner && c.isAlive);
-    if (!turnRate || !target) return;
+    if (!turnRate || !target || p.returning) return;
     const dx = target.position.x - p.position.x;
     const dz = target.position.z - p.position.z;
     if (dx * p.direction.x + dz * p.direction.z <= 0) return;
     p.yaw = turnTowards(p.yaw, yawOf(dx, dz), turnRate * dt);
     p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+  }
+
+  /** 飛回型投射物：到達最遠處或場地邊緣後折返，回程可再命中一次 */
+  #turnBack(p) {
+    const { returns, range } = p.def.projectile;
+    if (!returns) return;
+    const edge = Math.hypot(p.position.x, p.position.z) > ARENA.radius - 0.2;
+    if (!p.returning && (p.travelled >= range || edge)) {
+      p.returning = true;
+      p.travelled = 0;
+      p.hitIds.clear();
+      p.evadedIds.clear();
+    }
+    if (!p.returning) return;
+    const dx = p.owner.position.x - p.position.x;
+    const dz = p.owner.position.z - p.position.z;
+    p.yaw = yawOf(dx, dz);
+    p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+    p.caught = Math.hypot(dx, dz) < 0.7;
   }
 
   /**
@@ -71,6 +93,7 @@ export class HazardSystem {
   update(dt, characters, onProjectile, onZone, onStrike) {
     for (const p of this.projectiles) {
       this.#steer(p, dt, characters);
+      this.#turnBack(p);
       const step = p.def.projectile.speed * dt;
       p.position.x += p.direction.x * step;
       p.position.z += p.direction.z * step;
@@ -78,7 +101,8 @@ export class HazardSystem {
       onProjectile(p, step);
     }
     this.projectiles = this.projectiles.filter(
-      (p) => (p.def.projectile.pierce || p.hitIds.size === 0) && p.travelled < p.def.projectile.range && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
+      (p) => !p.caught && (p.def.projectile.pierce || p.hitIds.size === 0) && (p.travelled < p.def.projectile.range || (p.def.projectile.returns && (!p.returning || p.travelled < p.def.projectile.range * 2)))
+        && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
     );
     for (const z of this.zones) {
       this.#chase(z, z.def.zone.follow, dt, characters);

@@ -1,4 +1,5 @@
 import { RESOURCE_RULES } from '../elements/elementDefinitions.js';
+import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 
 const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
@@ -6,8 +7,8 @@ const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
 /**
  * 被動技能。每個被動是一組事件掛勾，由 PassiveSystem 呼叫：
  *   onHit({ owner, target, def, hazards })
- *   onHurt / onEvade / onDodge({ owner, hazards })
- *   update({ owner, dt })
+ *   onHurt / onEvade / onDodge({ owner, foe, hazards })
+ *   update({ owner, foe, hazards, dt })   可寫入 owner.bonus（傷害與削韌倍率）
  * 只能透過角色與戰場的公開方法作用，不改動核心戰鬥程式。
  */
 const PASSIVES = {
@@ -37,13 +38,87 @@ const PASSIVES = {
       },
     };
   },
+
+  /** 08 雷羽・伊森：箭矢疊雷印，傳雷箭消耗雷印引發傳導 */
+  thunder_mark: () => ({
+    onHit({ owner, target, def, hazards }) {
+      if (!target.isAlive) return;
+      if (def.id === 'ethan_chain') {
+        const bolts = target.status.remove('thunder_mark') + 1;
+        const arc = SKILLS.ethan_arc;
+        for (let i = 0; i < bolts; i++) {
+          hazards.spawnStrike(owner, { ...arc, strike: { ...arc.strike, delay: arc.strike.delay + i * 0.17 } }, target.position);
+        }
+      } else if (!def.derived || def.id === 'ethan_bolt') target.status.apply('thunder_mark', owner);
+    },
+    onEvade({ owner, foe }) {
+      if (foe.isAlive) foe.status.apply('thunder_mark', owner);
+    },
+  }),
+
+  /** 27 山嶽・多恩：血量充足時更強；閃避特色「踏岩」起步踏出震波 */
+  mountain_heart: () => ({
+    onDodge({ owner, hazards }) {
+      hazards.spawnStrike(owner, SKILLS.dorn_step, owner.position);
+    },
+    update({ owner }) {
+      const steady = owner.hp > owner.stats.maxHp * 0.6;
+      owner.bonus.damage = steady ? 1.12 : 1;
+      owner.bonus.poise = steady ? 1.3 : 1;
+    },
+  }),
+
+  /** 40 幻風・莉絲：閃避後的下一次普攻由風影追擊 */
+  wind_shadow: () => {
+    let echoes = 1;
+    return {
+      onDodge({ owner }) {
+        echoes = 1;
+        owner.status.apply('wind_shadow', owner);
+      },
+      onEvade() {
+        echoes = 2;
+      },
+      onHit({ owner, target, def, hazards }) {
+        if (def.slot || !owner.status.has('wind_shadow') || !target.isAlive) return;
+        owner.status.remove('wind_shadow');
+        const shadow = SKILLS.lise_shadow;
+        for (let i = 0; i < echoes; i++) {
+          hazards.spawnStrike(owner, { ...shadow, strike: { ...shadow.strike, delay: shadow.strike.delay + i * 0.14 } }, target.position);
+        }
+      },
+    };
+  },
+
+  /** 53 雨星・艾米：在自己的水域中傷害提高；閃避特色「滑水」留下水窪 */
+  rain_domain: () => ({
+    onDodge({ owner, hazards }) {
+      hazards.spawnZone(owner, SKILLS.amy_puddle, owner.position);
+    },
+    update({ owner, foe, hazards }) {
+      const inside = (z) => z.owner === owner && [owner, foe].some((c) => horizontalDistance(z.position, c.position) <= z.radius);
+      owner.bonus.damage = hazards.zones.some(inside) ? 1.2 : 1;
+    },
+  }),
+
+  /** 72 戰歌・蕾雅：重攻擊大量累積戰意，戰意高時更容易打出失衡 */
+  war_song: () => ({
+    onHit({ owner, def }) {
+      if (def.heavy) owner.resource.gain(18);
+    },
+    update({ owner }) {
+      owner.bonus.poise = owner.resource.value >= 50 ? 1.25 : 1;
+    },
+  }),
 };
 
 /** 為雙方角色掛上屬性資源規則與專屬被動 */
 export class PassiveSystem {
   constructor(events, characters, hazards) {
+    this.hazards = hazards;
     this.entries = characters.map((owner) => ({
       owner,
+      foe: characters.find((c) => c !== owner),
       rules: RESOURCE_RULES[owner.config.element],
       passive: owner.config.passive ? createPassive(owner.config.passive.id) : {},
     }));
@@ -59,7 +134,7 @@ export class PassiveSystem {
     events.on('evaded', ({ target }) => {
       const t = of(target);
       t.owner.resource.gain(t.rules.evade ?? 0);
-      t.passive.onEvade?.({ owner: target, hazards });
+      t.passive.onEvade?.({ owner: target, foe: t.foe, hazards });
     });
     events.on('dodged', ({ character }) => of(character).passive.onDodge?.({ owner: character, hazards }));
   }
@@ -72,10 +147,10 @@ export class PassiveSystem {
   }
 
   update(dt) {
-    for (const { owner, rules, passive } of this.entries) {
+    for (const { owner, foe, rules, passive } of this.entries) {
       if (!owner.isAlive) continue;
       if (rules.move) owner.resource.gain(rules.move * dt * Math.min(1, Math.hypot(owner.velocity.x, owner.velocity.z) / 5));
-      passive.update?.({ owner, dt });
+      passive.update?.({ owner, foe, hazards: this.hazards, dt });
     }
   }
 }

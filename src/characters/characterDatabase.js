@@ -15,6 +15,17 @@ const define = (o) => Object.freeze({
 });
 
 const deg = (d) => (d * Math.PI) / 180;
+const { RIGHT_TO_LEFT, LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
+
+/** 近戰與射擊連段的共用預設；每段只寫出不同的部分 */
+const slash = (o) => ({ swing: RIGHT_TO_LEFT, chainAfter: 0.08, reaction: 'light', knockback: 2, poise: 14, lunge: 0.5, ...o });
+const shot = (style) => ({ projectile, ...o }) => ({
+  kind: 'projectile', animation: style === 'arrow' ? 'bow1' : 'pistol1', height: 1.8, range: projectile.range, chainAfter: 0.06,
+  reaction: 'flinch', knockback: 1.5, poise: 8, lunge: 0, moveScale: 0.5, ...o,
+  projectile: Object.freeze({ style, thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.14, ...projectile }),
+});
+const arrow = shot('arrow');
+const bullet = shot('bullet');
 
 export const CHARACTER_DATABASE = Object.freeze({
   fire_sword_male: define({
@@ -40,5 +51,120 @@ export const CHARACTER_DATABASE = Object.freeze({
     skills: { skill1: 'ember_edge', skill2: 'ember_rush', ultimate: 'blazing_domain' },
     passive: { id: 'ember_heart', name: '焰心', description: '連續命中越多，每擊獲得的熱能越高；附刃期間打完整套連段會引爆目標。' },
     look: { hair: 0xd0202c, hairDark: 0x8c1220, eyes: '#ff8a2a', coat: 0x2a191f, coatTrim: 0xc8202b, inner: 0x16100f, legs: 0x1c1416, boots: 0x3a1218, metal: 0xf0b040 },
+  }),
+
+  thunder_bow_male: define({
+    id: 'thunder_bow_male',
+    number: 8,
+    name: '雷羽・伊森',
+    personality: '寡言謹慎，獵物進入視線前不會浪費一箭。',
+    description: '藍紫髮、羽狀肩飾、發光箭袋。',
+    role: '遠程爆發',
+    difficulty: '中等',
+    playstyle: '用連射疊滿三層雷印，再以傳雷箭一次引爆；被貼近時用羽躍後撤，留下雷羽陣阻擋追擊。',
+    stats: { maxHp: 3900, attack: 74 },
+    // 節奏：快、快、雙箭、貫雷
+    combo: [
+      arrow({ id: 'ethan_1', multiplier: 0.3, windup: 0.26, active: 0.05, recovery: 0.3, projectile: { speed: 30, range: 18 } }),
+      arrow({ id: 'ethan_2', multiplier: 0.3, windup: 0.22, active: 0.05, recovery: 0.3, projectile: { speed: 30, range: 18 } }),
+      arrow({ id: 'ethan_3', multiplier: 0.24, windup: 0.32, active: 0.16, recovery: 0.32, chainAfter: 0.1, energyGain: 3, waves: { count: 2, interval: 0.12 }, projectile: { speed: 30, range: 18 } }),
+      arrow({ id: 'ethan_4', multiplier: 0.9, windup: 0.52, active: 0.06, recovery: 0.5, chainAfter: null, moveScale: 0.3, reaction: 'heavy', knockback: 6, poise: 28, projectile: { speed: 38, range: 24, halfWidth: 0.24, pierce: true } }),
+    ],
+    dodge: { name: '電羽步', distance: 5, duration: 0.32, invulnerableTo: 0.24, cooldown: 1 },
+    skills: { skill1: 'ethan_chain', skill2: 'ethan_leap', ultimate: 'ethan_storm' },
+    passive: { id: 'thunder_mark', name: '雷印', description: '箭矢命中疊加雷印（最多三層）；傳雷箭會消耗雷印，每層多引發一次傳導。閃避成功也會替對手加上一層。' },
+    look: { hair: 0x5a4fc8, hairDark: 0x3a2f8e, eyes: '#8f7dff', coat: 0xe9e6f5, coatTrim: 0x5b3fc0, inner: 0x1f1b38, legs: 0x2a2548, boots: 0x2d2150, metal: 0xc9d2ee, accessory: 'feathers' },
+  }),
+
+  earth_greatsword_male: define({
+    id: 'earth_greatsword_male',
+    number: 27,
+    name: '山嶽・多恩',
+    personality: '話不多，說出口就一定做到。',
+    description: '棕金髮、岩石重甲、山脈紋路。',
+    role: '站場破韌',
+    difficulty: '簡單',
+    playstyle: '血量充足時最強：以石柱困住對手，再用帶霸體的突進與大劍重擊把人打到失衡。',
+    stats: { maxHp: 4800, attack: 83, moveSpeed: 4.8 },
+    // 節奏：慢而重，終結技震出三道餘震
+    combo: [
+      slash({ id: 'dorn_1', animation: 'attack1', multiplier: 1.7, windup: 0.34, active: 0.18, recovery: 0.42, chainAfter: 0.12, range: 3.1, arc: deg(180), reaction: 'heavy', knockback: 3.5, poise: 40, lunge: 1 }),
+      slash({ id: 'dorn_2', animation: 'attack3', swing: OVERHEAD, multiplier: 2.0, windup: 0.38, active: 0.12, recovery: 0.46, chainAfter: 0.16, range: 3.1, arc: deg(80), height: 2.4, reaction: 'heavy', knockback: 3, poise: 44, lunge: 0.9 }),
+      slash({ id: 'dorn_3', animation: 'attack3', kind: 'area', multiplier: 2.1, windup: 0.5, active: 0.32, recovery: 0.6, chainAfter: null, armor: true, radius: 2.8, height: 0.9, reaction: 'knockback', knockback: 9, poise: 60, lunge: 0.8, waves: { count: 3, interval: 0.1 }, strike: { place: 'forward', spacing: 1.9, skill: 'dorn_shock' } }),
+    ],
+    dodge: { name: '踏岩', distance: 3.4, duration: 0.38, invulnerableTo: 0.3, cooldown: 0.9 },
+    skills: { skill1: 'dorn_pillars', skill2: 'dorn_charge', ultimate: 'dorn_colossus' },
+    passive: { id: 'mountain_heart', name: '山嶽之心', description: 'HP 高於六成時，傷害 +12%、削韌 +30%。閃避起步會踏出震波。' },
+    look: { hair: 0xb98a3e, hairDark: 0x7a5522, eyes: '#c98a2b', coat: 0x6f665c, coatTrim: 0xb57a2a, inner: 0x2b2620, legs: 0x3a332b, boots: 0x3b2f22, metal: 0x8d857a, accessory: 'rock' },
+  }),
+
+  wind_daggers_female: define({
+    id: 'wind_daggers_female',
+    number: 40,
+    name: '幻風・莉絲',
+    personality: '愛捉弄人，總在你以為抓到她時笑著消失。',
+    description: '淺青短髮、黑綠服裝、輕薄披帶。',
+    role: '高速分身',
+    difficulty: '困難',
+    playstyle: '先放分身牽制，再瞬移到背後連擊；每次閃避都會讓下一擊多出一道風影，越會閃越強。',
+    stats: { maxHp: 3800, attack: 72 },
+    // 節奏：極快，雙刀交錯，最後穿刺
+    combo: [
+      slash({ id: 'lise_1', animation: 'attack1', multiplier: 0.6, windup: 0.1, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(120), knockback: 1.4, poise: 10 }),
+      slash({ id: 'lise_2', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.6, windup: 0.08, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(120), knockback: 1.4, poise: 10 }),
+      slash({ id: 'lise_3', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 0.42, windup: 0.1, active: 0.18, recovery: 0.18, chainAfter: 0.04, range: 1.9, arc: deg(140), knockback: 1.2, poise: 8, energyGain: 3, multiHit: { count: 2, interval: 0.09 } }),
+      slash({ id: 'lise_4', animation: 'dagger4', multiplier: 0.66, windup: 0.1, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(140), knockback: 1.4, poise: 10 }),
+      slash({ id: 'lise_5', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.66, windup: 0.08, active: 0.07, recovery: 0.2, chainAfter: 0.05, range: 1.9, arc: deg(140), knockback: 1.4, poise: 10 }),
+      slash({ id: 'lise_6', animation: 'dagger5', swing: THRUST, multiplier: 1.6, windup: 0.18, active: 0.1, recovery: 0.36, chainAfter: null, range: 2.2, arc: deg(80), reaction: 'knockback', knockback: 8, poise: 26, lunge: 1.2 }),
+    ],
+    dodge: { name: '幻步', distance: 5, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.78 },
+    skills: { skill1: 'lise_twins', skill2: 'lise_blink', ultimate: 'lise_myriad' },
+    passive: { id: 'wind_shadow', name: '風影', description: '閃避後 3 秒內，下一次普攻命中會有風影追加一擊；閃過攻擊時追加兩擊。' },
+    look: { hair: 0x9fe6d6, hairDark: 0x5db5a4, eyes: '#2fa58c', coat: 0x1c2b28, coatTrim: 0x2f9f7c, inner: 0x101816, legs: 0x16211f, boots: 0x14302a, metal: 0xbfeee0, hairStyle: 'bob', accessory: 'scarf' },
+  }),
+
+  water_pistol_female: define({
+    id: 'water_pistol_female',
+    number: 53,
+    name: '雨星・艾米',
+    personality: '開朗又細心，連下雨的位置都算好了。',
+    description: '淡藍髮、白色科技服、雨滴裝飾。',
+    role: '場地控制',
+    difficulty: '簡單',
+    playstyle: '鋪好水域再開火，水域中的每一發都更痛；囚星泡困住想靠近的對手，暴雨則追著人下。',
+    stats: { maxHp: 3800, attack: 66 },
+    // 節奏：三連點射、雙發、水彈
+    combo: [
+      ...[1, 2, 3].map((n) => bullet({ id: `amy_${n}`, multiplier: 0.19, windup: n === 1 ? 0.17 : 0.09, active: 0.05, recovery: 0.26, knockback: 1, projectile: { speed: 36, range: 11 } })),
+      bullet({ id: 'amy_4', multiplier: 0.17, windup: 0.14, active: 0.12, recovery: 0.28, energyGain: 3, waves: { count: 2, interval: 0.08 }, projectile: { speed: 36, range: 11 } }),
+      bullet({ id: 'amy_5', multiplier: 0.62, windup: 0.3, active: 0.05, recovery: 0.5, chainAfter: null, moveScale: 0.3, reaction: 'light', knockback: 4, poise: 20, projectile: { style: 'orb', speed: 20, range: 13, halfWidth: 0.4 } }),
+    ],
+    dodge: { name: '滑水', distance: 4.4, duration: 0.46, invulnerableTo: 0.32, cooldown: 1 },
+    skills: { skill1: 'amy_pool', skill2: 'amy_bubble', ultimate: 'amy_downpour' },
+    passive: { id: 'rain_domain', name: '雨域', description: '自己或對手身處你的水域時，攻擊傷害 +20%。閃避起步會留下一小灘水窪。' },
+    look: { hair: 0x9ccdf5, hairDark: 0x6199d0, eyes: '#3f8fe0', coat: 0xf6f9ff, coatTrim: 0x3f9be8, inner: 0x24344f, legs: 0x31435f, boots: 0xdfe9f7, metal: 0x7fd0ff, accessory: 'drops' },
+  }),
+
+  physical_axe_female: define({
+    id: 'physical_axe_female',
+    number: 72,
+    name: '戰歌・蕾雅',
+    personality: '嗓門大、膽子更大，越打越興奮。',
+    description: '深灰長髮、紅黑重裝、金屬紋飾。',
+    role: '蓄積爆發',
+    difficulty: '中等',
+    playstyle: '用重攻擊累積戰意，看準時機以戰歌衝擊或終章一次傾瀉；飛斧去回各打一次，逼對手離開。',
+    stats: { maxHp: 4900, attack: 98 },
+    // 節奏：橫掃、雙旋斬、反掃、躍劈
+    combo: [
+      slash({ id: 'leia_1', animation: 'attack1', multiplier: 1.4, windup: 0.23, active: 0.14, recovery: 0.34, chainAfter: 0.1, range: 2.7, arc: deg(200), reaction: 'heavy', knockback: 3, poise: 28, lunge: 0.8 }),
+      slash({ id: 'leia_2', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 0.8, windup: 0.2, active: 0.3, recovery: 0.32, chainAfter: 0.1, range: 2.7, arc: deg(240), knockback: 1.5, poise: 16, lunge: 0.7, energyGain: 3, multiHit: { count: 2, interval: 0.15 } }),
+      slash({ id: 'leia_3', animation: 'attack1', multiplier: 1.4, windup: 0.22, active: 0.14, recovery: 0.36, chainAfter: 0.12, range: 2.8, arc: deg(200), reaction: 'heavy', knockback: 2.5, poise: 28, lunge: 0.6 }),
+      slash({ id: 'leia_4', animation: 'attack3', kind: 'area', multiplier: 2.3, windup: 0.42, active: 0.1, recovery: 0.55, chainAfter: null, armor: true, radius: 2.8, height: 0.9, reaction: 'knockback', knockback: 11, poise: 48, lunge: 1.1 }),
+    ],
+    dodge: { name: '迎擊步', distance: 3.7, duration: 0.36, invulnerableTo: 0.28, cooldown: 0.95, counterWindow: 2.2, evadeResource: 12 },
+    skills: { skill1: 'leia_warcry', skill2: 'leia_throw', ultimate: 'leia_anthem' },
+    passive: { id: 'war_song', name: '戰歌', description: '重攻擊命中額外獲得 18 戰意；戰意達 50 以上時，削韌 +25%。閃避成功後的反擊時間較長。' },
+    look: { hair: 0x5b5b66, hairDark: 0x36363f, eyes: '#c8323a', coat: 0x241a1e, coatTrim: 0xb3242c, inner: 0x141014, legs: 0x1f181b, boots: 0x3a1418, metal: 0xb9bec9, hairStyle: 'long', accessory: 'plates' },
   }),
 });

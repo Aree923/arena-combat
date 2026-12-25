@@ -24,6 +24,7 @@ export class BattleSimulation {
     this.characters = [this.player, this.enemy];
     for (const c of this.characters) this.physics.addCharacter(c.id, c.position);
     this.physics.step(); // 建立查詢結構
+    this.combat.onTeleport = (c) => this.physics.syncCharacter(c.id, c.position);
 
     /** @type {{update:(dt:number)=>void}[]} */
     this.controllers = [];

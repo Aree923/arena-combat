@@ -60,7 +60,9 @@ export class AIDecisionSystem {
 
   /** 消耗型技能：懂得資源管理的 AI 會等資源累積過半 */
   #worthSpending(slot) {
-    const { spend } = this.character.skills.skills[slot];
+    const { spend, wants } = this.character.skills.skills[slot];
+    // 需要先疊層的技能：懂得資源管理的 AI 會等層數足夠
+    if (wants && this.target.status.stacks(wants.status) < wants.stacks) return !this.chance(this.profile.resourceSense);
     if (!spend || this.character.resource.value >= spend.max * 0.5) return true;
     return !this.chance(this.profile.resourceSense);
   }

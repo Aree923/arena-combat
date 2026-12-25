@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { ParticlePool } from './ParticleEffects.js';
+import { CharacterVFX } from './CharacterVFX.js';
 import { SkillVFX } from './SkillVFX.js';
 import { SlashArc } from './SlashArc.js';
 
-const RING_COUNT = 4;
+const RING_COUNT = 8;
 
 /** 訂閱戰鬥事件產生特效。所有資源皆為固定容量的池，戰鬥結束時整批釋放。 */
 export class VFXManager {
@@ -17,6 +18,7 @@ export class VFXManager {
     this.particles = new ParticlePool(scene);
     this.slashes = views.map((v) => new SlashArc(scene, v.character.config.appearance.glow));
     this.skills = new SkillVFX(scene, views, hazards, this.particles);
+    this.exclusive = new CharacterVFX(scene, events, views, hazards, this.particles);
     this.rings = Array.from({ length: RING_COUNT }, () => this.#createRing(scene));
     this.nextRing = 0;
     events.on('hit', (e) => this.#onHit(e));
@@ -27,6 +29,7 @@ export class VFXManager {
     events.on('burst', ({ character }) => this.#onBurst(character));
     events.on('strikeLanded', ({ strike }) => this.#onStrike(strike));
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
+    events.on('blinked', (e) => this.#onBlinked(e));
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));
   }
 
@@ -87,11 +90,11 @@ export class VFXManager {
   }
 
   /** 打擊落下：雷柱自天而降，岩石自地噴起 */
-  #onStrike({ owner, position, radius }) {
+  #onStrike({ owner, position, radius, def }) {
     const { glow, light } = owner.config.appearance;
     const p = this.#p.set(position.x, 0.1, position.z);
     this.#ring(p, light, { flat: true, size: radius * 1.1, life: 0.28 });
-    const falling = owner.config.element === 'thunder';
+    const falling = owner.config.element === 'thunder' || !!def.fx?.falling;
     if (falling) {
       for (let k = 0; k < 10; k++) {
         p.set(position.x + (Math.random() - 0.5) * 0.35, 1 + k * 0.75, position.z + (Math.random() - 0.5) * 0.35);
@@ -104,6 +107,20 @@ export class VFXManager {
       p.set(position.x + Math.sin(a) * r, 0.1, position.z + Math.cos(a) * r);
       this.#v.set(Math.sin(a) * 3, 3 + Math.random() * 7, Math.cos(a) * 3);
       this.particles.spawn({ position: p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.35 + Math.random() * 0.25, size: falling ? 0.06 : 0.2, gravity: 14, drag: 1.5, stretch: falling ? 1 : 0.1 });
+    }
+  }
+
+  /** 瞬移：原地與落點各留下一陣風，中間拉出殘跡 */
+  #onBlinked({ character, from }) {
+    const { glow, light } = character.config.appearance;
+    const { position: to } = character;
+    this.#ring(this.#p.set(from.x, 1, from.z), glow, { size: 1.3, life: 0.3 });
+    this.#ring(this.#p.set(to.x, 1, to.z), light, { size: 1.3, life: 0.3 });
+    for (let i = 0; i < 46; i++) {
+      const t = i / 45;
+      this.#p.set(from.x + (to.x - from.x) * t, 0.3 + Math.random() * 1.3, from.z + (to.z - from.z) * t);
+      this.#v.set((to.x - from.x) * 0.8, 0.4, (to.z - from.z) * 0.8);
+      this.particles.spawn({ position: this.#p, velocity: this.#v, color: i % 3 ? glow : light, life: 0.25 + t * 0.15, size: 0.13, drag: 3, stretch: 0.7 });
     }
   }
 
@@ -156,6 +173,7 @@ export class VFXManager {
 
   update(dt, camera) {
     this.skills.update(dt);
+    this.exclusive.update(dt);
     this.particles.update(dt);
     this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
     for (const ring of this.rings) {
@@ -175,6 +193,7 @@ export class VFXManager {
 
   dispose() {
     this.skills.dispose();
+    this.exclusive.dispose();
     this.particles.dispose();
     this.slashes.forEach((s) => s.dispose());
     for (const ring of this.rings) {

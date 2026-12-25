@@ -112,14 +112,14 @@ test('選擇性別、元素、武器會套用到角色', async ({ page }) => {
   await page.getByRole('radio', { name: '男性' }).check();
   await page.getByRole('radio', { name: '雷' }).check();
   await page.getByRole('radio', { name: '弓' }).check();
-  await expect(page.getByRole('heading', { name: '雷牙' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '雷羽・伊森' })).toBeVisible();
   await start(page);
   const config = await page.evaluate(() => {
     const { gender, element, weapon } = window.__arena.session.simulation.player.config;
     return { gender, element, weapon };
   });
   expect(config).toEqual({ gender: 'male', element: 'thunder', weapon: 'bow' });
-  await expect(page.locator('.slot.skill1')).toContainText('雷閃');
+  await expect(page.locator('.slot.skill1')).toContainText('傳雷箭');
   await page.mouse.down();
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__arena.session.simulation.combat.hazards.projectiles.length), { intervals: [20] }).toBeGreaterThan(0);
@@ -326,3 +326,62 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
   expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 1);
   expect(last.sceneChildren).toBe(first.sceneChildren);
 });
+
+const REPRESENTATIVES = [
+  { name: '雷羽・伊森', range: 7, ids: ['ethan_1', 'ethan_2', 'ethan_3', 'ethan_4', 'ethan_chain', 'ethan_leap', 'ethan_storm'] },
+  { name: '山嶽・多恩', range: 2.6, ids: ['dorn_1', 'dorn_2', 'dorn_3', 'dorn_pillars', 'dorn_charge', 'dorn_colossus'] },
+  { name: '幻風・莉絲', range: 1.9, ids: ['lise_1', 'lise_2', 'lise_3', 'lise_4', 'lise_5', 'lise_6', 'lise_twins', 'lise_blink', 'lise_myriad'] },
+  { name: '雨星・艾米', range: 6, ids: ['amy_1', 'amy_2', 'amy_3', 'amy_4', 'amy_5', 'amy_pool', 'amy_bubble', 'amy_downpour'] },
+  { name: '戰歌・蕾雅', range: 2.4, ids: ['leia_1', 'leia_2', 'leia_3', 'leia_4', 'leia_warcry', 'leia_throw', 'leia_anthem'] },
+];
+for (const { name, range, ids } of REPRESENTATIVES) {
+  test(`${name}：以鍵鼠完成整套連段、閃避、Q、E、R，結束後資源釋放`, async ({ page }) => {
+    await page.getByRole('button', { name }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await expect(page.locator('.tag')).toHaveText('專屬設計');
+    await page.getByRole('radio', { name: '簡單' }).check(); // 對手少打斷，才能驗證整套連段
+    await start(page);
+    await page.evaluate(() => {
+      window.__seen = new Set();
+      const { events, player, enemy } = window.__arena.session.simulation;
+      enemy.hp = player.hp = 1e6; // 只延長戰鬥，操作仍由鍵鼠完成
+      events.on('attackStarted', (e) => e.character === player && window.__seen.add(e.attack.def.id));
+      events.on('skillStarted', (e) => e.character === player && window.__seen.add(e.skill.id));
+      events.on('dodged', (e) => e.character === player && window.__seen.add('dodge'));
+    });
+    const wanted = [...ids, 'dodge'];
+    const [skill1, skill2] = ids.slice(-3);
+    const seen = () => page.evaluate(() => [...window.__seen]);
+    let step = 0;
+    let walking = false;
+    await expect.poll(async () => {
+      const s = await read(page);
+      const done = await seen();
+      const far = s.distance > range;
+      if (far !== walking) await page.keyboard[far ? 'down' : 'up']('KeyW');
+      walking = far;
+      if (!far) await page.mouse.click(480, 270);
+      step += 1;
+      if (step % 40 === 0 && !done.includes(skill1)) await page.keyboard.press('KeyQ');
+      if (step % 40 === 10 && !done.includes(skill2)) await page.keyboard.press('KeyE');
+      if (step % 40 === 20 && !done.includes(ids.at(-1))) await page.keyboard.press('KeyR');
+      if (step % 40 === 30 && !done.includes('dodge')) await page.keyboard.press('Space');
+      return wanted.filter((id) => !done.includes(id));
+    }, { timeout: 200_000, intervals: [40] }).toEqual([]);
+    if (walking) await page.keyboard.up('KeyW');
+    // 重新開始數次，殘影、石柱、飛斧等專屬物件不可累積
+    const restart = async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: '重新開始' }).click();
+      await page.waitForTimeout(500);
+      return read(page);
+    };
+    const first = await restart();
+    await restart();
+    await restart();
+    const last = await restart();
+    expect(last.sceneChildren).toBe(first.sceneChildren);
+    expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 2);
+    expect(last.memory.textures).toBeLessThanOrEqual(first.memory.textures + 1);
+  });
+}

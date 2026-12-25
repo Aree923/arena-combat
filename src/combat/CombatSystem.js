@@ -1,6 +1,8 @@
 import { COUNTER, ENERGY } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
+import { clampToArena } from '../physics/CollisionManager.js';
+import { COMBAT_STATE } from './CombatState.js';
 import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
 import { meleeArcHits } from './HitDetection.js';
@@ -63,6 +65,7 @@ export class CombatSystem {
       (zone, ticked) => this.#updateZone(zone, ticked, characters),
       (strike) => {
         this.events.emit('strikeLanded', { strike });
+        if (strike.def.strike.zone) this.hazards.spawnZone(strike.owner, SKILLS[strike.def.strike.zone], strike.position);
         for (const target of characters) {
           const inside = circleHits(strike.position, strike.radius, strike.def.height, target.position, target.body);
           if (inside && this.#connects(strike.owner, target, strike)) {
@@ -83,9 +86,12 @@ export class CombatSystem {
     const isEarly = def.early && def.waves && index < count - 1;
     const hit = action.empower(isEarly ? { ...def, ...def.early } : def);
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
-    if (def.projectile) this.hazards.spawnProjectile(attacker, hit);
+    if (def.blink && index === 0) this.#blink(attacker, target, def.blink);
+    if (def.projectile) this.hazards.spawnProjectile(attacker, hit, def.projectile.spread?.[index]);
     if (def.strike) {
-      const strikeDef = def.strike.skill ? action.empower(SKILLS[def.strike.skill]) : hit;
+      const base = def.strike.skill ? action.empower(SKILLS[def.strike.skill]) : hit;
+      const { growth } = def.strike;
+      const strikeDef = growth ? { ...base, strike: { ...base.strike, radius: base.strike.radius + growth * index } } : base;
       this.hazards.spawnStrike(attacker, strikeDef, this.#strikePoint(attacker, target, def.strike, index), def.shareHits ? action.hitIds : undefined);
     }
     if (index > 0) return;
@@ -94,6 +100,21 @@ export class CombatSystem {
     for (const id of def.buffs ?? []) attacker.status.apply(id, attacker, extra);
     if (def.refreshDodge) attacker.cooldowns.start('dodge', 0);
     if (def.slot || def.kind === HIT_KIND.AREA) this.events.emit('skillReleased', { character: attacker, skill: def });
+  }
+
+  /** 瞬移到目標身後；超過距離時只往目標方向移動 */
+  #blink(attacker, target, { distance: reach, behind }) {
+    const { position } = attacker;
+    const distance = horizontalDistance(position, target.position);
+    const { x, z } = this.#direction(attacker, target, position);
+    const step = Math.min(reach, distance + behind);
+    this.events.emit('blinked', { character: attacker, from: { ...position } });
+    position.x += x * step;
+    position.z += z * step;
+    clampToArena(position);
+    Object.assign(attacker.previousPosition, position); // 畫面不做內插，避免看起來像滑行
+    attacker.yaw = attacker.previousYaw = Math.atan2(target.position.x - position.x, target.position.z - position.z);
+    this.onTeleport?.(attacker);
   }
 
   #strikePoint(attacker, target, strike, index) {
@@ -146,12 +167,12 @@ export class CombatSystem {
       target.hp,
       computeDamage({
         attack: attacker.stats.attack,
-        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1),
+        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1) * attacker.bonus.damage,
       }),
     );
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
-      damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1),
+      damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise,
     });
     const status = def.status ?? (basic ? attacker.status.basicStatus : null);
     if (status && target.isAlive) target.status.apply(status, attacker);
@@ -178,15 +199,30 @@ export class CombatSystem {
 
   #updateZone(zone, ticked, characters) {
     this.#eruptZone(zone, ticked, characters);
-    const { damage, height, pull } = zone.def.zone;
+    const { damage, height, pull, cage } = zone.def.zone;
     for (const target of characters) {
-      if (target === zone.owner || !target.isAlive || target.isProtected || target.isInvulnerable) continue;
-      if (!circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
+      if (target === zone.owner || !target.isAlive || target.isInvulnerable) continue;
+      if (cage) this.#confine(target, zone);
+      if (target.isProtected || !circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
       if (pull) this.#pull(target, zone.position, pull);
       if (!ticked) continue;
       if (zone.def.zone.status) target.status.apply(zone.def.zone.status, zone.owner);
       if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone');
     }
+  }
+
+  /** 牢籠：走路與被擊退都出不去，但閃避可以從石柱間穿出 */
+  #confine(target, { position, radius }) {
+    const distance = horizontalDistance(target.position, position);
+    if (target.state.is(COMBAT_STATE.DODGING) || distance > radius + 0.3 || distance < radius - 0.5) return;
+    const x = (target.position.x - position.x) / distance;
+    const z = (target.position.z - position.z) / distance;
+    const outward = target.velocity.x * x + target.velocity.z * z;
+    if (outward <= 0) return;
+    target.velocity.x -= x * outward;
+    target.velocity.z -= z * outward;
+    target.push.x -= x * (outward * 0.25 + 1);
+    target.push.z -= z * (outward * 0.25 + 1);
   }
 
   /** 牽引只加在位移上，不影響動作狀態；靠近中心時停止 */

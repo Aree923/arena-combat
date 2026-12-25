@@ -4,8 +4,8 @@ import { HIT_KIND } from '../skills/skillDefinitions.js';
 const POOL = 6; // 雙方各三波
 const SMALL_POOL = 12;
 const STRIKE_POOL = 12;
-const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb']);
-const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e });
+const SMALL_STYLES = new Set(['arrow', 'bullet', 'orb', 'bubble']);
+const STATUS_COLORS = Object.freeze({ burn: 0xff7a2a, shock: 0xc39bff, soaked: 0x6fc0ff, thunder_mark: 0xb58cff, wind_shadow: 0x9ff5cf, haste: 0x9ff5cf, regen: 0x9fe9ff, rooted: 0xc98a2b, ember_edge: 0xff5a1e });
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }`;
@@ -108,7 +108,7 @@ export class SkillVFX {
   }
 
   #createSmall() {
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial());
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ transparent: true }));
     mesh.visible = false;
     mesh.frustumCulled = false;
     return mesh;
@@ -185,8 +185,8 @@ export class SkillVFX {
   #updateZones(bursts) {
     this.zones.forEach((mesh, i) => {
       const zone = this.hazards.zones[i];
-      mesh.visible = !!zone;
-      if (!zone) return;
+      mesh.visible = !!zone && !zone.def.zone.hidden;
+      if (!mesh.visible) return;
       const { glow, light } = zone.owner.config.appearance;
       if (zone.def.zone.pull) this.#swirl(zone, glow, light, bursts);
       mesh.position.set(zone.position.x, 0.025, zone.position.z);
@@ -198,7 +198,7 @@ export class SkillVFX {
   }
 
   #updateWaves(bursts) {
-    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style));
+    const large = this.hazards.projectiles.filter((p) => !SMALL_STYLES.has(p.def.projectile.style) && p.def.projectile.style !== 'axe'); // 飛斧由 CharacterVFX 繪製
     this.waves.forEach((mesh, i) => {
       const wave = large[i];
       mesh.visible = !!wave;
@@ -223,9 +223,11 @@ export class SkillVFX {
       if (!shot) return;
       const { glow, light } = shot.owner.config.appearance;
       const { style, halfWidth } = shot.def.projectile;
-      const orb = style === 'orb';
-      const r = orb ? 0.42 : halfWidth * 0.3 + (style === 'bullet' ? 0.02 : 0);
-      mesh.scale.set(r, r, orb ? 0.5 : style === 'arrow' ? 0.5 : 0.22);
+      const bubble = style === 'bubble';
+      const orb = style === 'orb' || bubble;
+      const r = bubble ? halfWidth * (0.94 + Math.sin(this.#time.value * 9) * 0.05) : orb ? 0.42 : halfWidth * 0.3 + (style === 'bullet' ? 0.02 : 0);
+      mesh.material.opacity = bubble ? 0.5 : 1;
+      mesh.scale.set(r, r, bubble ? r : orb ? 0.5 : style === 'arrow' ? 0.5 : 0.22);
       mesh.position.set(shot.position.x, shot.position.y + (orb ? 1.0 : 1.18), shot.position.z);
       mesh.rotation.y = shot.yaw;
       mesh.material.color.set(orb ? glow : light);

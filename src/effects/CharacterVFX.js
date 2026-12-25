@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { ARENA } from '../config/gameConfig.js';
+import { createClips } from '../animation/animationClips.js';
+import { SKILLS } from '../skills/skillDefinitions.js';
+
+const PHANTOMS = 6;
+const ROCKS = 44;
+const CAGE_PILLARS = 11;
+const PHANTOM_FADE = 0.22; // 揮擊落下後殘影消散的時間
+
+const usesStyle = (character, style) => character.skills.list.some((s) => s.projectile?.style === style);
+/** 該角色的技能或衍生打擊是否會用到殘影 */
+const usesPhantom = (character) => character.skills.list.some((s) => s.strike?.phantom || SKILLS[s.zone?.eruption]?.strike.phantom);
+
+/**
+ * 專屬角色的畫面：殘影分身、石柱、飛斧、雨雲。
+ * 與 SkillVFX 相同，只讀取模擬狀態；只為場上角色真正會用到的部分建立物件。
+ */
+export class CharacterVFX {
+  #m = new THREE.Matrix4();
+  #q = new THREE.Quaternion();
+  #e = new THREE.Euler();
+  #p = new THREE.Vector3();
+  #v = new THREE.Vector3();
+  #emit = 0;
+  #next = 0;
+  #shown = new WeakSet();
+
+  constructor(scene, events, views, hazards, particles) {
+    Object.assign(this, { scene, hazards, particles });
+    this.phantoms = views.filter((v) => usesPhantom(v.character)).flatMap((v) => Array.from({ length: PHANTOMS }, () => this.#createPhantom(v)));
+    this.axes = views.filter((v) => usesStyle(v.character, 'axe')).map((v) => this.#createAxe(v));
+    /** 自地面升起後沉沒的石柱 */
+    this.columns = [];
+    this.rocks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 1, 1, 6).translate(0, 0.5, 0), new THREE.MeshToonMaterial({ color: 0x9a8468 }), ROCKS);
+    this.rocks.frustumCulled = false;
+    this.rocks.castShadow = true;
+    this.rocks.count = 0;
+    scene.add(this.rocks);
+    events.on('strikeLanded', ({ strike }) => {
+      if (!strike.def.fx?.pillar) return;
+      this.#raise(strike.position.x, strike.position.z, 0.95, 4.2, 0.7);
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.7 + strike.id;
+        this.#raise(strike.position.x + Math.sin(a) * 1.35, strike.position.z + Math.cos(a) * 1.35, 0.4, 1.3 + (k % 3) * 0.4, 0.6);
+      }
+    });
+  }
+
+  #raise(x, z, radius, height, life) {
+    if (this.columns.length < ROCKS) this.columns.push({ x, z, radius, height, life, age: 0, tilt: Math.sin(x * 7 + z * 3) * 0.12 });
+  }
+
+  /** 沿用角色的幾何與動作片段，只換成半透明的發光材質 */
+  #createPhantom(view) {
+    const { group, weapons } = view.model;
+    const { glow } = view.character.config.appearance;
+    const material = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0, depthWrite: false });
+    const copy = clone(group);
+    const drop = [];
+    copy.traverse((o) => {
+      if (!o.isMesh) return;
+      // 描邊與臉部不需要出現在殘影上
+      if (o.material.side === THREE.BackSide || o.material.map) drop.push(o);
+      else Object.assign(o, { material, castShadow: false, frustumCulled: false });
+    });
+    drop.forEach((o) => o.removeFromParent());
+    copy.visible = false;
+    this.scene.add(copy);
+    const mixer = new THREE.AnimationMixer(copy);
+    const { attacks } = view.character.weapon;
+    const actions = createClips(attacks, view.character.dodge).slice(-attacks.length).map((clip) => mixer.clipAction(clip));
+    return { owner: view.character, copy, material, mixer, actions, attacks, strike: null, fade: 0, weapons };
+  }
+
+  #createAxe(view) {
+    const mesh = view.model.weapons.right.clone();
+    const { glow } = view.character.config.appearance;
+    mesh.traverse((o) => {
+      if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: o === mesh ? glow : 0xb3242c, side: o === mesh ? THREE.FrontSide : THREE.BackSide });
+    });
+    mesh.castShadow = false;
+    mesh.visible = false;
+    mesh.position.set(0, 0, -0.5); // 以斧柄中段為旋轉中心
+    const spin = new THREE.Group();
+    spin.add(mesh);
+    this.scene.add(spin);
+    return { owner: view.character, spin, mesh, angle: 0 };
+  }
+
+  update(dt) {
+    this.#emit += dt * 60;
+    const bursts = Math.floor(this.#emit);
+    this.#emit -= bursts;
+    this.#updatePhantoms(dt);
+    this.#updateAxes(dt, bursts);
+    this.#updateRocks(dt);
+    this.#updateWeather(bursts);
+  }
+
+  #updatePhantoms(dt) {
+    if (this.phantoms.length === 0) return;
+    for (const strike of this.hazards.strikes) {
+      if (!strike.def.strike.phantom || this.#shown.has(strike)) continue;
+      const free = this.phantoms.find((g) => g.owner === strike.owner && !g.strike && g.fade <= 0);
+      this.#shown.add(strike);
+      if (!free) continue;
+      free.strike = strike;
+      free.fade = PHANTOM_FADE;
+      free.angle = this.#next * 2.4;
+      free.index = this.#next % free.actions.length;
+      this.#next += 1;
+      free.mixer.stopAllAction();
+      free.actions[free.index].reset().play();
+    }
+    for (const g of this.phantoms) {
+      g.copy.visible = !!g.strike;
+      if (!g.strike) continue;
+      const { position, remaining, delay } = g.strike;
+      const progress = Math.min(1, 1 - remaining / delay);
+      if (remaining <= 1e-6 || !this.hazards.strikes.includes(g.strike)) g.fade -= dt;
+      if (g.fade <= 0) {
+        g.strike = null;
+        g.copy.visible = false;
+        continue;
+      }
+      // 從外圍衝入，揮擊的瞬間恰好是打擊落下的時刻
+      const reach = 2.3 - 1.4 * progress ** 2;
+      g.copy.position.set(position.x + Math.sin(g.angle) * reach, 0, position.z + Math.cos(g.angle) * reach);
+      g.copy.rotation.set(0, g.angle + Math.PI, 0);
+      const { windup, active } = g.attacks[g.index];
+      g.mixer.setTime((windup + active * 0.5) * progress + (PHANTOM_FADE - g.fade) * 0.4);
+      g.material.opacity = 0.62 * Math.min(1, progress * 3) * (g.fade / PHANTOM_FADE);
+    }
+  }
+
+  #updateAxes(dt, bursts) {
+    for (const a of this.axes) {
+      const flying = this.hazards.projectiles.find((p) => p.owner === a.owner && p.def.projectile.style === 'axe');
+      a.mesh.visible = !!flying;
+      if (!flying) continue;
+      a.angle += dt * 22;
+      a.spin.position.set(flying.position.x, 1.05, flying.position.z);
+      a.spin.rotation.set(0, a.angle, 0);
+      const { glow, light } = a.owner.config.appearance;
+      for (let k = 0; k < bursts * 3; k++) {
+        const r = a.angle + (k % 2) * Math.PI;
+        this.#p.set(flying.position.x + Math.sin(r) * 0.75, 1.05, flying.position.z + Math.cos(r) * 0.75);
+        this.particles.spawn({ position: this.#p, velocity: this.#v.set(Math.cos(r) * 3, 0.2, -Math.sin(r) * 3), color: k % 2 ? glow : light, life: 0.22, size: 0.16, drag: 3, stretch: 0.8 });
+      }
+    }
+  }
+
+  #updateRocks(dt) {
+    let i = 0;
+    const put = (x, z, radius, height, tilt) => {
+      if (i >= ROCKS || height <= 0.01) return;
+      this.#q.setFromEuler(this.#e.set(tilt, x * 5, -tilt));
+      this.rocks.setMatrixAt(i++, this.#m.compose(this.#p.set(x, 0, z), this.#q, this.#v.set(radius, height, radius)));
+    };
+    for (const zone of this.hazards.zones) {
+      if (!zone.def.zone.cage) continue;
+      const { duration } = zone.def.zone;
+      const grow = Math.min(1, (duration - zone.remaining) / 0.14, zone.remaining / 0.2);
+      for (let k = 0; k < CAGE_PILLARS; k++) {
+        const a = (k / CAGE_PILLARS) * Math.PI * 2;
+        put(zone.position.x + Math.sin(a) * (zone.radius + 0.25), zone.position.z + Math.cos(a) * (zone.radius + 0.25), 0.34, (1.25 + (k % 3) * 0.3) * grow, 0.1 * ((k % 2) * 2 - 1));
+      }
+    }
+    for (const c of this.columns) {
+      c.age += dt;
+      put(c.x, c.z, c.radius, c.height * Math.min(1, c.age / 0.08, (c.life - c.age) / 0.25), c.tilt);
+    }
+    this.columns = this.columns.filter((c) => c.age < c.life);
+    this.rocks.count = i;
+    this.rocks.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 雷雲與暴雨：雲層飄在區域上空，雨絲落向地面 */
+  #updateWeather(bursts) {
+    for (const zone of this.hazards.zones) {
+      const weather = zone.def.fx?.zone;
+      if (!weather) continue;
+      const { glow, light } = zone.owner.config.appearance;
+      const cloud = weather === 'cloud' ? 0x4a4468 : 0x9db9d6;
+      const at = () => {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * Math.min(zone.radius, ARENA.radius);
+        return this.#p.set(zone.position.x + Math.sin(a) * r, 0, zone.position.z + Math.cos(a) * r);
+      };
+      for (let k = 0; k < bursts * 2; k++) {
+        at().y = 4.1 + Math.random() * 0.5;
+        this.particles.spawn({ position: this.#p, velocity: this.#v.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6), color: k % 5 ? cloud : glow, life: 0.75, size: 1.1, drag: 0.5, soft: 1 });
+      }
+      for (let k = 0; k < bursts * (weather === 'rain' ? 5 : 1); k++) {
+        at().y = 4;
+        this.particles.spawn({ position: this.#p, velocity: this.#v.set(0.4, -13, 0), color: k % 3 ? glow : light, life: 0.3, size: 0.07, drag: 0, stretch: 1.4 });
+      }
+    }
+  }
+
+  dispose() {
+    for (const g of this.phantoms) {
+      g.mixer.stopAllAction();
+      g.copy.removeFromParent();
+      g.copy.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose());
+      g.material.dispose(); // 幾何由原角色模型負責釋放
+    }
+    for (const a of this.axes) {
+      a.spin.removeFromParent();
+      a.spin.traverse((o) => o.isMesh && o.material.dispose());
+    }
+    this.rocks.removeFromParent();
+    this.rocks.geometry.dispose();
+    this.rocks.material.dispose();
+    this.rocks.dispose();
+  }
+}

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { createRng } from '../../src/core/math.js';
+import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
 import { ELEMENTS } from '../../src/elements/elementDefinitions.js';
 import { createBattle, place, setCommand } from '../helpers.js';
 
@@ -8,7 +9,10 @@ beforeAll(initPhysics);
 
 const KITS = [
   ...Object.keys(ELEMENTS).map((element) => ({ name: element, element, weapon: 'sword', gender: 'female' })),
-  { name: '焰心・阿爾', element: 'fire', weapon: 'sword', gender: 'male' },
+  ...Object.values(CHARACTER_DATABASE).map(({ id, name }) => {
+    const [element, weapon, gender] = id.split('_');
+    return { name, element, weapon, gender };
+  }),
 ];
 const DODGE_LEAD = 0.07; // 命中前多久按下閃避
 

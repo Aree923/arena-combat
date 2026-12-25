@@ -37,7 +37,8 @@ function createAppearance(gender, element, rival, mirror, look) {
     blade: 0xffecd2, glow: element.glow, light: element.light,
     hairStyle: gender === 'male' ? 'short' : 'ponytail', ...look,
   };
-  if (!rival) return Object.freeze(base);
+  // 專屬角色當對手時保留自己的外觀；雙方同屬性才換成銀髮深衣以便分辨
+  if (!rival || (look && !mirror)) return Object.freeze(base);
   return Object.freeze({ ...base, ...RIVAL, ...(mirror && MIRROR_GLOW), blade: 0xdfe8ff, hairStyle: gender === 'male' ? 'short' : 'bob' });
 }
 

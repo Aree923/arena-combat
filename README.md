@@ -1,6 +1,6 @@
 # 雲上試煉（arena-combat）
 
-3D 動漫風即時競技場戰鬥遊戲。目前進度：72 種組合全部可玩，其中 **1 名已有完整專屬設計（19 焰心・阿爾）**，其餘暫用屬性通用技能。詳見 [角色計畫](docs/CHARACTER_PLAN.md)。
+3D 動漫風即時競技場戰鬥遊戲。目前進度：72 種組合全部可玩，其中 **6 名已有完整專屬設計（19 阿爾、08 伊森、27 多恩、40 莉絲、53 艾米、72 蕾雅）**，其餘暫用屬性通用技能。詳見 [角色計畫](docs/CHARACTER_PLAN.md)。
 玩家可進入競技場、鎖定敵人、移動、閃避、攻擊，並擊敗會主動進攻的 AI。
 
 ## 安裝與啟動
@@ -84,7 +84,8 @@ npm run test:e2e                  # 真實瀏覽器測試
 
 - [架構說明](docs/ARCHITECTURE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
-- [最新測試報告](docs/TEST_REPORT_C2.md)
+- [最新測試報告](docs/TEST_REPORT_C3.md)
+- [戰鬥規格更新與大招測試報告](docs/TEST_REPORT_C2.md)
 - [角色系統階段 1–2 測試報告](docs/TEST_REPORT_C1.md)
 - [Milestone 5 測試報告](docs/TEST_REPORT_M5.md)
 - [Milestone 4 測試報告](docs/TEST_REPORT_M4.md)

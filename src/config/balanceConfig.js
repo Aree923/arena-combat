@@ -73,5 +73,7 @@ export const STATUS_EFFECTS = Object.freeze({
   soaked: Object.freeze({ name: '浸濕', duration: 3, speed: 0.65 }),
   haste: Object.freeze({ name: '疾行', duration: 6, speed: 1.3, buff: true }),
   regen: Object.freeze({ name: '回復', duration: 5, interval: 0.5, heal: 12, buff: true }),
+  thunder_mark: Object.freeze({ name: '雷印', duration: 8, maxStacks: 3 }),
+  wind_shadow: Object.freeze({ name: '風影', duration: 3, buff: true }),
   ember_edge: Object.freeze({ name: '焰心附刃', duration: 6, basicDamage: 1.22, basicStatus: 'burn', buff: true }),
 });

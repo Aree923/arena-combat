@@ -54,6 +54,8 @@ export class Character {
     this.dashTimer = 0;
     this.status = new StatusEffects();
     this.counterTimer = 0;
+    /** 被動給予的命中加成，每步由 PassiveSystem 更新 */
+    this.bonus = { damage: 1, poise: 1 };
     /** 下一次攻擊是連段的第幾段 */
     this.comboIndex = 0;
     this.comboTimer = 0;

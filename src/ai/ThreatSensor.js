@@ -76,7 +76,7 @@ export class ThreatSensor {
   /** 腳下是否有敵方火焰；有則回傳該區域 */
   hostileZone() {
     return (this.hazards?.zones ?? []).find(
-      (z) => z.owner !== this.character && horizontalDistance(z.position, this.character.position) < z.radius + 0.6,
+      (z) => z.owner !== this.character && !z.def.zone.hidden && horizontalDistance(z.position, this.character.position) < z.radius + 0.6,
     );
   }
 }
