@@ -16,6 +16,8 @@ export class AnimationController {
   #legYaw = 0;
   #quaternion = new THREE.Quaternion();
   #flow = new ClothFlow();
+  /** 混合器最後輸出的純動畫姿勢，不含之後加上的轉向與防穿模修正 */
+  #pose = [];
 
   constructor(model, character) {
     this.model = model;
@@ -33,6 +35,7 @@ export class AnimationController {
       this.actions[clip.name] = action;
     }
     this.current = 'idle';
+    this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone() }));
   }
 
   /** @returns {{name:string, time?:number, rate?:number, fade:number}} */
@@ -76,9 +79,29 @@ export class AnimationController {
     } else active.timeScale = choice.rate * (heading.backwards ? -1 : 1);
 
     this.#blend(choice.name, damp(choice.fade, dt));
+    this.#restorePose();
     this.mixer.update(dt);
+    this.#savePose();
     this.#turnLegs(heading.yaw, dt);
     this.#swayCloth(dt);
+  }
+
+  /**
+   * AnimationMixer 在數值與上一幀相同時不會寫入骨骼。若不先還原，
+   * 上一幀加上的轉向與修正會留在骨骼上，並一幀一幀疊加，頭與上半身就會越來越歪。
+   */
+  #restorePose() {
+    for (const { bone, quaternion, position } of this.#pose) {
+      bone.quaternion.copy(quaternion);
+      bone.position.copy(position);
+    }
+  }
+
+  #savePose() {
+    for (const { bone, quaternion, position } of this.#pose) {
+      quaternion.copy(bone.quaternion);
+      position.copy(bone.position);
+    }
   }
 
   #blend(name, amount) {
@@ -104,7 +127,9 @@ export class AnimationController {
 
   /** 下半身朝移動方向、上半身保持面向敵人 */
   #turnLegs(target, dt) {
-    this.#legYaw += wrapAngle(target - this.#legYaw) * damp(16, dt);
+    // 不取最短方向：target 介於 ±π，直接趨近才會一律經過正面。
+    // 若繞過背後，角度會累積成一整圈，而上半身只抵銷 85%，頭就會永遠歪著
+    this.#legYaw += (target - this.#legYaw) * damp(16, dt);
     if (Math.abs(this.#legYaw) < 1e-3) return;
     const { hips, spine } = this.model.bones;
     hips.quaternion.premultiply(this.#quaternion.setFromAxisAngle(UP, this.#legYaw));
