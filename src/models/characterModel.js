@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math.js';
-import { createFaceTexture } from './faceTexture.js';
+import { createFace } from '../face/faceMesh.js';
 import { SkinnedGeometryCollector, ellipsoid, loft, strand } from './geometryBuilder.js';
 import { BONE_NAMES, createSkeleton } from './skeleton.js';
 import { createWeaponModels } from './weaponModels.js';
@@ -17,18 +17,6 @@ const blendY = (lower, upper, y, half) => (p) => {
 };
 
 const torsoWeights = (p) => (p.y < 1.03 ? blendY('hips', 'spine', 0.98, 0.05)(p) : blendY('spine', 'chest', 1.12, 0.07)(p));
-
-/** 單位球 → 動漫頭型：下半部向下巴收窄 */
-function shapeHead(v, scale = 1) {
-  const chin = Math.max(0, -v.y);
-  const width = 0.118 * (1 - 0.5 * chin ** 1.7);
-  const depth = 0.118 * (1 - 0.28 * chin ** 2);
-  return v.set(
-    v.x * width * scale + HEAD_CENTER.x,
-    v.y * (v.y > 0 ? 0.125 : 0.142) * scale + HEAD_CENTER.y,
-    v.z * depth * scale + HEAD_CENTER.z + chin ** 2 * 0.012,
-  );
-}
 
 function deform(geometry, fn) {
   const position = geometry.getAttribute('position');
@@ -145,8 +133,6 @@ function buildTrousers(out, a) {
 }
 
 function buildHead(out, a) {
-  out.add(deform(new THREE.SphereGeometry(1, 28, 20), (v) => shapeHead(v)), a.skin, 'head');
-  for (const [, s] of SIDES) out.add(ellipsoid([0.115 * s, 1.545, 0], [0.012, 0.026, 0.018], 8), a.skin, 'head');
   // 頭髮外殼：後腦完整，前額上緣收高
   const cap = deform(new THREE.SphereGeometry(1, 28, 20), (v) => {
     const front = clamp(v.z, 0, 1);
@@ -303,16 +289,6 @@ const ACCESSORIES = {
   },
 };
 
-function createFace(appearance, headBone) {
-  // 與頭部相同曲面的正面切片，稍微外推避免 z-fighting
-  const geometry = deform(new THREE.SphereGeometry(1, 24, 20, Math.PI / 2 - 0.92, 1.84, 0.95, 1.72), (v) => shapeHead(v, 1.006));
-  const material = new THREE.MeshBasicMaterial({ map: createFaceTexture(appearance), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
-  const face = new THREE.Mesh(geometry, material);
-  face.position.set(0, -1.43, 0); // 轉為 head 骨骼的區域座標
-  headBone.add(face);
-  return face;
-}
-
 /**
  * 建立帶骨架的程序化角色。
  * 未來換成 GLB 時，只要回傳相同介面（group / bones / weapons / dispose）即可替換。
@@ -342,17 +318,23 @@ export function createCharacterModel(appearance, weaponType) {
   body.receiveShadow = false; // 卡通風格：不接受自身投影，避免臉部出現髒影
   body.frustumCulled = outline.frustumCulled = false; // 動畫會離開靜態包圍球
 
-  const face = createFace(appearance, bones.head);
+  // 臉部與髮型、服裝各自獨立：比例只由 Facial Proportion Controller 決定
+  const face = createFace({
+    provider: appearance.faceProvider, appearance, params: appearance.face,
+    material: createToonMaterial({ rimStrength: 0 }), outline: createOutlineMaterial(0x2a1720, 0.0045),
+  });
+  bones.head.add(face.object);
   const weapons = createWeaponModels(weaponType, appearance);
   if (weapons.right) bones.handR.add(weapons.right);
   if (weapons.left) bones.handL.add(weapons.left);
   if (male) group.scale.setScalar(1.05); // 只影響外觀；碰撞體與女性相同
 
-  const flashes = [bodyMaterial, ...Object.values(weapons).map((w) => w.material)].map((m) => m.userData.flash);
+  const flashes = [bodyMaterial, ...face.materials, ...Object.values(weapons).map((w) => w.material)].map((m) => m.userData.flash);
   return {
     group,
     bones,
     weapons,
+    face,
     setFlash: (value) => flashes.forEach((f) => (f.value = value)),
     dispose() {
       group.removeFromParent();
@@ -362,7 +344,7 @@ export function createCharacterModel(appearance, weaponType) {
         o.material.map?.dispose();
         o.material.dispose();
       });
-      face.removeFromParent();
+      face.dispose();
       skeleton.dispose();
     },
   };

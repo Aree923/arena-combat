@@ -1,6 +1,7 @@
 import { ELEMENTS, ELEMENT_DODGE, genericSkills, getElement } from '../elements/elementDefinitions.js';
 import { WEAPONS, getWeapon } from '../weapons/weaponDefinitions.js';
 import { BASE_STATS, DODGE } from '../config/balanceConfig.js';
+import { ELEMENT_FACES } from '../face/faceParams.js';
 import { CHARACTER_DATABASE } from './characterDatabase.js';
 
 export const GENDERS = Object.freeze({
@@ -36,6 +37,7 @@ function createAppearance(gender, element, rival, mirror, look) {
     coat: 0xf4efe9, coatTrim: p.trim, inner: 0x2b2433, legs: 0x2b2433, boots: p.boots, metal: 0xe3b866,
     blade: 0xffecd2, glow: element.glow, light: element.light,
     hairStyle: gender === 'male' ? 'short' : 'ponytail', ...look,
+    face: Object.freeze({ ...ELEMENT_FACES[element.id], ...look?.face }),
   };
   // 專屬角色當對手時保留自己的外觀；雙方同屬性才換成銀髮深衣以便分辨
   if (!rival || (look && !mirror)) return Object.freeze(base);

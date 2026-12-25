@@ -17,14 +17,14 @@ PAL = {
     'sole': ('#0c1412', '#0c1412'), 'metal': ('#e4f4ee', '#9fc4b8'), 'glow': ('#7dffd0', '#3fcf9a'),
     'jade': ('#2b6f5b', '#1d5042'), 'veil': ('#e6fff6', '#63e6b8'),
 }
-TEX = 1024; FACE = 512; CELL = 48
-CELLS = {k: (FACE + 18 + (i % 7) * 70, 16 + (i // 7) * 520) for i, k in enumerate(PAL)}
+TEX = 512; CELL = 26
+CELLS = {k: (5 + (i % 14) * 36, 12) for i, k in enumerate(PAL)}
 hexc = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
 def veil(t, i):
     '''披帶透明度：上緣較實、尾端漸透；兩道風紋較亮'''
-    a = 0.6 - 0.24 * t + 0.4 * max(0, 1 - abs(i - 7) / 2.2) + 0.4 * max(0, 1 - abs(i - 41) / 2.2) + 0.16 * max(0, 1 - abs(i - 24) / 1.6)
+    a = 0.6 - 0.24 * t + 0.4 * max(0, 1 - abs(i - 4) / 1.3) + 0.4 * max(0, 1 - abs(i - 21) / 1.3) + 0.16 * max(0, 1 - abs(i - 12.5) / 1.1)
     return int(255 * min(0.95, a))
 
 
@@ -32,57 +32,12 @@ def paint_texture():
     im = Image.new('RGBA', (TEX, TEX), hexc(PAL['skin'][0]) + (255,)); px = im.load()
     for k, (x0, y0) in CELLS.items():
         a, b = (np.array(hexc(c), float) for c in PAL[k])
-        for j in range(480):
-            t = j / 479; c = a + (b - a) * t
+        for j in range(488):
+            t = j / 487; c = a + (b - a) * t
             if k in ('hair', 'hairD'):  # 天使光環：髮束中段的高光帶
                 c = c + (np.array([236, 255, 249]) - c) * (0.75 if k == 'hair' else 0.35) * max(0, 1 - abs(t - 0.36) / 0.035) ** 0.5
-            for i in range(-8, CELL + 8): px[x0 + i, y0 + j] = tuple(int(v) for v in c) + (veil(t, i) if k == 'veil' else 255,)
-    im.paste(paint_face(False), (0, 0)); im.paste(paint_face(True), (0, FACE))  # 上：平時；下：瞇眼笑
+            for i in range(-5, CELL + 5): px[x0 + i, y0 + j] = tuple(int(v) for v in c) + (veil(t, i) if k == 'veil' else 255,)
     path = os.path.join(OUT, 'lise_albedo.png'); im.save(path, optimize=True); return path
-
-
-def paint_face(smile):
-    S = 4; skin = hexc(PAL['skin'][0]); f = Image.new('RGB', (FACE * S, FACE * S), skin); d = ImageDraw.Draw(f, 'RGBA')
-    P = lambda pts: [(x * S, y * S) for x, y in pts]
-    def bez(p, n=24):
-        p = [np.array(q, float) for q in p]; out = []
-        for k in range(0, len(p) - 1, 2):
-            for i in range(n + 1): t = i / n; out.append(tuple(p[k] * (1 - t) ** 2 + p[k + 1] * 2 * t * (1 - t) + p[k + 2] * t * t))
-        return out
-    line = (24, 44, 44, 255)
-    for s in (-1, 1):
-        X = lambda x: 256 + s * x
-        M = lambda pts: [(X(x), y) for x, y in pts]
-        for q in range(30, 0, -2): d.ellipse(P([(X(130) - q * 1.25, 340 - q * .55), (X(130) + q * 1.25, 340 + q * .55)]), fill=(255, 132, 124, 9 if smile else 6))
-        up = 10 if smile else 0
-        d.polygon(P(bez(M([(46, 178 - up), (96, 152 - up), (156, 166 - up)])) + bez(M([(156, 166 - up), (98, 161 - up), (48, 187 - up)]))), fill=(56, 140, 128, 255))
-        if smile:  # 弧形瞇眼：上緣粗、兩端尖，眼尾帶兩根睫毛
-            d.polygon(P(bez(M([(50, 282), (98, 214), (158, 268)])) + bez(M([(158, 268), (100, 234), (50, 282)]))), fill=line)
-            d.polygon(P(M([(146, 252), (180, 244), (157, 268)])), fill=line); d.polygon(P(M([(152, 262), (180, 264), (158, 272)])), fill=line)
-            d.line(P(bez(M([(66, 218), (100, 198), (144, 212)]))), fill=(196, 146, 134, 150), width=2 * S); continue
-        white = bez(M([(48, 276), (54, 220), (102, 216), (148, 216), (156, 256), (148, 314), (100, 316), (58, 316), (48, 276)]))
-        eye = Image.new('L', f.size, 0); ImageDraw.Draw(eye).polygon(P(white), fill=255)
-        layer = Image.new('RGB', f.size, (248, 254, 252)); e = ImageDraw.Draw(layer); cx, cy = X(101), 267
-        for i in range(120):  # 虹膜：上深下亮
-            t = i / 119; c = np.array([10, 58, 58]) * (1 - t) + np.array([124, 250, 212]) * t; y = cy - 52 + i * 104 / 120; h = math.sqrt(max(0, 1 - ((y - cy) / 52) ** 2)) * 38
-            e.rectangle(P([(cx - h, y), (cx + h, y + 1.2)]), fill=tuple(int(v) for v in c))
-        for k in range(9):  # 虹膜下緣的放射亮紋
-            a = math.radians(35 + k * 13.75); e.line(P([(cx + math.cos(a) * 20, cy + math.sin(a) * 26), (cx + math.cos(a) * 33, cy + math.sin(a) * 45)]), fill=(196, 255, 234), width=2 * S)
-        e.ellipse(P([(cx - 13, cy - 23), (cx + 13, cy + 19)]), fill=(6, 30, 32)); e.polygon(P(bez([(cx - 60, 208), (cx, 250), (cx + 60, 208)])), fill=(8, 40, 42))
-        e.ellipse(P([(cx - 26, cy - 38), (cx - 5, cy - 11)]), fill=(255, 255, 255)); e.ellipse(P([(cx + 10, cy + 13), (cx + 21, cy + 27)]), fill=(226, 255, 246))
-        f.paste(layer, (0, 0), eye)
-        d.polygon(P(bez(M([(43, 274), (54, 218), (100, 211), (148, 209), (173, 236)])) + bez(M([(173, 236), (148, 230), (100, 226), (62, 231), (48, 280)]))), fill=line)
-        d.polygon(P(M([(146, 215), (184, 210), (164, 240)])), fill=line); d.polygon(P(M([(158, 232), (182, 232), (162, 248)])), fill=line)
-        d.line(P(bez(M([(78, 316), (106, 321), (136, 308)]))), fill=(70, 86, 86, 255), width=3 * S)
-        d.line(P(bez(M([(62, 198), (102, 184), (152, 193)]))), fill=(196, 146, 134, 150), width=2 * S)
-    d.polygon(P([(253, 337), (261, 340), (255, 343)]), fill=(222, 140, 122, 255))
-    if smile:
-        mouth = bez([(224, 376), (258, 386), (292, 370)]) + bez([(292, 370), (274, 418), (250, 414), (232, 408), (224, 376)])
-        d.polygon(P(mouth), fill=(150, 48, 56, 255)); d.polygon(P(bez([(240, 404), (256, 392), (274, 402)]) + bez([(274, 402), (256, 416), (240, 404)])), fill=(240, 128, 122, 255))
-        d.polygon(P([(272, 377), (284, 374), (277, 388)]), fill=(255, 255, 255, 255)); d.line(P(bez([(222, 375), (258, 386), (295, 368)])), fill=(110, 44, 50, 255), width=3 * S)
-    else:
-        d.line(P(bez([(228, 384), (254, 399), (288, 374)])), fill=(150, 62, 62, 255), width=int(3.6 * S)); d.line(P(bez([(246, 405), (257, 408), (267, 404)])), fill=(236, 172, 156, 200), width=2 * S)
-    return f.resize((FACE, FACE), Image.LANCZOS)
 
 
 # ---------- 幾何收集 ----------
@@ -112,7 +67,7 @@ def smooth_keys(keys, per):
 
 
 def cell_uv(color, t, s=0.5):
-    x, y = CELLS[color]; return ((x + 4 + s * (CELL - 8)) / TEX, 1 - (y + 6 + min(1, max(0, t)) * 468) / TEX)
+    x, y = CELLS[color]; return ((x + 2 + s * (CELL - 4)) / TEX, 1 - (y + 4 + min(1, max(0, t)) * 480) / TEX)
 
 
 def grid(rings, color, bind, vt=None, caps=True, mat=0, across=False):
@@ -186,37 +141,8 @@ torso = lambda p: blend('hips', 'spine', 0.98, 0.05)(p) if p[1] < 1.03 else blen
 HC = np.array([0, 1.555, 0.012])
 
 
-# ---------- 頭 ----------
-def head_point(x, y, z):
-    chin = max(0, -y); w = 0.117 * (1 - 0.56 * chin ** 2.1) * (1 + 0.035 * math.exp(-((y + 0.3) / 0.22) ** 2)); dep = 0.12 * (1 - 0.3 * chin ** 2.2)
-    X = x * w; Y = y * (0.128 if y > 0 else 0.146)
-    Z = (abs(z) ** 0.86 if z > 0 else -abs(z)) * dep + chin ** 2 * 0.016
-    if z > 0:
-        g = lambda cx, cy, sx, sy: math.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
-        Z += 0.0135 * g(0, -0.3, 0.075, 0.075) + 0.005 * g(0, -0.16, 0.06, 0.16) + 0.0025 * g(0, -0.52, 0.16, 0.05)
-        Z -= 0.0065 * (g(0.42, -0.08, 0.24, 0.2) + g(-0.42, -0.08, 0.24, 0.2)); Z += 0.004 * (g(0.5, -0.4, 0.2, 0.16) + g(-0.5, -0.4, 0.2, 0.16))
-    return HC + [X, Y, Z]
-
-
-def build_head():
-    base = len(V); N = 11; idx = {}
-    def vid(p):
-        q = tuple(round(c, 5) for c in p)
-        if q not in idx: idx[q] = len(V); u = np.array(p) / np.linalg.norm(p); V.append(tuple(head_point(*u))); W.append({'head': 1})
-        return idx[q]
-    T = lambda i: math.tan((i / N * 2 - 1) * math.pi / 4)
-    for ax in range(3):
-        for sg in (-1, 1):
-            for i in range(N):
-                for j in range(N):
-                    q = []
-                    for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
-                        p = [0, 0, 0]; p[ax] = sg; p[(ax + 1) % 3] = T(a); p[(ax + 2) % 3] = T(b); q.append(vid(p))
-                    q = q if sg > 0 else q[::-1]; F.append(q); MAT.append(0)
-                    front = all(V[k][2] > HC[2] + 0.02 for k in q)
-                    UV.append([((0.5 + (V[k][0]) / 0.262) * FACE / TEX, 1 - (0.5 - (V[k][1] - 1.548) / 0.29) * FACE / TEX) if front else cell_uv('skin', 0.2) for k in q])
-    for s in (1, -1):
-        strand([(0.108 * s, 1.575, 0.0), (0.124 * s, 1.572, -0.012), (0.126 * s, 1.545, -0.012), (0.111 * s, 1.518, 0.0)], 0.013, 0.007, (0.3 * s, 0, 1), 'skin', 'head', lambda t: 0.7 + math.sin(t * math.pi) * 0.5, 6)
+# ---------- 頸（臉與耳朵由遊戲共用的 Face Generator 產生，見 add_face） ----------
+def build_neck():
     loft([(1.33, .041, .036, .04), (1.375, .034, .032, .036), (1.42, .034, .034, .036, 0, -.002), (1.47, .04, .04, .04)], 'skin', blend('chest', 'head', 1.39, .04), 12)
 
 
@@ -243,23 +169,27 @@ def build_hair():
     grid(rings[::-1], 'hairD', 'head', lambda t: 0.1)
     L = lambda pts, w, col='hair', th=0.36, bind='head', **k: strand([on_head(*p) if len(p) == 3 else np.array(p[1:]) for p in pts], w, w * th, outw, col, bind, **k)
     # 瀏海：由左側分線往右斜掃，愈往右愈長；尖端帶弧度，避免鋸齒
-    for k, (tip, el, w) in enumerate([(12, 17, .021), (0, 6, .025), (-14, 2, .024), (-27, -5, .027), (-41, -11, .025), (-55, -25, .028)]):
-        h = [.0, .034, .012, .044, .016, .05][k]  # 高低交錯，描邊才會勾出每一束
-        L([(24, 80, 1.07 + h * .3), (tip * .4 + 13, 56, 1.13 + h), (tip * .72 + 5, 31, 1.14 + h), (tip + 2, el + 13, 1.125 + h), (tip - 11, el, 1.08 + h * .6)], w, steps=8, seg=7, prof=bang)
-    for k, (tip, el, w) in enumerate([(35, 8, .024), (49, -7, .026)]):
-        L([(27, 80, 1.07), (tip * .5 + 14, 54, 1.13 + k * .03), (tip * .85 + 4, 28, 1.14 + k * .03), (tip, el + 12, 1.125 + k * .03), (tip + 9, el, 1.08)], w, steps=8, seg=7, prof=bang)
-    L([(22, 78, 1.09), (8, 54, 1.175), (-6, 32, 1.185), (-17, 14, 1.15)], .012, 'hairD', steps=8)
+    # 每束由髮線到髮尖的仰角單調遞減，髮尖停在上眼線之上
+    def fringe(root, tip, el, w, h, sweep):
+        e = lambda k: el + (78 - el) * k
+        L([(root, 80, 1.07 + h * .3), (root + (tip - root) * .3, e(.66), 1.12 + h), (root + (tip - root) * .66, e(.36), 1.14 + h), (tip - sweep * .1, e(.13), 1.135 + h), (tip - sweep, el, 1.1 + h * .7)], w, steps=7, seg=7, prof=bang)
+    for k, (tip, el, w) in enumerate([(14, 22, .021), (1, 15, .024), (-12, 19, .021), (-24, 14.5, .024), (-37, 15, .023)]):
+        fringe(24, tip, el, w, [.0, .034, .012, .044, .016, .05][k], 7)  # 高低交錯，描邊才會勾出每一束
+    # 右側長瀏海走在眼尾外側，不壓住眼睛
+    L([(0, 80, 1.09), (-30, 58, 1.17), (-50, 30, 1.19), (-60, 2, 1.18), (-64, -24, 1.12)], .027, steps=7, seg=7, prof=bang)
+    for k, (tip, el, w) in enumerate([(35, 17, .024), (50, 8, .025)]):
+        fringe(27, tip, el, w, k * .03, -6)
     # 鬢髮：左側長至胸口（剪影特徵），右側齊下巴
     L([(50, 74, 1.07), (62, 40, 1.15), (66, -5, 1.17), ('p', .114, 1.42, .084), ('p', .1, 1.29, .112), ('p', .116, 1.17, .108)], .034, steps=12, bind=chain([('head', 1.60), ('lock1', 1.44), ('lock2', 1.31)]), prof=lambda t: (.5 + .75 * math.sin(t * math.pi * .8)) * (1 - t ** 5) + .015)
     L([(60, 70, 1.07), (76, 34, 1.15), (78, -10, 1.16), ('p', .118, 1.41, .05), ('p', .11, 1.33, .06)], .027, 'hairD', steps=10)
     L([(-52, 74, 1.07), (-64, 40, 1.15), (-66, -8, 1.17), ('p', -.112, 1.43, .072), ('p', -.094, 1.385, .088)], .031, steps=10)
     L([(-66, 70, 1.07), (-80, 32, 1.15), (-80, -14, 1.16), ('p', -.116, 1.41, .036), ('p', -.1, 1.375, .045)], .027, 'hairD', steps=10)
     # 後腦：內層深色、外層亮色，髮尾一致順風飄向右後（身分特徵）
-    for i in range(8):
-        az = 96 + i * 24; L([(az, 66, 1.06), (az, 20, 1.14), (az, -22, 1.17), (az, -50, 1.08)], .042, 'hairD', .3, steps=6)
+    for i in range(7):
+        az = 100 + i * 27; L([(az, 66, 1.06), (az, 20, 1.14), (az, -22, 1.17), (az, -50, 1.08)], .046, 'hairD', .3, steps=5)
     for i in range(9):
         az = 84 + i * 24; flick = [0, .012, .02, .014, .024, .016, .026, .014, .0][i]; a = math.radians(az)
-        L([(az, 72, 1.1), (az, 34, 1.2), (az, -8, 1.24), (az - 4, -34, 1.2), ('p', math.sin(a) * .152 - .03 - flick, 1.422 - flick * .9, math.cos(a) * .142 - .006)], .043, 'hair', .32, steps=10)
+        L([(az, 72, 1.1), (az, 34, 1.2), (az, -8, 1.24), (az - 4, -34, 1.2), ('p', math.sin(a) * .152 - .03 - flick, 1.422 - flick * .9, math.cos(a) * .142 - .006)], .043, 'hair', .32, steps=8)
     for az, el, tip in [(165, 78, (-.052, 1.722, -.07)), (28, 84, (.045, 1.742, .012))]:
         L([(az, el, 1.05), (az, el - 8, 1.2), ('p', *tip)], .0135, 'hair', .5, steps=8, seg=7, prof=lambda t: (.7 + .5 * math.sin(t * math.pi)) * (1 - t ** 3) + .02)
     # 髮飾：右側的風渦與兩片薄羽
@@ -273,26 +203,26 @@ def build_hair():
 # ---------- 身體與服裝 ----------
 def build_body():
     # 緊身內搭
-    loft([(.795, .02, .02, .02), (.82, .118, .092, .1), (.88, .142, .094, .124), (.93, .134, .09, .112), (.99, .096, .074, .074), (1.05, .079, .064, .064), (1.11, .088, .074, .07), (1.18, .104, .098, .08), (1.225, .11, .11, .083), (1.28, .114, .088, .08), (1.325, .094, .062, .067), (1.355, .05, .045, .048)], 'suit', torso, 16, 1)
+    loft([(.795, .02, .02, .02), (.82, .118, .092, .1), (.88, .142, .094, .124), (.93, .134, .09, .112), (.99, .096, .074, .074), (1.05, .079, .064, .064), (1.11, .088, .074, .07), (1.18, .104, .098, .08), (1.225, .11, .11, .083), (1.28, .114, .088, .08), (1.325, .094, .062, .067), (1.355, .05, .045, .048)], 'suit', torso, 13, 1)
     # 短外套：下襬外展、前襟交疊
-    loft([(1.085, .102, .088, .086), (1.115, .097, .087, .08), (1.15, .103, .1, .083), (1.19, .115, .119, .09), (1.225, .122, .124, .092), (1.265, .127, .108, .092), (1.3, .124, .089, .087), (1.33, .104, .07, .076), (1.355, .068, .058, .06)], 'coat', torso, 20, 1)
-    loft([(1.074, .098, .084, .082), (1.076, .108, .094, .092), (1.09, .1075, .0935, .0915), (1.092, .097, .083, .081)], 'green', torso, 20, 1)
+    loft([(1.085, .102, .088, .086), (1.115, .097, .087, .08), (1.15, .103, .1, .083), (1.19, .115, .119, .09), (1.225, .122, .124, .092), (1.265, .127, .108, .092), (1.3, .124, .089, .087), (1.33, .104, .07, .076), (1.355, .068, .058, .06)], 'coat', torso, 15, 1)
+    loft([(1.074, .098, .084, .082), (1.076, .108, .094, .092), (1.09, .1075, .0935, .0915), (1.092, .097, .083, .081)], 'green', torso, 15, 1)
     front = lambda x: [(x[0], 1.352, .058), (x[1], 1.27, .106), (x[2], 1.215, .125), (x[3], 1.15, .1), (x[4], 1.087, .088)]
     strand(front((.0, .004, .02, .043, .06)), .019, .004, (0, 0, 1), 'jade', torso, lambda t: 1, 10, 6)
     strand(front((-.03, -.012, .012, .035, .05)), .008, .006, (0, 0, 1), 'green', torso, lambda t: 1, 10, 6)
     strand(front((.034, .02, .03, .053, .068)), .005, .005, (0, 0, 1), 'mint', torso, lambda t: 1, 10, 6)
     # 高領與風晶石
-    loft([(1.338, .06, .056, .058), (1.342, .07, .064, .066), (1.385, .062, .058, .06, 0, -.002), (1.41, .066, .063, .064, 0, -.002), (1.412, .056, .052, .054, 0, -.002)], 'coat', 'chest', 18, 1)
-    loft([(1.402, .064, .061, .062, 0, -.002), (1.404, .0695, .0665, .0675, 0, -.002), (1.416, .07, .067, .068, 0, -.002), (1.417, .06, .057, .058, 0, -.002)], 'green', 'chest', 18, 1)
+    loft([(1.338, .06, .056, .058), (1.342, .07, .064, .066), (1.385, .062, .058, .06, 0, -.002), (1.41, .066, .063, .064, 0, -.002), (1.412, .056, .052, .054, 0, -.002)], 'coat', 'chest', 12, 1)
+    loft([(1.402, .064, .061, .062, 0, -.002), (1.404, .0695, .0665, .0675, 0, -.002), (1.416, .07, .067, .068, 0, -.002), (1.417, .06, .057, .058, 0, -.002)], 'green', 'chest', 12, 1)
     blob((0, 1.343, .072), (.013, .017, .009), 'glow', 'chest'); strand([(0, 1.375, .062), (0, 1.343, .075), (0, 1.312, .088)], .019, .004, (0, 0, 1), 'metal', 'chest', lambda t: math.sin(t * math.pi) + .15, 4, 6)
     # 腰封與側結
-    loft([(.975, .098, .074, .078), (.977, .108, .084, .088), (1.02, .089, .073, .073), (1.05, .087, .072, .071), (1.052, .078, .062, .062)], 'green', torso, 18, 1)
-    loft([(1.006, .092, .074, .076), (1.008, .1, .081, .082), (1.022, .0955, .0785, .0785), (1.024, .086, .07, .07)], 'mint', 'spine', 18, 1)
+    loft([(.975, .098, .074, .078), (.977, .108, .084, .088), (1.02, .089, .073, .073), (1.05, .087, .072, .071), (1.052, .078, .062, .062)], 'green', torso, 12, 1)
+    loft([(1.006, .092, .074, .076), (1.008, .1, .081, .082), (1.022, .0955, .0785, .0785), (1.024, .086, .07, .07)], 'mint', 'spine', 12, 1)
     blob((-.095, 1.012, .03), (.02, .022, .024), 'mint', 'hips')
     for k, (dx, dz, l) in enumerate([(-.05, .03, .2), (-.06, -.01, .28)]):
         strand([(-.1, 1.01, .03), (-.13, .95, .04 + dz * .5), (-.115 + dx, .99 - l, .04 + dz)], .02, .004, (-1, 0, .4), 'mint', 'hips', lambda t: .6 + t * .8 - max(0, t - .85) * 5, 6, 6)
     # 短褲
-    loft([(.76, .02, .02, .02), (.8, .122, .1, .108), (.87, .147, .1, .13), (.93, .137, .094, .115), (.972, .098, .072, .076)], 'coat', 'hips', 16, 1)
+    loft([(.76, .02, .02, .02), (.8, .122, .1, .108), (.87, .147, .1, .13), (.93, .137, .094, .115), (.972, .098, .072, .076)], 'coat', 'hips', 13, 1)
     # 花瓣裙片：左後長、右前短的不對稱
     N = 9
     for i in range(N):
@@ -306,8 +236,8 @@ def build_body():
                 if n: m[n] = m.get(n, 0) + v
             return m
         pr = lambda t: .62 + .62 * t - max(0, t - .55) ** 2 * 5.2
-        strand(pts, .066, .0045, (sx, .15, cz), 'coat' if i % 2 else 'jade', w, pr, 8, 6)
-        strand([np.array(p) + np.array([sx, 0, cz]) * .004 + [0, -.004, 0] for p in pts[1:]], .008, .005, (sx, .15, cz), 'mint' if i % 2 else 'glow', w, lambda t: 1 - t * .7, 6, 5)
+        strand(pts, .066, .0045, (sx, .15, cz), 'coat' if i % 2 else 'jade', w, pr, 7, 6)
+        strand([np.array(p) + np.array([sx, 0, cz]) * .004 + [0, -.004, 0] for p in pts[1:]], .008, .005, (sx, .15, cz), 'mint' if i % 2 else 'glow', w, lambda t: 1 - t * .7, 4, 4)
 
 
 def build_arm(s, side):
@@ -317,11 +247,11 @@ def build_arm(s, side):
     sh = lambda p: blend(A, 'chest', 1.335, .045)(p) if p[1] > 1.27 else blend(FO, A, 1.08, .045)(p)
     loft([R(.9, .021), R(.98, .027, .028), R(1.03, .029, .03), R(1.055, .0275, .0295), R(1.08, .0275, .03), R(1.105, .0285, .03), R(1.14, .03, .031), R(1.22, .033, .035), R(1.275, .034, .037), R(1.3, .022, .025), R(1.31, .01)], 'skin', sh, 12, 1)
     # 外套肩襬（小披肩袖）
-    loft([(1.252, .038, .042, .042, x(1.25) + .006 * s), (1.254, .045, .05, .05, x(1.25) + .006 * s), (1.285, .046, .051, .05, x(1.285) + .001 * s), (1.315, .044, .049, .048, x(1.315) - .006 * s), (1.337, .036, .042, .041, x(1.337) - .02 * s), (1.352, .018, .024, .024, x(1.35) - .034 * s)], 'coat', sh, 14, 1)
-    loft([(1.246, .037, .041, .041, x(1.25) + .007 * s), (1.247, .0475, .0525, .0525, x(1.25) + .007 * s), (1.257, .0475, .0525, .0525, x(1.255) + .006 * s), (1.258, .037, .041, .041, x(1.255) + .006 * s)], 'green', sh, 14, 1)
+    loft([(1.252, .038, .042, .042, x(1.25) + .006 * s), (1.254, .045, .05, .05, x(1.25) + .006 * s), (1.285, .046, .051, .05, x(1.285) + .001 * s), (1.315, .044, .049, .048, x(1.315) - .006 * s), (1.337, .036, .042, .041, x(1.337) - .02 * s), (1.352, .018, .024, .024, x(1.35) - .034 * s)], 'coat', sh, 12, 1)
+    loft([(1.246, .037, .041, .041, x(1.25) + .007 * s), (1.247, .0475, .0525, .0525, x(1.25) + .007 * s), (1.257, .0475, .0525, .0525, x(1.255) + .006 * s), (1.258, .037, .041, .041, x(1.255) + .006 * s)], 'green', sh, 12, 1)
     # 分離袖：手肘束緊、腕部外展
-    loft([R(.885, .03), R(.887, .05, .054, -.006), R(.93, .043, .046, -.004), R(.98, .037, .038), R(1.034, .0345, .0355), R(1.036, .028)], 'jade', FO, 14, 1)
-    loft([R(.88, .036), R(.882, .0535, .0575, -.006), R(.897, .052, .056, -.006), R(.899, .042, .045, -.006)], 'green', FO, 14, 1); loft([R(1.02, .031), R(1.021, .0375, .0385), R(1.036, .0375, .0385), R(1.038, .0285)], 'mint', FO, 14, 1)
+    loft([R(.885, .03), R(.887, .05, .054, -.006), R(.93, .043, .046, -.004), R(.98, .037, .038), R(1.034, .0345, .0355), R(1.036, .028)], 'jade', FO, 12, 1)
+    loft([R(.88, .036), R(.882, .0535, .0575, -.006), R(.897, .052, .056, -.006), R(.899, .042, .045, -.006)], 'green', FO, 12, 1); loft([R(1.02, .031), R(1.021, .0375, .0385), R(1.036, .0375, .0385), R(1.038, .0285)], 'mint', FO, 12, 1)
     # 露指手套與手指
     wr = blend(H, FO, .87, .02); loft([(.812, .007, .026, .024, x(.86) + .022 * s, .003), (.826, .011, .036, .031, x(.86) + .021 * s, .003), (.85, .0165, .034, .03, x(.86) + .011 * s, .002), (.875, .02, .023, .023, x(.87)), (.9, .024, .026, .026, x(.89))], 'suit', wr, 12, 1)
     # 手指繞過刀柄（刀柄沿 Z 軸，中心在 x=.18、y=.815），拇指扣在內側
@@ -329,7 +259,7 @@ def build_arm(s, side):
     for k, z in enumerate((.031, .0125, -.006, -.0235)):
         g = (1, 1.04, 1, .9)[k]
         strand([(hx + .020 * s, .845, z), (hx + .0265 * s, .818, z), (hx + .015 * s, .7925, z), (hx - .008 * s, .7885, z), (hx - .0235 * s, .804, z), (hx - .0225 * s, .824, z)], .0092 * g, .0088 * g, (s, 0, 0.001) if False else (0, 0, 1),
-               lambda t: 'suit' if t < .5 else 'skin', H, lambda t: 1.04 - t * .22 - max(0, t - .9) * 4, 5, 6)
+               lambda t: 'suit' if t < .5 else 'skin', H, lambda t: 1.04 - t * .22 - max(0, t - .9) * 4, 4, 6)
     strand([(hx + .006 * s, .866, .026), (hx - .012 * s, .85, .04), (hx - .026 * s, .832, .036), (hx - .027 * s, .815, .02)], .0098, .0095, (0, 0, 1), lambda t: 'suit' if t < .5 else 'skin', H, lambda t: 1.08 - t * .28 - max(0, t - .9) * 4, 3, 6)
     blob((hx + .031 * s, .846, .003), (.0045, .012, .012), 'glow', H, 8)
 
@@ -337,13 +267,13 @@ def build_arm(s, side):
 def build_leg(s, side):
     T, S, FT = 'thigh' + side, 'shin' + side, 'foot' + side; X = lambda y: (.078 + max(0, .86 - y) * .016) * s
     R = lambda y, r, zf, zb, dz=0: (y, r, zf, zb, X(y), dz); knee = blend(S, T, .48, .05); hip = lambda p: blend(T, 'hips', .85, .05)(p) if p[1] > .78 else knee(p)
-    loft([R(.3, .04, .038, .05, -.006), R(.4, .044, .042, .05, -.005), R(.44, .0415, .046, .041), R(.48, .042, .049, .04), R(.53, .046, .05, .046), R(.6, .055, .058, .056), R(.68, .064, .067, .065), R(.75, .07, .073, .072), R(.81, .073, .076, .08), R(.86, .055, .06, .06)], 'tights', hip, 14, 1)
-    loft([R(.745, .064, .068, .068), R(.747, .08, .084, .086), R(.8, .081, .087, .094), R(.87, .062, .07, .08)], 'coat', blend(T, 'hips', .85, .05), 16, 1)
-    loft([R(.738, .066, .07, .07), R(.74, .0835, .0875, .0895), R(.754, .083, .087, .089), R(.756, .07, .074, .076)], 'green', T, 16, 1)
+    loft([R(.3, .04, .038, .05, -.006), R(.4, .044, .042, .05, -.005), R(.44, .0415, .046, .041), R(.48, .042, .049, .04), R(.53, .046, .05, .046), R(.6, .055, .058, .056), R(.68, .064, .067, .065), R(.75, .07, .073, .072), R(.81, .073, .076, .08), R(.86, .055, .06, .06)], 'tights', hip, 12, 1)
+    loft([R(.745, .064, .068, .068), R(.747, .08, .084, .086), R(.8, .081, .087, .094), R(.87, .062, .07, .08)], 'coat', blend(T, 'hips', .85, .05), 13, 1)
+    loft([R(.738, .066, .07, .07), R(.74, .0835, .0875, .0895), R(.754, .083, .087, .089), R(.756, .07, .074, .076)], 'green', T, 13, 1)
     # 長靴：小腿肚後側飽滿，足踝收細
     ank = blend(FT, S, .1, .04)
-    loft([R(.055, .031, .035, .038), R(.095, .027, .031, .034), R(.14, .028, .031, .036, -.002), R(.19, .034, .034, .046, -.004), R(.25, .042, .038, .058, -.008), R(.3, .0455, .041, .062, -.009), R(.35, .0455, .044, .057, -.007), R(.4, .046, .05, .05, -.003), R(.432, .052, .064, .05, 0), R(.434, .04, .05, .04, 0)], 'boot', ank, 14, 1)
-    loft([R(.402, .042, .048, .045, -.002), R(.404, .0535, .059, .0555, -.002), R(.417, .0545, .0625, .0555, -.001), R(.419, .043, .05, .045, -.001)], 'mint', S, 14, 1)
+    loft([R(.055, .031, .035, .038), R(.095, .027, .031, .034), R(.14, .028, .031, .036, -.002), R(.19, .034, .034, .046, -.004), R(.25, .042, .038, .058, -.008), R(.3, .0455, .041, .062, -.009), R(.35, .0455, .044, .057, -.007), R(.4, .046, .05, .05, -.003), R(.432, .052, .064, .05, 0), R(.434, .04, .05, .04, 0)], 'boot', ank, 12, 1)
+    loft([R(.402, .042, .048, .045, -.002), R(.404, .0535, .059, .0555, -.002), R(.417, .0545, .0625, .0555, -.001), R(.419, .043, .05, .045, -.001)], 'mint', S, 12, 1)
     strand([(X(.4), .398, .049), (X(.3), .3, .033), (X(.2), .2, .031), (X(.12), .12, .031)], .0075, .006, (0, 0, 1), 'green', ank, lambda t: 1 - t * .4, 6, 5)
     # 踝側小風羽
     for k in (0, 1): strand([(X(.1) + .032 * s, .115 + k * .02, -.01), (X(.1) + .05 * s, .14 + k * .03, -.05), (X(.1) + .052 * s, .19 + k * .035, -.085)], .014, .004, (s, 0, 0), 'mint', S, steps=5)
@@ -434,10 +364,28 @@ def topology(me):
     info = dict(vertices=len(bm.verts), faces=len(bm.faces), quads=sum(len(f.verts) == 4 for f in bm.faces), shells=parts, nonManifoldEdges=sum(not e.is_manifold for e in bm.edges), looseVerts=sum(not v.link_edges for v in bm.verts)); bm.free(); return info
 
 
+def add_face(rig):
+    '''臉部是獨立網格：可單獨替換，且帶有眨眼與笑兩個表情變形'''
+    d = json.load(open(os.path.join(HERE, 'face.json'))); B = lambda p: (p[0], -p[2], p[1]); n = len(d['position'])
+    me = bpy.data.meshes.new('LiseFace'); me.from_pydata([B((x, y + d['headY'], z)) for x, y, z in d['position']], [], np.array(d['index']).reshape(-1, 3).tolist())
+    ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.hstack([np.array(d['color']), np.ones((n, 1))]).ravel()); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = 0
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([B(v) for v in d['normal']])
+    m = bpy.data.materials.new('Lise_Face'); m.use_nodes = True; nt = m.node_tree; b = next(q for q in nt.nodes if q.type == 'BSDF_PRINCIPLED'); c = nt.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Color'
+    nt.links.new(c.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 1; me.materials.append(m)
+    me.uv_layers.new(name='UVMap')
+    ob = bpy.data.objects.new('LiseFace', me); bpy.context.collection.objects.link(ob); g = ob.vertex_groups.new(name='head'); g.add(list(range(n)), 1, 'REPLACE')
+    ob.shape_key_add(name='Basis')
+    for name, delta in d['morphs'].items():
+        k = ob.shape_key_add(name=name)
+        for v, q in zip(k.data, delta): v.co += __import__('mathutils').Vector(B(q))
+    ob.parent = rig; ob.modifiers.new('Armature', 'ARMATURE').object = rig
+    return ob, len(me.polygons)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     tex = paint_texture()
-    count('頭頸', build_head); count('頭髮', build_hair); count('軀幹服裝', build_body); count('披帶', build_shawl)
+    count('頸', build_neck); count('頭髮', build_hair); count('軀幹服裝', build_body); count('披帶', build_shawl)
     for s, sd in ((1, 'L'), (-1, 'R')): count('雙臂與手', build_arm, s, sd); count('雙腿與靴', build_leg, s, sd)
     B = lambda p: (p[0], -p[2], p[1])
     me = bpy.data.meshes.new('Lise'); me.from_pydata([B(p) for p in V], [], F); uv = me.uv_layers.new(name='UVMap')
@@ -454,9 +402,9 @@ def main():
     me.validate(); me.update()
     nor = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('normal', nor); nor = nor.reshape(-1, 3); vs = np.array(V)
     for name, a, b in SPAN:
-        if name not in ('頭頸', '頭髮'): continue
+        if name != '頭髮': continue
         d = vs[a:b] - (HC + [0, -.01, -.02]); d = np.stack([d[:, 0], -d[:, 2], d[:, 1] * .8], 1); d /= np.linalg.norm(d, axis=1, keepdims=True)
-        k = np.where(vs[a:b, 1] > 1.42, .78 if name == '頭頸' else .55, 0)[:, None]; m = nor[a:b] * (1 - k) + d * k; nor[a:b] = m / np.linalg.norm(m, axis=1, keepdims=True)
+        k = np.where(vs[a:b, 1] > 1.42, .55, 0)[:, None]; m = nor[a:b] * (1 - k) + d * k; nor[a:b] = m / np.linalg.norm(m, axis=1, keepdims=True)
     me.normals_split_custom_set_from_vertices(nor.tolist())
     arm = bpy.data.armatures.new('LiseRig'); rig = bpy.data.objects.new('LiseRig', arm); bpy.context.collection.objects.link(rig); ob.select_set(False); rig.select_set(True); bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode='EDIT')
@@ -470,10 +418,10 @@ def main():
         for n, v in w.items():
             if v > 1e-4: groups[n].add([i], v / tot, 'REPLACE')
     ob.parent = rig; ob.modifiers.new('Armature', 'ARMATURE').object = rig
-    info = topology(me); bake(rig)
-    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); rig.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'lise.glb'), export_format='GLB', use_selection=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_yup=True, export_def_bones=False)
-    me.calc_loop_triangles(); info.update(parts=PART, tris=len(me.loop_triangles), bones=len(BONES), clips=len(json.load(open(os.path.join(HERE, 'clips.json'))))); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w'), ensure_ascii=False); print('RESULT', info)
+    info = topology(me); face, face_tris = add_face(rig); bake(rig); PART['臉部'] = face_tris
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); face.select_set(True); rig.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'lise.glb'), export_format='GLB', use_selection=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_morph_normal=False, export_morph_animation=False, export_vertex_color='MATERIAL', export_yup=True, export_def_bones=False)
+    me.calc_loop_triangles(); info.update(parts=PART, tris=len(me.loop_triangles) + face_tris, bones=len(BONES), clips=len(json.load(open(os.path.join(HERE, 'clips.json'))))); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w'), ensure_ascii=False); print('RESULT', info)
     d = dagger(); d.location = (.5, 0, .9)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'lise.blend'))
     print('RESULT KB', os.path.getsize(os.path.join(OUT, 'lise.glb')) // 1024)

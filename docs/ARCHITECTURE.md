@@ -27,6 +27,7 @@
 | `skills/`、`elements/` | 技能資料、使用條件與能量；屬性資源規則、爆發與通用技能 |
 | `physics/` | Rapier 環境碰撞、角色間分離、場地邊界 |
 | `models/` | 程序化骨架模型、賽璐璐材質、描邊 |
+| `face/` | 臉部比例參數、控制器、臉部網格產生器、量測；與頭髮、服裝、身體無關 |
 | `animation/` | 姿勢資料、片段產生、狀態對應動畫 |
 | `audio/` | 音效配方（程式合成）、播放與戰鬥事件對應 |
 | `effects/` | 固定容量的粒子池、刀光、衝擊環 |
@@ -53,7 +54,19 @@
 
 13. **沒有防禦機制。** 傷害只等於攻擊力 × 倍率；`tests/characters/roster.test.js` 會檢查資料中不得出現防禦欄位。
 
+## 臉部系統
+
+臉部原點是頭部中心與左右中線的交點，X 向角色左側、Y 向上、Z 向前，單位公尺。`faceParams.js` 只描述左半臉，右半臉一律由 `faceGenerator.js` 鏡射，所以沒有任何左右分開的欄位。
+
+- `FacialProportionController`：`set / reset / range / values / onChange`。超出範圍會夾住，會互相重疊的組合會自動調整並回報在 `adjusted`。
+- `generateFace(params, expression)`：同一組參數永遠產生同樣的拓樸，因此閉眼與微笑可以直接當 morph target。
+- `createFace()`：回傳可掛到頭骨的臉。`appearance` 只提供膚色、瞳色與髮色。
+- `inspectFace(params)`：九項量測。`tests/face/face.test.js` 會對全部 72 名角色執行，任何一名不合格就失敗。
+- 每名角色的比例由三層疊加：男女基礎 → 屬性氣質 → `characterDatabase.js` 的 `look.face`。
+
 ## 擴充方式
+
+- **換成真正的 3D 臉部模型：** 以 `registerFaceProvider(name, create)` 註冊，`create` 回傳與 `createFace()` 相同介面的物件；角色其他部分不用改。
 
 - **新武器：** 在 `weaponDefinitions.js` 加入攻擊資料，在 `weaponModels.js` 加入模型；需要新動作時在 `poses.js` 加姿勢並於 `animationClips.js` 登記。
 - **GLB 模型：** 提供與 `createCharacterModel()` 相同的介面（`group / bones / weapons / setFlash / dispose`），並重新對應動畫片段的骨骼名稱。

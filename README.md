@@ -85,6 +85,7 @@ npm run test:e2e                  # 真實瀏覽器測試
 - [架構說明](docs/ARCHITECTURE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
 - [最新測試報告](docs/TEST_REPORT_C3.md)
+- [臉部系統測試報告](docs/TEST_REPORT_FACE.md)
 - [戰鬥規格更新與大招測試報告](docs/TEST_REPORT_C2.md)
 - [角色系統階段 1–2 測試報告](docs/TEST_REPORT_C1.md)
 - [Milestone 5 測試報告](docs/TEST_REPORT_M5.md)

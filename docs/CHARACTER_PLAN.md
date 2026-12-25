@@ -18,6 +18,7 @@
 | 19 焰心・阿爾（完整專屬設計） | 完成，待使用者試玩確認 |
 | 08 伊森、27 多恩、40 莉絲、53 艾米、72 蕾雅（完整專屬設計） | 完成，待使用者試玩確認 |
 | 72 名資料庫與其餘角色專屬設計，每批六名 | 未開始 |
+| 共用臉部系統套用到 72 名角色 | 完成（0.9.0），九項量測全數通過 |
 | 全體平衡 | 未開始 |
 
 **專屬設計完成：6 / 72。** 其餘 66 種組合使用屬性通用的 Q、E、R，普攻來自武器，閃避由屬性與武器組合，沒有被動技能。選擇畫面標示「專屬設計開發中」。
@@ -35,7 +36,7 @@
 
 ## 新增一名角色
 
-1. 在 `src/characters/characterDatabase.js` 加入資料：能力值、`combo`、`dodge`、`skills`（skill1、skill2、ultimate）、被動 id、外觀。
+1. 在 `src/characters/characterDatabase.js` 加入資料：能力值、`combo`、`dodge`、`skills`（skill1、skill2、ultimate）、被動 id、外觀。臉部比例寫在 `look.face`，只填與預設不同的項目。
 2. 在 `src/skills/skillDefinitions.js` 加入技能，包含冷卻、傷害、範圍、`pose`、`fx`、`sound`。
 3. 在 `src/characters/passives.js` 加入被動；需要新音效時在 `src/audio/soundDefinitions.js` 加入配方。
 4. 在 `tests/characters/` 加入測試：連段、閃避、兩個技能、終極、被動、AI 能使用。
