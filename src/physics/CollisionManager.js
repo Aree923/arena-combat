@@ -1,7 +1,7 @@
-import { ARENA } from '../config/gameConfig.js';
+import { ARENA, PHYSICS } from '../config/gameConfig.js';
 import { horizontalDistance } from '../core/math.js';
 
-const ITERATIONS = 4;
+const ITERATIONS = 8;
 
 /** 圍牆碰撞之外的最後防線：任何情況都不允許離開有效區域 */
 export function clampToArena(position) {
@@ -26,7 +26,7 @@ function verticalOverlap(a, b) {
  */
 export function separateCharacters(a, b) {
   if (!a.isAlive || !b.isAlive || !verticalOverlap(a, b)) return;
-  const minimum = a.body.radius + b.body.radius;
+  const minimum = PHYSICS.fighterSpacing;
   for (let i = 0; i < ITERATIONS; i++) {
     const distance = horizontalDistance(a.position, b.position);
     const overlap = minimum - distance;

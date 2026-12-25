@@ -18,6 +18,7 @@ export const PHYSICS = Object.freeze({
   gravity: 24,
   capsuleRadius: 0.38,
   capsuleHeight: 1.7, // 含上下半球
+  fighterSpacing: 1.02, // 兩名角色中心的最小距離；攻擊姿勢會前傾，只用膠囊半徑會疊在一起
   skin: 0.02,
 });
 

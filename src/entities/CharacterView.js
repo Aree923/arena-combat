@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AnimationController } from '../animation/AnimationController.js';
+import { BodyClearance } from '../animation/BodyClearance.js';
 import { damp, lerp, lerpAngle } from '../core/math.js';
 import { createCharacterModel } from '../models/characterModel.js';
 
@@ -13,6 +14,7 @@ export class CharacterView {
     this.character = character;
     this.model = createCharacterModel(character.config.appearance, character.weapon.id);
     this.animation = new AnimationController(this.model, character);
+    this.clearance = new BodyClearance(this.model, character.weapon.id);
     /** 內插後的畫面位置，供鏡頭與 UI 使用 */
     this.position = new THREE.Vector3();
     scene.add(this.model.group);
@@ -33,6 +35,7 @@ export class CharacterView {
     this.#flash *= 1 - damp(24, dt);
     model.setFlash(this.#flash * 0.85);
     this.animation.update(dt);
+    this.clearance.update();
   }
 
   #applyDodgeLean() {

@@ -72,8 +72,8 @@ describe('移動', () => {
       setCommand(sim.enemy, { moveZ: -1, dodge: i % 60 === 20 });
     });
     track();
-    expect(closest).toBeLessThan(0.8);
-    expect(closest).toBeGreaterThan(PHYSICS.capsuleRadius * 2 - 0.01);
+    expect(closest).toBeLessThan(PHYSICS.fighterSpacing + 0.05);
+    expect(closest).toBeGreaterThan(PHYSICS.fighterSpacing - 0.01);
   });
 });
 

@@ -1,6 +1,7 @@
 import { getDifficulty } from '../ai/difficultyProfiles.js';
 import { BattleSimulation } from '../combat/BattleSimulation.js';
 import { LockOnSystem } from '../combat/LockOnSystem.js';
+import { FighterSpacing } from '../animation/BodyClearance.js';
 import { AIController } from '../controllers/AIController.js';
 import { PlayerController } from '../controllers/PlayerController.js';
 import { VFXManager } from '../effects/VFXManager.js';
@@ -16,6 +17,7 @@ export class BattleSession {
     this.simulation = new BattleSimulation({ playerConfig, enemyConfig });
     const { events, player, enemy } = this.simulation;
     this.views = [player, enemy].map((c) => new CharacterView(c, scene));
+    this.spacing = new FighterSpacing(...this.views);
     this.vfx = new VFXManager(scene, events, this.views, this.simulation.combat.hazards);
     this.lockOn = new LockOnSystem(player, () => [enemy]);
     this.input = input;
@@ -39,6 +41,7 @@ export class BattleSession {
 
   updateViews(dt, alpha) {
     for (const view of this.views) view.update(dt, alpha);
+    this.spacing.update(dt);
   }
 
   dispose() {

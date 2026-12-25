@@ -1,7 +1,7 @@
 import { COUNTER, ENERGY } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
-import { clampToArena } from '../physics/CollisionManager.js';
+import { clampToArena, separateCharacters } from '../physics/CollisionManager.js';
 import { COMBAT_STATE } from './CombatState.js';
 import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
@@ -112,6 +112,7 @@ export class CombatSystem {
     position.x += x * step;
     position.z += z * step;
     clampToArena(position);
+    separateCharacters(attacker, target); // 目標貼牆時身後沒有空間，落地當下就要分開
     Object.assign(attacker.previousPosition, position); // 畫面不做內插，避免看起來像滑行
     attacker.yaw = attacker.previousYaw = Math.atan2(target.position.x - position.x, target.position.z - position.z);
     this.onTeleport?.(attacker);

@@ -61,6 +61,12 @@
 - `animation/ClothFlow.js`：依移動速度往後揚起，後面的骨節延遲反應，波浪由根部傳到末端。`FLOW` 是全部手感參數。遊戲的馬尾、衣襬與飄帶，以及展示頁的裙襬都用它。
 - 衣襬骨鏈為 `tail → tail2 → tail3`，左右各三節。
 
+## 避免穿模
+
+- 模擬端：`PHYSICS.fighterSpacing` 是兩人中心的最小距離，由 `separateCharacters()` 執行，瞬移落地時也會套用。命中判定仍用膠囊半徑，不受影響。
+- 畫面端：`models/bodyVolumes.js` 以骨骼膠囊表示身體。`BodyClearance` 在動畫之後讓手臂、武器與衣襬繞開自己的身體；`FighterSpacing` 依當下姿勢把兩個模型稍微推開，並讓沒有出招的武器避開對手。兩者都不改模擬資料。
+- 稽核：`node tools/clipAudit.mjs 20 melee` 以真實對戰逐幀量測穿入深度。
+
 ## 臉部系統
 
 臉部原點是頭部中心與左右中線的交點，X 向角色左側、Y 向上、Z 向前，單位公尺。`faceParams.js` 只描述左半臉，右半臉一律由 `faceGenerator.js` 鏡射，所以沒有任何左右分開的欄位。
