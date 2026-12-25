@@ -11,6 +11,11 @@ const createBones = (shoulder) => [
   ['pony2', 'pony1', [0, 1.42, -0.2]],
   ['tailL', 'hips', [0.08, 0.98, -0.05]],
   ['tailR', 'hips', [-0.08, 0.98, -0.05]],
+  // 衣襬與飄帶的第二、三節：波浪由這裡傳到末端
+  ['tailL2', 'tailL', [0.1, 0.82, -0.12]],
+  ['tailL3', 'tailL2', [0.12, 0.66, -0.17]],
+  ['tailR2', 'tailR', [-0.1, 0.82, -0.12]],
+  ['tailR3', 'tailR2', [-0.12, 0.66, -0.17]],
   ...['L', 'R'].flatMap((side) => {
     const s = side === 'L' ? 1 : -1;
     return [

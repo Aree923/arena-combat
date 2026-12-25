@@ -54,6 +54,13 @@
 
 13. **沒有防禦機制。** 傷害只等於攻擊力 × 倍率；`tests/characters/roster.test.js` 會檢查資料中不得出現防禦欄位。
 
+## 賽璐璐畫面
+
+- `models/toonMaterials.js`：`TOON_RAMPS` 定義身體與臉部的三階明暗，`createToonRamp()` 以 Canvas 畫成硬邊色帶再轉成 `DataTexture`。環境光攤平，畫面上只有這三階。
+- 描邊是反向外殼。`INK` 設定粗細倍率與上下限，粗細隨鏡頭距離調整。沒有使用 `OutlineEffect`，因為它同樣要把每個網格再畫一次，卻無法依身體、臉、武器分開設定。
+- `animation/ClothFlow.js`：依移動速度往後揚起，後面的骨節延遲反應，波浪由根部傳到末端。`FLOW` 是全部手感參數。遊戲的馬尾、衣襬與飄帶，以及展示頁的裙襬都用它。
+- 衣襬骨鏈為 `tail → tail2 → tail3`，左右各三節。
+
 ## 臉部系統
 
 臉部原點是頭部中心與左右中線的交點，X 向角色左側、Y 向上、Z 向前，單位公尺。`faceParams.js` 只描述左半臉，右半臉一律由 `faceGenerator.js` 鏡射，所以沒有任何左右分開的欄位。

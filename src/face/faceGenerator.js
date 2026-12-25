@@ -82,7 +82,7 @@ export function createSurface(p) {
       const f = smooth(0, 0.35, uz);
       const ax = Math.abs(X);
       Z += f * p.noseLength * bump(X, Y, 0, p.noseHeight, 0.0125, 0.0125); // 鼻尖
-      Z += f * p.noseLength * 0.42 * bump(X, Y, 0, p.noseHeight + 0.021, 0.009, 0.02); // 鼻樑
+      Z += f * p.noseLength * 0.32 * bump(X, Y, 0, p.noseHeight + 0.021, 0.009, 0.02); // 鼻樑
       Z -= f * 0.0058 * bump(ax, Y, eyeX, p.eyeHeight, 0.03, 0.026); // 眼窩
       Z += f * 0.0032 * bump(ax, Y, eyeX + 0.008, p.eyeHeight - 0.05, 0.026, 0.02); // 臉頰
       Z += f * 0.0028 * bump(X, Y, 0, p.mouthHeight, 0.02, 0.0095); // 嘴部
@@ -309,7 +309,7 @@ export function generateFace(params, expression = EXPRESSIONS.neutral) {
   const mouth = lips(p, expression);
   const eyeX = p.eyeSpacing / 2;
   const brow = (t) => { const x = mix(-0.92, 1.02, t); return [eyeX + x * w * 1.04, p.eyeHeight + p.browHeight + x * w * Math.sin(p.browTilt) + 0.0042 * (1 - (x - 0.1) ** 2)]; };
-  const wing = (t) => { const [x, y] = place(upper(Math.min(1, t / 0.9))); const k = Math.max(0, (t - 0.9) / 0.1); return [x + k * 0.0062 * s, y + k * 0.0026 * s]; };
+  const wing = (t) => { const [x, y] = place(upper(Math.min(1, t / 0.9))); const k = Math.max(0, (t - 0.9) / 0.1); return [x + k * 0.0078 * s, y + k * 0.0038 * s]; };
   const line = (t) => { const x = t * 2 - 1; const [a, b] = mouth.upper(x); return [a * 1.04, b - 0.0004]; };
   const part = (name, geometry) => ({ name, ...geometry });
   return [
@@ -321,13 +321,13 @@ export function generateFace(params, expression = EXPRESSIONS.neutral) {
     part('irisGlow', mirror(disc(surface, [eye[0], eye[1] - iy * 0.56], ix * 0.6, iy * 0.3, -0.0046, { rings: [1] }))),
     part('pupil', mirror(disc(surface, [eye[0], eye[1] + iy * 0.04], ix * 0.36, iy * 0.42, -0.0043, { rings: [1] }))),
     // 反光與其他五官一樣鏡射，兩眼才會完全一致
-    part('shine', mirror(disc(surface, [eye[0] - ix * 0.36, eye[1] + iy * 0.42], ix * 0.27, iy * 0.25, -0.0038, { rings: [1], segments: 16 }))),
-    part('shine', mirror(disc(surface, [eye[0] + ix * 0.4, eye[1] - iy * 0.4], ix * 0.14, iy * 0.13, -0.0038, { rings: [1], segments: 12 }))),
-    part('lash', mirror(ribbon(surface, wing, (t) => [(0.0007 + expression.close * 0.0012) * mix(0.3 + expression.close * 0.7, 1, smooth(0, 0.14, t)), (0.0003 + 0.0055 * smooth(0, 0.72, t)) * s * (1 - smooth(0.88, 1, t) * 0.92)], 0.0011, 20))),
+    part('shine', mirror(disc(surface, [eye[0] - ix * 0.36, eye[1] + iy * 0.42], ix * 0.39 * p.shineSize, iy * 0.36 * p.shineSize, -0.0038, { rings: [1], segments: 16 }))),
+    part('shine', mirror(disc(surface, [eye[0] + ix * 0.4, eye[1] - iy * 0.4], ix * 0.17 * p.shineSize, iy * 0.155 * p.shineSize, -0.0038, { rings: [1], segments: 12 }))),
+    part('lash', mirror(ribbon(surface, wing, (t) => [(0.0007 + expression.close * 0.0012) * mix(0.3 + expression.close * 0.7, 1, smooth(0, 0.14, t)), (0.0003 + p.lashThickness * smooth(0, 0.6, t)) * s * (1 - smooth(0.88, 1, t) * 0.92)], 0.0011, 20))),
     part('lash', mirror(ribbon(surface, (t) => place(lower(mix(0.02, 0.62, t))), (t) => [0.0004, 0.0013 * s * (1 - t) ** 0.7 + 0.0001], 0.0008, 10))),
-    part('crease', mirror(ribbon(surface, (t) => { const [x, y] = place(upper(mix(0.2, 0.86, t))); return [x, y + 0.0088 * s]; }, (t) => [0.0002, 0.0009 * Math.sin(t * Math.PI) + 0.0001], 0.0007, 12))),
+    part('crease', mirror(ribbon(surface, (t) => { const [x, y] = place(upper(mix(0.2, 0.86, t))); return [x, y + (p.lashThickness + 0.0035) * s]; }, (t) => [0.0002, 0.0009 * Math.sin(t * Math.PI) + 0.0001], 0.0007, 12))),
     part('brow', mirror(ribbon(surface, brow, (t) => [p.browThickness * 0.5 * (1 - t ** 2.4) ** 0.9 * smooth(-0.12, 0.2, t), p.browThickness * 0.5 * (1 - t ** 3) * smooth(-0.12, 0.2, t) + 0.0001], 0.0014, 12))),
-    part('noseShade', ribbon(surface, (t) => [mix(-0.0034, 0.0034, t), p.noseHeight - 0.0066 + 0.0012 * (2 * t - 1) ** 2], (t) => [0.0002, 0.0011 * Math.sin(t * Math.PI) + 0.0001], 0.0009, 6)),
+    part('noseShade', ribbon(surface, (t) => [mix(-0.0028, 0.0028, t), p.noseHeight - 0.0054 + 0.0009 * (2 * t - 1) ** 2], (t) => [0.0001, 0.0008 * Math.sin(t * Math.PI) + 0.0001], 0.0009, 6)),
     part('mouth', disc(surface, [0, p.mouthHeight - 0.006], p.mouthWidth * 0.8, 0.018, -0.0052)),
     part('tongue', disc(surface, [0, p.mouthHeight - 0.0165], p.mouthWidth * 0.36, 0.0082, -0.0046)),
     part('lip', ribbon(surface, line, (t) => [0.0003 + 0.0006 * Math.sin(t * Math.PI), 0.0003 + 0.0005 * Math.sin(t * Math.PI)], 0.0009, 16)),

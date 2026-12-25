@@ -4,7 +4,7 @@ import { createFace } from '../face/faceMesh.js';
 import { SkinnedGeometryCollector, ellipsoid, loft, strand } from './geometryBuilder.js';
 import { BONE_NAMES, createSkeleton } from './skeleton.js';
 import { createWeaponModels } from './weaponModels.js';
-import { createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
+import { INK, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
 const HEAD_CENTER = new THREE.Vector3(0, 1.555, 0.012);
 const SIDES = [['L', 1], ['R', -1]];
@@ -15,6 +15,9 @@ const blendY = (lower, upper, y, half) => (p) => {
   const w = t * t * (3 - 2 * t);
   return [[upper, w], [lower, 1 - w]];
 };
+
+/** 衣襬與飄帶：由腰部往下依序交給三節骨骼 */
+const tailWeights = (side) => (p) => (p.y > 0.74 ? blendY(`tail${side}2`, `tail${side}`, 0.82, 0.08)(p) : blendY(`tail${side}3`, `tail${side}2`, 0.66, 0.08)(p));
 
 const torsoWeights = (p) => (p.y < 1.03 ? blendY('hips', 'spine', 0.98, 0.05)(p) : blendY('spine', 'chest', 1.12, 0.07)(p));
 
@@ -67,7 +70,7 @@ function buildMaleTorso(out, a) {
 function buildCoatTails(out, a) {
   const panel = (t) => 0.75 + 0.5 * t - (t > 0.9 ? (t - 0.9) * 3.5 : 0);
   for (const [side, s] of SIDES) {
-    const bone = `tail${side}`;
+    const bone = tailWeights(side);
     const back = [[0.05 * s, 0.99, -0.082], [0.075 * s, 0.86, -0.128], [0.095 * s, 0.7, -0.165], [0.115 * s, 0.5, -0.205]];
     out.add(strand(back, { width: 0.07, thickness: 0.008, out: [0.25 * s, 0.2, -1], profile: panel, segments: 10 }), a.coat, bone);
     const hem = [[0.105 * s, 0.525, -0.202], [0.115 * s, 0.495, -0.208]];
@@ -256,7 +259,7 @@ const ACCESSORIES = {
   scarf(out, a) {
     out.add(loft([[1.33, 0.085, 0.082], [1.36, 0.098, 0.096], [1.4, 0.088, 0.086, 0, -0.004], [1.41, 0.07, 0.066]], 18), a.light, 'chest');
     for (const [side, s] of SIDES) {
-      out.add(strand([[0.07 * s, 1.36, -0.09], [0.13 * s, 1.15, -0.2], [0.17 * s, 0.85, -0.27], [0.2 * s, 0.5, -0.33]], { width: 0.045, thickness: 0.005, out: [0.3 * s, 0.2, -1], profile: (t) => 0.7 + t * 0.7, steps: 14 }), s > 0 ? a.light : a.glow, blendY(`tail${side}`, 'chest', 1.1, 0.16));
+      out.add(strand([[0.07 * s, 1.36, -0.09], [0.13 * s, 1.15, -0.2], [0.17 * s, 0.85, -0.27], [0.2 * s, 0.5, -0.33]], { width: 0.045, thickness: 0.005, out: [0.3 * s, 0.2, -1], profile: (t) => 0.7 + t * 0.7, steps: 14 }), s > 0 ? a.light : a.glow, (p) => (p.y > 0.94 ? blendY(`tail${side}`, 'chest', 1.1, 0.16)(p) : tailWeights(side)(p)));
     }
   },
   /** 雨滴裝飾：耳墜、胸前與腰側的水滴，額上星形髮飾 */
@@ -321,7 +324,7 @@ export function createCharacterModel(appearance, weaponType) {
   // 臉部與髮型、服裝各自獨立：比例只由 Facial Proportion Controller 決定
   const face = createFace({
     provider: appearance.faceProvider, appearance, params: appearance.face,
-    material: createToonMaterial({ rimStrength: 0 }), outline: createOutlineMaterial(0x2a1720, 0.0045),
+    material: createToonMaterial({ shading: 'face', rimStrength: 0 }), outline: createOutlineMaterial(0x2a1720, INK.face),
   });
   bones.head.add(face.object);
   const weapons = createWeaponModels(weaponType, appearance);

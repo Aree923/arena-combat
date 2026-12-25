@@ -4,6 +4,8 @@ import { FacialProportionController } from './FacialProportionController.js';
 import { EXPRESSIONS, generateFace } from './faceGenerator.js';
 
 const color = (c) => new THREE.Color(c);
+/** 遠超過 1 的白：即使在暗部，乘上光照後仍是純白 */
+const GLINT = new THREE.Color(6, 6, 6);
 const shade = (c, l, s = 0) => color(c).offsetHSL(0, s, l);
 
 /** 每個部位的 [起點色, 終點色]；片狀部位由上而下漸層，臉皮的終點色為腮紅 */
@@ -12,10 +14,10 @@ export function facePalette({ skin, eyes, hairDark, hair }) {
     skin: [color(skin), color(skin).lerp(color(0xff7d72), 0.42)], ear: [color(skin), color(skin)],
     white: [color(0xbfd0d6), color(0xfdfefe)], irisRim: [shade(eyes, -0.36), shade(eyes, -0.2)],
     iris: [shade(eyes, -0.27), shade(eyes, 0.17, 0.1)], irisGlow: [shade(eyes, 0.06), shade(eyes, 0.27)],
-    pupil: [color(eyes).lerp(color(0x07090f), 0.9), color(eyes).lerp(color(0x07090f), 0.82)], shine: [color(0xffffff), color(0xffffff)],
+    pupil: [color(eyes).lerp(color(0x07090f), 0.9), color(eyes).lerp(color(0x07090f), 0.82)], shine: [GLINT, GLINT], // 高光不受明暗影響
     lash: [shade(hairDark, -0.24, -0.1).lerp(color(0x1c1216), 0.55), shade(hairDark, -0.24, -0.1).lerp(color(0x1c1216), 0.55)],
     crease: [color(skin).lerp(color(0x9a4a40), 0.42), color(skin).lerp(color(0x9a4a40), 0.42)], brow: [shade(hairDark, -0.02), shade(hair ?? hairDark, -0.12)],
-    noseShade: [color(skin).lerp(color(0xb2554a), 0.6), color(skin).lerp(color(0xb2554a), 0.6)],
+    noseShade: [color(skin).lerp(color(0xb2554a), 0.42), color(skin).lerp(color(0xb2554a), 0.42)],
     lip: [color(0x96403f), color(0x96403f)], lipShade: [color(skin).lerp(color(0xb2554a), 0.35), color(skin).lerp(color(0xb2554a), 0.35)],
     mouth: [color(0x6e1f28), color(0x8e3038)], tongue: [color(0xe07b78), color(0xef9a92)],
   };
@@ -70,7 +72,7 @@ function generatedFace({ appearance, params, material, outline, expressions = fa
   const mesh = new THREE.Mesh(faceGeometry(controller.values, palette, { expressions }), material);
   mesh.name = 'face';
   mesh.castShadow = true;
-  mesh.receiveShadow = false;
+  mesh.receiveShadow = false; // 臉不接收即時陰影，鼻子與瀏海才不會在臉上留下髒塊
   const line = outline && new THREE.Mesh(mesh.geometry, outline);
   if (line) mesh.add(line);
   controller.onChange((values) => {

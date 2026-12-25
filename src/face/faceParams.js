@@ -15,8 +15,10 @@ export const FACE_PARAMS = Object.freeze({
   browHeight: [0.047, 0.036, 0.062, '眉毛到眼睛中心的距離'],
   browTilt: [0.03, -0.25, 0.3, '眉尾上揚（弧度）'],
   browThickness: [0.0042, 0.0025, 0.0085, '眉毛粗細'],
+  lashThickness: [0.0084, 0.005, 0.0105, '上睫毛粗細'],
+  shineSize: [1, 0.7, 1.2, '瞳孔高光大小'],
   noseHeight: [-0.047, -0.06, -0.034, '鼻尖高度'],
-  noseLength: [0.0095, 0.005, 0.015, '鼻尖突出量'],
+  noseLength: [0.006, 0.003, 0.012, '鼻尖突出量'],
   mouthHeight: [-0.081, -0.091, -0.071, '嘴巴高度'],
   mouthWidth: [0.034, 0.024, 0.05, '嘴寬'],
   mouthCurve: [0.0034, -0.003, 0.007, '嘴角上揚量（兩側相同）'],
@@ -35,7 +37,7 @@ export const HEAD_BONE_Y = 1.43;
 /** 男女的基礎差異；其上再疊加屬性氣質與各角色的 look.face */
 export const FACE_PRESETS = Object.freeze({
   female: Object.freeze({}),
-  male: Object.freeze({ eyeOpen: 0.0455, eyeWidth: 0.0535, eyeTilt: 0.05, browHeight: 0.0415, browThickness: 0.0058, browTilt: 0.1, jawWidth: 1.07, chinLength: 0.143, mouthWidth: 0.036, mouthCurve: 0.0014, noseLength: 0.0115 }),
+  male: Object.freeze({ eyeOpen: 0.0455, eyeWidth: 0.0535, eyeTilt: 0.05, browHeight: 0.0415, browThickness: 0.0058, browTilt: 0.1, jawWidth: 1.07, chinLength: 0.143, mouthWidth: 0.036, mouthCurve: 0.0014, noseLength: 0.0075 }),
 });
 
 /** 屬性氣質：讓尚未有專屬設計的角色也有不同的臉。只改眉眼與嘴角，不動左右基準 */
@@ -68,7 +70,7 @@ export function resolveFace(...overrides) {
   const width = v.eyeWidth * v.eyeScale;
   const open = v.eyeOpen * v.eyeScale;
   v.eyeSpacing = clamp(v.eyeSpacing, width * 1.66, 2 * (v.faceWidth * 0.8 - width / 2));
-  v.browHeight = Math.max(v.browHeight, open / 2 + 0.0105);
+  v.browHeight = Math.max(v.browHeight, open / 2 + 0.0145);
   v.noseHeight = clamp(v.noseHeight, v.mouthHeight + 0.022, v.eyeHeight - 0.018);
   v.mouthHeight = clamp(v.mouthHeight, 0.034 - v.chinLength, v.eyeHeight - open / 2 - 0.018);
   v.noseHeight = Math.max(v.noseHeight, v.mouthHeight + 0.022);

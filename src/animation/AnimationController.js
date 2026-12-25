@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
+import { ClothFlow, applyFlow } from './ClothFlow.js';
 
 const LOOPING = new Set(['idle', 'walk', 'run']);
 const RUN_THRESHOLD = 3.6;
@@ -14,7 +15,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class AnimationController {
   #legYaw = 0;
   #quaternion = new THREE.Quaternion();
-  #tail = { x: 0, v: 0, z: 0 };
+  #flow = new ClothFlow();
 
   constructor(model, character) {
     this.model = model;
@@ -112,22 +113,18 @@ export class AnimationController {
     spine.quaternion.premultiply(this.#quaternion.setFromAxisAngle(UP, -this.#legYaw * counter));
   }
 
-  /** 馬尾與衣襬的簡易彈簧，依區域速度擺動 */
+  /** 馬尾、衣襬與飄帶：依角色自身方向的速度往後飄 */
   #swayCloth(dt) {
     const { velocity, forward } = this.character;
-    const along = velocity.x * forward.x + velocity.z * forward.z;
-    const across = velocity.x * forward.z - velocity.z * forward.x;
-    const goal = clamp(along * 0.13 - velocity.y * 0.06, -0.35, 1.05);
-    const t = this.#tail;
-    const h = Math.min(dt, 1 / 30);
-    t.v += ((goal - t.x) * 130 - t.v * 13) * h;
-    t.x += t.v * h;
-    t.z += (clamp(across * 0.07, -0.4, 0.4) - t.z) * damp(9, dt);
-    const { pony1, pony2, tailL, tailR } = this.model.bones;
-    pony1.rotation.set(t.x * 0.75, 0, -t.z);
-    pony2.rotation.set(t.x * 0.5, 0, -t.z * 0.8);
-    tailL.rotation.set(t.x * 0.8, 0, -t.z + 0.05);
-    tailR.rotation.set(t.x * 0.8, 0, -t.z - 0.05);
+    this.#flow.update(dt, {
+      along: velocity.x * forward.x + velocity.z * forward.z,
+      across: velocity.x * forward.z - velocity.z * forward.x,
+      up: velocity.y,
+    });
+    const b = this.model.bones;
+    applyFlow(this.#flow, [b.pony1, b.pony2], { offset: 0.6 });
+    applyFlow(this.#flow, [b.tailL, b.tailL2, b.tailL3], { splay: 0.05 });
+    applyFlow(this.#flow, [b.tailR, b.tailR2, b.tailR3], { splay: -0.05, offset: 0.9 });
   }
 
   /** 閃避時身體傾斜的方向（供外層套用） */

@@ -15,28 +15,44 @@ PAL = {
     'coat': ('#22332f', '#182522'), 'suit': ('#121b19', '#0e1614'), 'tights': ('#2c423d', '#213430'),
     'green': ('#35b38a', '#238a69'), 'mint': ('#dffaf0', '#a9ead6'), 'boot': ('#2f7a64', '#1f5546'),
     'sole': ('#0c1412', '#0c1412'), 'metal': ('#e4f4ee', '#9fc4b8'), 'glow': ('#7dffd0', '#3fcf9a'),
-    'jade': ('#2b6f5b', '#1d5042'), 'veil': ('#e6fff6', '#63e6b8'),
+    'jade': ('#2b6f5b', '#1d5042'), 'veil': ('#e6fff6', '#63e6b8'), 'neck': ('#e0aaa0', '#ffe0ce'),
 }
 TEX = 512; CELL = 26
-CELLS = {k: (5 + (i % 14) * 36, 12) for i, k in enumerate(PAL)}
+CELLS = {k: (4 + i * 34, 12) for i, k in enumerate(PAL)}
 hexc = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def tooth(i):
+    '''髮束寬度方向的鋸齒，讓色塊邊界像手繪筆觸'''
+    u = abs((i + .5) / CELL - .5) * 2; return .045 * u - .02
+
+
+def tone(k, t, i):
+    '''賽璐璐色塊：每格只有三個平塗色，沒有連續漸層'''
+    a, b = (np.array(hexc(c), float) for c in PAL[k])
+    if k in ('hair', 'hairD'):
+        h = t + tooth(i) * (1 if k == 'hair' else .6)
+        if .325 < h < .325 + (.062 if k == 'hair' else .03): return np.array([240, 255, 250]) if k == 'hair' else a + (b - a) * .95  # 天使光環：硬邊
+        return a + (b - a) * (.12 if h < .16 else .46 if h < .74 else .86)
+    if k == 'veil': return np.array(hexc('#17493d'), float) if i < 3.3 or i > CELL - 4.3 or t > .985 else a + (b - a) * (.1 if t < .3 else .5 if t < .66 else 1)
+    if k == 'neck': return a if t > .3 else b  # 下巴落在脖子上的陰影，直接畫成色塊
+    return a + (b - a) * (.15 if t < .4 else .5 if t < .75 else .85)
+
+
 def veil(t, i):
-    '''披帶透明度：上緣較實、尾端漸透；兩道風紋較亮'''
-    a = 0.6 - 0.24 * t + 0.4 * max(0, 1 - abs(i - 4) / 1.3) + 0.4 * max(0, 1 - abs(i - 21) / 1.3) + 0.16 * max(0, 1 - abs(i - 12.5) / 1.1)
-    return int(255 * min(0.95, a))
+    '''披帶透明度：兩側墨線不透明，三道風紋較亮，其餘平塗半透明'''
+    if i < 3.3 or i > CELL - 4.3: return 240
+    return 205 if min(abs(i - 8), abs(i - 12.5), abs(i - 17)) < .7 else 165 if t < .3 else 140 if t < .66 else 120
 
 
 def paint_texture():
     im = Image.new('RGBA', (TEX, TEX), hexc(PAL['skin'][0]) + (255,)); px = im.load()
     for k, (x0, y0) in CELLS.items():
-        a, b = (np.array(hexc(c), float) for c in PAL[k])
         for j in range(488):
-            t = j / 487; c = a + (b - a) * t
-            if k in ('hair', 'hairD'):  # 天使光環：髮束中段的高光帶
-                c = c + (np.array([236, 255, 249]) - c) * (0.75 if k == 'hair' else 0.35) * max(0, 1 - abs(t - 0.36) / 0.035) ** 0.5
-            for i in range(-5, CELL + 5): px[x0 + i, y0 + j] = tuple(int(v) for v in c) + (veil(t, i) if k == 'veil' else 255,)
+            t = j / 487
+            for i in range(-4, CELL + 4):
+                q = min(CELL - 1, max(0, i)); sub = [(t + dj / 1461, q + di / 3) for dj in (-1, 0, 1) for di in (-1, 0, 1)] if k in ('hair', 'hairD', 'veil') else [(t, q)]  # 斜邊取樣九次，近看不會有階梯
+                c = np.mean([tone(k, *s) for s in sub], axis=0); px[x0 + i, y0 + j] = tuple(int(v) for v in c) + (int(np.mean([veil(*s) for s in sub])) if k == 'veil' else 255,)
     path = os.path.join(OUT, 'lise_albedo.png'); im.save(path, optimize=True); return path
 
 
@@ -143,7 +159,7 @@ HC = np.array([0, 1.555, 0.012])
 
 # ---------- 頸（臉與耳朵由遊戲共用的 Face Generator 產生，見 add_face） ----------
 def build_neck():
-    loft([(1.33, .041, .036, .04), (1.375, .034, .032, .036), (1.42, .034, .034, .036, 0, -.002), (1.47, .04, .04, .04)], 'skin', blend('chest', 'head', 1.39, .04), 12)
+    loft([(1.33, .041, .036, .04), (1.375, .034, .032, .036), (1.42, .034, .034, .036, 0, -.002), (1.47, .04, .04, .04)], 'neck', blend('chest', 'head', 1.39, .04), 12)
 
 
 def on_head(az, el, r):
@@ -167,7 +183,7 @@ def build_hair():
             az = j * 18; fr = max(0, math.cos(math.radians(az))); row.append(on_head(az, max(e, -28 + fr * 74), 1.05))
         rings.append(row[::-1])
     grid(rings[::-1], 'hairD', 'head', lambda t: 0.1)
-    L = lambda pts, w, col='hair', th=0.36, bind='head', **k: strand([on_head(*p) if len(p) == 3 else np.array(p[1:]) for p in pts], w, w * th, outw, col, bind, **k)
+    L = lambda pts, w, col='hair', th=0.36, bind='head', **k: strand([on_head(*p) if len(p) == 3 else np.array(p[1:]) for p in pts], w, w * th, outw, col, bind, across=True, **k)
     # 瀏海：由左側分線往右斜掃，愈往右愈長；尖端帶弧度，避免鋸齒
     # 每束由髮線到髮尖的仰角單調遞減，髮尖停在上眼線之上
     def fringe(root, tip, el, w, h, sweep):
@@ -183,7 +199,7 @@ def build_hair():
     L([(50, 74, 1.07), (62, 40, 1.15), (66, -5, 1.17), ('p', .114, 1.42, .084), ('p', .1, 1.29, .112), ('p', .116, 1.17, .108)], .034, steps=12, bind=chain([('head', 1.60), ('lock1', 1.44), ('lock2', 1.31)]), prof=lambda t: (.5 + .75 * math.sin(t * math.pi * .8)) * (1 - t ** 5) + .015)
     L([(60, 70, 1.07), (76, 34, 1.15), (78, -10, 1.16), ('p', .118, 1.41, .05), ('p', .11, 1.33, .06)], .027, 'hairD', steps=10)
     L([(-52, 74, 1.07), (-64, 40, 1.15), (-66, -8, 1.17), ('p', -.112, 1.43, .072), ('p', -.094, 1.385, .088)], .031, steps=10)
-    L([(-66, 70, 1.07), (-80, 32, 1.15), (-80, -14, 1.16), ('p', -.116, 1.41, .036), ('p', -.1, 1.375, .045)], .027, 'hairD', steps=10)
+    L([(-66, 70, 1.07), (-80, 32, 1.15), (-80, -14, 1.16), ('p', -.116, 1.41, .036), ('p', -.1, 1.375, .045)], .034, 'hairD', steps=10)
     # 後腦：內層深色、外層亮色，髮尾一致順風飄向右後（身分特徵）
     for i in range(7):
         az = 100 + i * 27; L([(az, 66, 1.06), (az, 20, 1.14), (az, -22, 1.17), (az, -50, 1.08)], .046, 'hairD', .3, steps=5)
@@ -197,7 +213,12 @@ def build_hair():
     spiral = [c + np.array([-.006, math.sin(t) * (.008 + t * .0036), math.cos(t) * (.008 + t * .0036)]) for t in np.linspace(0, 8.4, 9)]
     strand(spiral, .0055, .005, (-1, 0, 0), 'metal', 'head', lambda t: 1.1 - t * .6, 16, 5)
     blob(c + [-.005, 0, 0], (.007, .009, .009), 'glow', 'head', 8)
-    for k in (0, 1): strand([c + [0, -.01, -.01], c + [-.018, -.05 - k * .02, -.045 + k * .02], c + [-.022, -.12 - k * .025, -.06 + k * .03]], .013, .0035, (-1, 0, .2), 'mint', 'head', steps=6)
+    for k in (0, 1): strand([c + [0, -.01, -.01], c + [-.034, -.05 - k * .02, -.04 + k * .03], c + [-.036, -.115 - k * .025, -.055 + k * .045]], .013, .0035, (-1, 0, .2), 'mint', 'head', steps=6)
+
+
+def skirt(b, p):
+    '''裙片由上到下交給三節骨，波浪才能從腰部傳到裙尾'''
+    return blend(b + '2', b, .82, .07)(p) if p[1] > .74 else blend(b + '3', b + '2', .7, .06)(p)
 
 
 # ---------- 身體與服裝 ----------
@@ -231,12 +252,12 @@ def build_body():
         pts = [(sx * .098, 1.0, cz * .08), (sx * .155, .925, cz * .135), (sx * .19, .925 - length * .55, cz * .172), (sx * .2, .925 - length, cz * .185)]
         leg = 'thighL' if az < 110 else 'thighR' if az > 250 else None  # 側前方裙片分一半給大腿，抬腿時會讓開
         def w(p, b=b, leg=leg):
-            k = min(1, max(0, (.96 - p[1]) / .12)); m = {'hips': 1 - k}
-            for n, v in ((b, k * (.4 if leg else 1)), (leg, k * .6 if leg else 0)):
-                if n: m[n] = m.get(n, 0) + v
+            k = min(1, max(0, (.96 - p[1]) / .12)); m = {'hips': 1 - k}; own = k * (.4 if leg else 1)
+            for n, v in (skirt(b, p) if b != 'hips' else {b: 1}).items(): m[n] = m.get(n, 0) + v * own
+            if leg: m[leg] = m.get(leg, 0) + k * .6
             return m
         pr = lambda t: .62 + .62 * t - max(0, t - .55) ** 2 * 5.2
-        strand(pts, .066, .0045, (sx, .15, cz), 'coat' if i % 2 else 'jade', w, pr, 7, 6)
+        strand(pts, .066, .0045, (sx, .15, cz), 'coat' if i % 2 else 'jade', w, pr, 8, 6)
         strand([np.array(p) + np.array([sx, 0, cz]) * .004 + [0, -.004, 0] for p in pts[1:]], .008, .005, (sx, .15, cz), 'mint' if i % 2 else 'glow', w, lambda t: 1 - t * .7, 4, 4)
 
 
@@ -297,6 +318,7 @@ VEIL = {'L': [(.05, 1.337, -.076), (.12, 1.24, -.13), (.215, 1.08, -.185), (.30,
 
 
 BONES = [('hips', None, 0, .9, 0), ('spine', 'hips', 0, 1.0, 0), ('chest', 'spine', 0, 1.14, 0), ('neck', 'chest', 0, 1.36, -.005), ('head', 'neck', 0, 1.43, 0), ('pony1', 'head', 0, 1.62, -.11), ('pony2', 'pony1', 0, 1.42, -.2), ('tailL', 'hips', .08, .98, -.05), ('tailR', 'hips', -.08, .98, -.05)]
+BONES += [('tailL2', 'tailL', .1, .82, -.12), ('tailL3', 'tailL2', .12, .66, -.17), ('tailR2', 'tailR', -.1, .82, -.12), ('tailR3', 'tailR2', -.12, .66, -.17)]
 for sd, s in (('L', 1), ('R', -1)):
     BONES += [('arm' + sd, 'chest', .15 * s, 1.31, 0), ('fore' + sd, 'arm' + sd, .17 * s, 1.08, 0), ('hand' + sd, 'fore' + sd, .18 * s, .86, 0), ('thigh' + sd, 'hips', .08 * s, .86, 0), ('shin' + sd, 'thigh' + sd, .085 * s, .48, 0), ('foot' + sd, 'shin' + sd, .085 * s, .09, 0)]
 

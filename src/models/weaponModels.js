@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ellipsoid, strand } from './geometryBuilder.js';
-import { createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
+import { INK, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
 const SIDE = [1, 0, 0]; // 厚度方向：刃面朝左右
 
@@ -35,7 +35,7 @@ function finish(parts) {
   parts.forEach((p) => p.dispose());
   const mesh = new THREE.Mesh(geometry, createToonMaterial({ rimStrength: 0 }));
   mesh.castShadow = true;
-  mesh.add(new THREE.Mesh(geometry, createOutlineMaterial(0x2a1720, 0.004)));
+  mesh.add(new THREE.Mesh(geometry, createOutlineMaterial(0x2a1720, INK.weapon)));
   mesh.position.set(0, -0.045, 0);
   return mesh;
 }
