@@ -22,6 +22,7 @@ export class OnlineMode {
   #status = 'closed';
   #notice = '';
   #searching = false;
+  #resumeSearch = false; // 尋找對手時斷線：重新連上後要自動繼續
 
   /** @param {import('../core/Game.js').Game} game */
   constructor(game) {
@@ -90,6 +91,7 @@ export class OnlineMode {
 
   leave() {
     this.active = false;
+    this.#resumeSearch = false;
     this.#searching = false;
     this.client.close();
     this.#endBattle();
@@ -118,7 +120,10 @@ export class OnlineMode {
       this.#searching = false;
       if (this.active && !this.game.state.is(G.ONLINE)) this.#backToLobby(this.#notice);
     }
-    if (status === 'lost') this.#searching = false;
+    if (status === 'lost') {
+      this.#resumeSearch ||= this.#searching;
+      this.#searching = false;
+    }
     this.#show();
   }
 
@@ -138,6 +143,8 @@ export class OnlineMode {
       case 'welcome':
         if (!m.inRoom && this.room) this.#backToLobby('房間已經關閉');
         if (!m.inRoom) store('sessionStorage', MATCH_KEY, null);
+        if (!m.inRoom && this.#resumeSearch) this.client.send({ t: 'quick' });
+        this.#resumeSearch = false;
         break;
       case 'queue':
         this.#searching = true;

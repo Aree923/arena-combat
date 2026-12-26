@@ -26,7 +26,7 @@ npm run server     # 只啟動伺服器（已有 dist 時）
 同一個 Wi-Fi 的電腦或手機，用瀏覽器開 `http://這台電腦的區網 IP:8787` 就能一起玩（Windows 防火牆要允許 Node.js）。
 流程：真人對戰 → 公開配對，或建立私人房間把 5 碼代碼給朋友 → 各自選角 → 準備 → 開戰 → 一方倒下立即結束。
 
-讓網際網路上的人連進來的方式見 [部署說明](docs/DEPLOY.md)。GitHub Pages 只能放網頁，不能執行伺服器。
+網站 <https://aree923.github.io/arena-combat/> 會連到 Render 上的對戰伺服器（免費方案，閒置後第一次連線要等約一分鐘）。架設與更換伺服器見 [部署說明](docs/DEPLOY.md)。
 
 ## 測試與自動更新
 

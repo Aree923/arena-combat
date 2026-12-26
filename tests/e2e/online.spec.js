@@ -310,6 +310,18 @@ test('連線要求沒有任何回應時，會放棄並自動重試', async ({ br
   flaky.close();
 });
 
+test('尋找對手時斷線，重新連上後會自動繼續配對', async ({ browser }) => {
+  const a = await open(browser, PC, '小甲');
+  await press(a, '公開配對');
+  await expect(a.locator('.searching')).toBeVisible();
+  await a.evaluate(() => window.__arena.online.client.resync());
+  await expect(a.locator('.searching')).toBeHidden();
+  await expect(a.locator('.searching')).toBeVisible();
+  const b = await open(browser, PC, '小乙');
+  await press(b, '公開配對');
+  await expect(a.locator('.seats')).toContainText('小乙');
+});
+
 test('大廳與房間畫面在不同手機解析度都看得到、點得到，沒有超出或互相蓋住', async ({ browser }) => {
   const page = await open(browser, PHONE, '小甲');
   for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820]]) {
