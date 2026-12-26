@@ -169,7 +169,7 @@ test('Q 與 E 可各自施放、各自冷卻；能量不足時右鍵無效', asy
   await expect.poll(async () => {
     if ((await ready()).e) await page.keyboard.press('KeyE');
     return (await ready()).e;
-  }).toBe(false);
+  }, { intervals: [150] }).toBe(false);
   await expect(page.locator('.slot.skill1')).not.toHaveClass(/ready/);
   await expect(page.locator('.slot.skill2')).not.toHaveClass(/ready/);
 });

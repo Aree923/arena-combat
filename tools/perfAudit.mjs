@@ -36,6 +36,7 @@ await page.evaluate(() => {
   const gl = renderer.getContext();
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const paint = g.scene.render.bind(g.scene);
+  g.input.requestLock = () => {}; // 沒有滑鼠鎖定，才不會因為失去鎖定而在量測中途暫停
   const AI = () => g.session.ai.constructor;
   const P = (window.__perf = {
     gpuName: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : 'unknown',
@@ -208,6 +209,7 @@ if (mode === 'fps') {
       const total = r.times.reduce((x, y) => x + y, 0);
       const slow = [...r.times].sort((x, y) => y - x).slice(0, Math.max(1, Math.ceil(r.times.length * 0.01)));
       const row = { 對戰: `${CHARACTER_DATABASE[a].name} vs ${CHARACTER_DATABASE[b].name}`, 平均FPS: +(1000 * r.times.length / total).toFixed(1), 最慢1百分比FPS: +(1000 / (slow.reduce((x, y) => x + y, 0) / slow.length)).toFixed(1), 渲染解析度比例: +r.ratio.toFixed(2), 堆積MB: r.heapMB, 狀態: r.flow };
+      if (r.flow !== 'BATTLE') throw new Error(`量測中途離開戰鬥（${r.flow}），數據無效`);
       result.場景[name].push(row);
       console.log(name, JSON.stringify(row));
     }

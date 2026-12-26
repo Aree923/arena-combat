@@ -95,6 +95,7 @@ npx playwright install chromium   # 第一次執行 E2E 前
 npm run test:e2e                  # 真實瀏覽器測試
 node tools/balance.mjs 12         # 72 名角色的 AI 對戰勝率（每人抽 12 名對手）
 node tools/tune.mjs 12 wind_      # 反覆對戰，建議能力值要調多少（只輸出，不改檔）
+node tools/perfAudit.mjs skills   # 效能稽核：skills 每招面數、scenes 三種場景、fps 即時幀率（加 --gpu 用自己的顯示卡）
 node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性或 own）
 ```
 
@@ -105,7 +106,10 @@ node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性�
 
 - [架構說明](docs/ARCHITECTURE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
-- [72 名角色測試報告（0.13.0，最新）](docs/TEST_REPORT_ROSTER.md)
+- [工程品質報告（CI、角色測試、效能，最新）](docs/QUALITY_REPORT.md)
+- [72 名角色測試矩陣](docs/CHARACTER_TESTS.md)、[真人試玩清單](docs/HUMAN_CHECKLIST.md)
+- [效能稽核與優化方案](docs/PERFORMANCE_AUDIT.md)
+- [72 名角色測試報告（0.13.0）](docs/TEST_REPORT_ROSTER.md)
 - [火屬性全角色測試報告（0.12.0）](docs/TEST_REPORT_FIRE.md)
 - [六名角色建模與場景測試報告（0.11.0）](docs/TEST_REPORT_ART.md)
 - [六名代表角色測試報告](docs/TEST_REPORT_C3.md)

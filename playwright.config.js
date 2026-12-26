@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.js',
   timeout: 360_000,
+  // CI 沒有顯示卡，每秒只有幾幀，遊戲會以慢動作前進；等待狀態改變的上限要用「遊戲來得及反應」來估，不是牆上時鐘的 5 秒
+  expect: { timeout: 20_000 },
   workers: 1, // 軟體渲染很吃 CPU，同一台機器並行會互相拖慢；CI 改用多台機器分片
   fullyParallel: true, // 讓分片以「每個測試」而不是「每個檔案」為單位
   forbidOnly: ci,
