@@ -10,7 +10,7 @@ export default defineConfig({
   fullyParallel: true, // 讓分片以「每個測試」而不是「每個檔案」為單位
   forbidOnly: ci,
   retries: 0, // 不自動重試：偶發失敗也要看得到，不能被當成通過
-  reporter: ci ? [['list'], ['json', { outputFile: 'test-results/e2e.json' }]] : 'list',
+  reporter: ci ? [['list'], ['github'], ['json', { outputFile: 'test-results/e2e.json' }]] : 'list',
   use: {
     actionTimeout: 10_000,
     baseURL: 'http://127.0.0.1:4173',

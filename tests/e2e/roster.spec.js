@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
-import { read, start, watchPage } from './helpers.js';
+import { read, start, tap, watchPage } from './helpers.js';
 
 /**
  * 72 名角色逐一以「瀏覽器自動化送出的鍵盤與滑鼠事件」操作，經過完整的輸入路徑
@@ -8,7 +8,6 @@ import { read, start, watchPage } from './helpers.js';
  * 測試只把雙方血量調高以延長戰鬥，能量與冷卻都照正常規則。
  */
 const RANGE = { sword: 2.2, greatsword: 2.6, daggers: 1.9, axe: 2.4, bow: 7, pistol: 6 };
-const CENTER = [480, 270];
 const roster = Object.values(CHARACTER_DATABASE).sort((a, b) => a.number - b.number);
 
 watchPage(test);
@@ -31,6 +30,7 @@ for (const { id, number, name } of roster) {
       return { combo: player.weapon.attacks.map((a) => a.id), heavy: player.weapon.heavy.id, ...player.config.skills };
     });
     const wanted = [...combo, heavy, 'dodge', skill1, skill2, ultimate];
+    await page.mouse.move(480, 270);
     let step = 0;
     let walking = false;
     await expect.poll(async () => {
@@ -40,12 +40,12 @@ for (const { id, number, name } of roster) {
       const far = s.distance > range;
       if (far !== walking) await page.keyboard[far ? 'down' : 'up']('KeyW');
       walking = far;
-      if (!far) await page.mouse.click(...CENTER);
+      if (!far) await tap(page);
       step += 1;
       const turn = step % 50;
       if (turn === 0 && missing(skill1)) await page.keyboard.press('KeyQ');
       if (turn === 10 && missing(skill2)) await page.keyboard.press('KeyE');
-      if (turn === 20 && missing(ultimate)) await page.mouse.click(...CENTER, { button: 'right' });
+      if (turn === 20 && missing(ultimate)) await tap(page, 'right');
       if (turn === 30 && missing('dodge')) await page.keyboard.press('Space');
       if (turn === 40 && missing(heavy)) {
         await page.mouse.down();

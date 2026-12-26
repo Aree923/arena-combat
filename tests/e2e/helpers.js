@@ -35,3 +35,9 @@ export function watchPage(test) {
 }
 
 export const start = (page) => page.getByRole('button', { name: '開始對戰' }).click();
+
+/**
+ * 點按滑鼠：按下與放開一起送出，不等中間的回應。
+ * 逐一等待時，慢的機器會讓兩個事件相隔超過 0.2 秒，遊戲會正確地把它當成長按（重攻擊）。
+ */
+export const tap = (page, button = 'left') => Promise.all([page.mouse.down({ button }), page.mouse.up({ button })]);

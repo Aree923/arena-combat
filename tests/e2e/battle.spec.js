@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { read, start, watchPage } from './helpers.js';
+import { read, start, tap, watchPage } from './helpers.js';
 
 watchPage(test);
 
@@ -9,8 +9,7 @@ async function fightUntilResult(page) {
     .poll(async () => {
       const s = await read(page);
       if (s.flow === 'BATTLE' && s.distance < 2.4) {
-        await page.mouse.down();
-        await page.mouse.up();
+        await tap(page);
       }
       return s.flow;
     }, { timeout: 270_000, intervals: [60] })
