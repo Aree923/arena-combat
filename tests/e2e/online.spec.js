@@ -15,7 +15,7 @@ const contexts = [];
 test.describe.configure({ timeout: 600_000 });
 const problems = [];
 
-async function open(browser, kind, name, server = SERVER) {
+async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   const context = await browser.newContext(kind);
   contexts.push(context);
   // 測試機沒有顯示卡，兩個瀏覽器同時軟體渲染會慢到每秒不到一幀；只降低渲染解析度，介面與戰鬥都不變
@@ -38,7 +38,7 @@ async function open(browser, kind, name, server = SERVER) {
   if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);
   await press(page, '真人對戰');
   await page.getByLabel('玩家名稱').fill(name);
-  await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled({ timeout: limit });
   return page;
 }
 const press = (page, name) => { const b = page.getByRole('button', { name, exact: true }); return page.phone ? b.tap() : b.click(); };
@@ -234,7 +234,10 @@ test('加入 80±30 毫秒單向延遲（來回約 160 毫秒）仍同步，不�
     const far = connect(8787, '127.0.0.1');
     for (const [from, to] of [[near, far], [far, near]]) {
       const waiting = []; // 依序送出：TCP 不會對調順序
-      const flush = () => { while (waiting[0]?.due <= Date.now()) { const { data } = waiting.shift(); if (to.writable) to.write(data); } };
+      const flush = () => {
+        while (waiting[0]?.due <= Date.now()) { const { data } = waiting.shift(); if (to.writable) to.write(data); }
+        if (waiting.length) setTimeout(flush, waiting[0].due - Date.now() + 1); // 計時器可能提早觸發，沒送完就再排一次
+      };
       from.on('data', (data) => {
         const due = Math.max(waiting.at(-1)?.due ?? 0, Date.now() + 80 + (Math.random() * 60 - 30));
         waiting.push({ due, data });
@@ -291,6 +294,21 @@ for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）
     }
   });
 }
+
+test('連線要求沒有任何回應時，會放棄並自動重試', async ({ browser }) => {
+  let tries = 0;
+  const flaky = createServer((near) => {
+    near.on('error', () => {});
+    if (++tries === 1) return; // 第一次收下連線但永遠不回應，像訊號不良時封包遺失
+    const far = connect(8787, '127.0.0.1');
+    far.on('error', () => near.destroy());
+    near.pipe(far).pipe(near);
+  });
+  await new Promise((r) => flaky.listen(0, '127.0.0.1', r));
+  await open(browser, PC, '小甲', `ws://127.0.0.1:${flaky.address().port}/ws`, 60_000);
+  expect(tries).toBeGreaterThan(1);
+  flaky.close();
+});
 
 test('大廳與房間畫面在不同手機解析度都看得到、點得到，沒有超出或互相蓋住', async ({ browser }) => {
   const page = await open(browser, PHONE, '小甲');

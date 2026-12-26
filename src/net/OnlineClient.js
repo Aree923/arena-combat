@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION, TICK_MESSAGE, decodeTicks, encodeInput } from './prot
 const RETRY_DELAYS = [300, 700, 1500, 2500, 4000]; // 毫秒；之後每 4 秒試一次
 const SILENCE_LIMIT = 7000; // 這麼久沒收到任何訊息就當作斷線
 const PING_EVERY = 1500;
+const CONNECT_LIMIT = 10000; // 連線要求這麼久沒有回應就放棄，重新試一次
 
 /** 同一分頁重新整理後仍是同一人；另開分頁則是另一人 */
 const storage = {
@@ -54,7 +55,9 @@ export class OnlineClient {
     }
     socket.binaryType = 'arraybuffer';
     this.#socket = socket;
+    const giveUp = setTimeout(() => this.#socket === socket && this.#lost(), CONNECT_LIMIT); // 瀏覽器自己要等好幾分鐘才會放棄
     socket.onopen = () => {
+      clearTimeout(giveUp);
       this.#heard = performance.now();
       const token = storage.get(`arena-token:${this.url}`);
       this.send({ t: 'hello', v: PROTOCOL_VERSION, hash: __SIM_HASH__, name: this.name, ...(token && { token }) });
@@ -70,7 +73,10 @@ export class OnlineClient {
       }
       this.#handle(JSON.parse(data));
     };
-    socket.onclose = () => this.#socket === socket && this.#lost();
+    socket.onclose = () => {
+      clearTimeout(giveUp);
+      if (this.#socket === socket) this.#lost();
+    };
   }
 
   #handle(message) {
