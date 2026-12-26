@@ -24,16 +24,26 @@ const BINDINGS = [
   [['Esc'], '暫停並釋放滑鼠'],
 ];
 
+const TOUCH_BINDINGS = [
+  [['左側搖桿'], '移動；推越滿越快'],
+  [['普攻'], '點按接連段；長按蓄力，放開出重攻擊'],
+  [['閃避'], '朝移動方向閃避；被打中時可脫身'],
+  [['技能1', '技能2'], '角色的兩個技能'],
+  [['大招'], '能量滿時可用'],
+  [['滑動空白處'], '暫時轉動鏡頭'],
+  [['選單'], '右上角，暫停或離開'],
+];
+
+const list = (bindings, className) =>
+  el('dl', { class: `keys ${className}` }, ...bindings.flatMap(([keys, text]) => [el('dt', {}, ...keys.map((k) => el('kbd', {}, k))), el('dd', {}, text)]));
+
+/** 鍵盤滑鼠與觸控兩份說明；依目前的操作方式只顯示一份（見 touch.css） */
 export function keyList(limit = BINDINGS.length) {
-  return el(
-    'dl',
-    { class: 'keys' },
-    ...BINDINGS.slice(0, limit).flatMap(([keys, text]) => [
-      el('dt', {}, ...keys.map((k) => el('kbd', {}, k))),
-      el('dd', {}, text),
-    ]),
-  );
+  return el('div', { class: 'key-lists' }, list(BINDINGS.slice(0, limit), 'for-mouse'), list(TOUCH_BINDINGS, 'for-touch'));
 }
+
+/** 按鍵名稱：滑鼠與觸控各有一個說法 */
+export const keyName = (mouse, touch) => el('span', { class: 'key-name' }, el('kbd', { class: 'for-mouse' }, mouse), el('kbd', { class: 'for-touch' }, touch));
 
 export const button = (text, onclick, primary = false) =>
   el('button', { type: 'button', class: primary ? 'btn primary' : 'btn', onclick }, text);

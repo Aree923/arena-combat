@@ -41,7 +41,7 @@ export function createPauseMenu({ onResume, onRestart, onQuit, onSensitivity, on
         button('重新開始', onRestart),
         button('返回主選單', onQuit),
         el('label', {}, '音量', volumeSlider),
-        el('label', {}, '滑鼠靈敏度', slider),
+        el('label', {}, '鏡頭靈敏度', slider),
       ),
       keyList(),
     ),

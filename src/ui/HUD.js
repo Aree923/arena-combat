@@ -6,6 +6,7 @@ import { el, keyList } from './dom.js';
 const NUMBER_POOL = 18;
 const NUMBER_LIFE = 0.75;
 const HINT_DURATION = 14;
+const STATUS_HOLD = 1.1; // 失衡、脫身等短暫狀態在狀態列停留的秒數
 
 function createBar() {
   const ghost = el('i', { class: 'ghost' });
@@ -83,7 +84,13 @@ export class HUD {
   #hintTimer = 0;
   #nextNumber = 0;
 
-  constructor() {
+  #statusTimer = 0;
+
+  /** @param {import('./TouchControls.js').TouchControls} touch */
+  constructor(touch) {
+    this.touch = touch;
+    this.status = el('div', { class: 'status', role: 'status' });
+    this.menuButton = el('button', { type: 'button', class: 'menu-button', tabIndex: -1, 'aria-label': '選單' }, '選單');
     this.enemy = createVitals('enemy');
     this.player = createVitals('player');
     this.dodgeBar = createBar();
@@ -107,13 +114,16 @@ export class HUD {
     this.numbers = Array.from({ length: NUMBER_POOL }, () => ({
       node: el('div', { class: 'number', hidden: true }), life: 0, position: new THREE.Vector3(), drift: 0,
     }));
-    this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.slotRow, this.reticle, this.notice, this.hint);
+    this.root = el('div', { class: 'hud', hidden: true }, ...this.numbers.map((n) => n.node), this.enemy.root, this.player.root, this.status, this.menuButton, this.slotRow, this.reticle, this.notice, this.hint, touch.root);
   }
 
-  bind({ simulation, difficulty }) {
-    const { events, player, enemy } = simulation;
-    this.enemy.name.textContent = `${enemy.config.name}・${enemy.config.title}・${difficulty.name}`;
-    this.player.name.textContent = player.config.name;
+  /** @param {{local:string, foe:string}} [names] 真人對戰的玩家名稱；單人模式不傳 */
+  bind({ simulation, local: player, foe: enemy, difficulty }, names) {
+    const { events } = simulation;
+    this.enemy.name.textContent = names ? `${names.foe}・${enemy.config.name}` : `${enemy.config.name}・${enemy.config.title}・${difficulty.name}`;
+    this.player.name.textContent = names ? `${names.local}・${player.config.name}` : player.config.name;
+    this.#statusTimer = 0;
+    this.connection = '';
     this.resourceName.textContent = RESOURCE_RULES[player.config.element].name;
     this.resourceBar.root.style.setProperty('--fill', `#${player.config.appearance.glow.toString(16).padStart(6, '0')}`);
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
@@ -130,11 +140,30 @@ export class HUD {
     });
     events.on('tick', ({ target, damage }) => this.#showNumber(target, damage, target === player, false, true));
     events.on('burst', ({ character, burst }) => character === player && this.announce(burst.name));
-    events.on('escaped', ({ character }) => this.announce(character === player ? '脫身' : '對手脫身'));
-    events.on('staggered', ({ target }) => this.announce(target === player ? '失去平衡' : '對手失衡'));
+    events.on('escaped', ({ character }) => this.#announceStatus(character === player ? '脫身' : '對手脫身'));
+    events.on('staggered', ({ target }) => this.#announceStatus(target === player ? '失去平衡' : '對手失衡'));
     events.on('evaded', ({ target }) => {
       if (target === player) this.announce('閃避成功，反擊強化');
     });
+  }
+
+  #announceStatus(text) {
+    this.announce(text);
+    this.#setStatus(text);
+    this.#statusTimer = STATUS_HOLD;
+  }
+
+  #setStatus(text) {
+    if (this.status.textContent !== text) this.status.textContent = text;
+  }
+
+  /** 目前戰鬥狀態：連線問題 → 勝負 → 短暫事件 → 對手出招 → 戰鬥中 */
+  #updateStatus(dt, { local, foe }) {
+    if (this.connection) return this.#setStatus(this.connection);
+    if (!foe.isAlive || !local.isAlive) return this.#setStatus('勝負已分');
+    this.#statusTimer -= dt;
+    if (this.#statusTimer > 0) return undefined;
+    return this.#setStatus(this.castName.textContent ? `對手施放 ${this.castName.textContent}` : '戰鬥中');
   }
 
   announce(text) {
@@ -161,8 +190,7 @@ export class HUD {
     return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
   }
 
-  update(dt, { simulation, lockOn, views, camera }) {
-    const { player, enemy } = simulation;
+  update(dt, { local: player, foe: enemy, lockOn, views, camera }) {
     this.enemy.update(enemy);
     this.player.update(player);
     this.dodgeBar.set(Math.round((1 - player.dodgeCooldown / player.dodge.cooldown) * 50) / 50);
@@ -171,6 +199,8 @@ export class HUD {
     this.escapeBar.set(Math.round((1 - player.cooldowns.remaining('escape') / ESCAPE.cooldown) * 50) / 50);
     for (const slot of Object.values(this.slots)) slot.update(player.skills);
     this.#updateCastName(enemy);
+    this.#updateStatus(dt, { local: player, foe: enemy });
+    this.touch.update(player);
     this.dodge.classList.toggle('ready', player.dodgeCooldown <= 0);
     this.#updateReticle(lockOn.target, views, camera);
     this.#updateNumbers(dt, camera);

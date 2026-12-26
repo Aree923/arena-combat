@@ -20,7 +20,8 @@ export class SceneManager {
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
     this.lighting = new Lighting(this.scene);
     this.arena = new Arena(this.scene, this.renderer);
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+    // 手機螢幕密度高但顯示晶片較弱，上限低一些，畫面仍清楚
+    this.maxRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
     this.ratio = this.maxRatio;
     this.adaptive = true;
     window.addEventListener('resize', this.resize);

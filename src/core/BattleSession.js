@@ -12,14 +12,17 @@ import { CharacterView } from '../entities/CharacterView.js';
  * 重新開始＝dispose 後建立新的 session，因此不可能殘留上一場的狀態。
  */
 export class BattleSession {
-  constructor({ scene, input, camera, playerConfig, enemyConfig, difficulty }) {
+  /** @param {{side?:'player'|'enemy'}} options side 為畫面這一側操作的角色；真人對戰的第二位玩家是 enemy */
+  constructor({ scene, input, camera, playerConfig, enemyConfig, difficulty, side = 'player' }) {
     this.difficulty = getDifficulty(difficulty);
-    this.simulation = new BattleSimulation({ playerConfig, enemyConfig });
+    this.simulation = new BattleSimulation({ playerConfig, enemyConfig, viewpoint: side });
     const { events, player, enemy } = this.simulation;
-    this.views = [player, enemy].map((c) => new CharacterView(c, scene));
+    [this.local, this.foe] = side === 'player' ? [player, enemy] : [enemy, player];
+    /** 固定為 [自己, 對手] */
+    this.views = [this.local, this.foe].map((c) => new CharacterView(c, scene));
     this.spacing = new FighterSpacing(...this.views);
     this.vfx = new VFXManager(scene, events, this.views, this.simulation.combat.hazards);
-    this.lockOn = new LockOnSystem(player, () => [enemy]);
+    this.lockOn = new LockOnSystem(this.local, () => [this.foe]);
     this.input = input;
     this.cameraController = camera;
   }

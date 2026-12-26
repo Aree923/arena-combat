@@ -5,7 +5,7 @@ import { DEFAULT_CHOICE, GENDERS } from '../characters/characterFactory.js';
 import { ELEMENTS } from '../elements/elementDefinitions.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { WEAPONS } from '../weapons/weaponDefinitions.js';
-import { button, el } from './dom.js';
+import { button, el, keyName } from './dom.js';
 
 export const RANDOM = 'random';
 
@@ -97,8 +97,8 @@ export class CharacterSelect {
     this.playstyle.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
     this.picker.value = config.id;
     const describe = ({ name, summary }) => (summary ? `${name}：${summary}` : name);
-    const rows = [...['Q', 'E', '右鍵'].map((key, i) => [key, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), ['閃避', config.dodge.name]];
-    if (config.passive) rows.push(['被動', `${config.passive.name}：${config.passive.description}`]);
-    this.skills.replaceChildren(...rows.map(([key, text]) => el('li', {}, el('kbd', {}, key), el('span', {}, text))));
+    const rows = [...[['Q', '技能1'], ['E', '技能2'], ['右鍵', '大招']].map((keys, i) => [keys, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), [['閃避', '閃避'], config.dodge.name]];
+    if (config.passive) rows.push([['被動', '被動'], `${config.passive.name}：${config.passive.description}`]);
+    this.skills.replaceChildren(...rows.map(([keys, text]) => el('li', {}, keyName(...keys), el('span', {}, text))));
   }
 }

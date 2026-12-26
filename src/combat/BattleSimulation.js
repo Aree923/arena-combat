@@ -14,14 +14,19 @@ export const OUTCOME = Object.freeze({ VICTORY: 'victory', DEFEAT: 'defeat' });
  * 可在 Node 中測試，未來也可直接作為伺服器權威模擬使用。
  */
 export class BattleSimulation {
-  /** @param {{playerConfig:object, enemyConfig:object}} options */
-  constructor({ playerConfig, enemyConfig }) {
+  /**
+   * player 與 enemy 只是兩個固定的位置。真人對戰時雙方必須用相同的順序建立，結果才會一致；
+   * viewpoint 指定統計數字以哪一方的角度計算，不影響戰鬥。
+   * @param {{playerConfig:object, enemyConfig:object, viewpoint?:'player'|'enemy'}} options
+   */
+  constructor({ playerConfig, enemyConfig, viewpoint = 'player' }) {
     this.events = new EventBus();
     this.physics = new PhysicsWorld();
     this.combat = new CombatSystem(this.events);
     this.player = new Character({ id: 'player', config: playerConfig, spawn: ARENA.spawns.player, events: this.events });
     this.enemy = new Character({ id: 'enemy', config: enemyConfig, spawn: ARENA.spawns.enemy, events: this.events });
     this.characters = [this.player, this.enemy];
+    this.viewer = this[viewpoint];
     for (const c of this.characters) this.physics.addCharacter(c.id, c.position);
     this.physics.step(); // 建立查詢結構
     this.combat.onTeleport = (c) => this.physics.syncCharacter(c.id, c.position);
@@ -39,19 +44,19 @@ export class BattleSimulation {
   #listen() {
     this.events.on('hit', ({ attacker, damage, attack }) => {
       this.hitStop = HIT_REACTIONS[attack.reaction].hitStop;
-      if (attacker === this.player) {
+      if (attacker === this.viewer) {
         this.report.damageDealt += damage;
         this.report.hits += 1;
       } else this.report.damageTaken += damage;
     });
     this.events.on('tick', ({ attacker, damage }) => {
-      if (attacker === this.player) this.report.damageDealt += damage;
+      if (attacker === this.viewer) this.report.damageDealt += damage;
       else this.report.damageTaken += damage;
     });
     this.events.on('battleEnded', () => this.combat.hazards.clear());
     this.events.on('evaded', ({ target }) => {
       this.hitStop = DODGE.evadePause;
-      if (target === this.player) this.report.evades += 1;
+      if (target === this.viewer) this.report.evades += 1;
     });
   }
 

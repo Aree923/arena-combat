@@ -7,6 +7,7 @@ import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
 import { SceneManager } from '../scene/SceneManager.js';
 import { RANDOM } from '../ui/CharacterSelect.js';
+import { TouchControls } from '../ui/TouchControls.js';
 import { UIManager } from '../ui/UIManager.js';
 import { BattleSession } from './BattleSession.js';
 import { FixedStepAccumulator, GameLoop } from './GameLoop.js';
@@ -31,6 +32,7 @@ export class Game {
     this.scene = new SceneManager(canvas);
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
+    this.touch = new TouchControls(this.input, canvas);
     this.audio = new AudioManager();
     this.accumulator = new FixedStepAccumulator();
     this.loop = new GameLoop((delta) => this.#frame(delta));
@@ -52,7 +54,9 @@ export class Game {
         this.audio.play('ui_click');
       },
       onSensitivity: (value) => (this.input.sensitivity = value),
-    });
+      onMenu: () => this.#onPauseRequest(),
+    }, this.touch);
+    this.#watchInputMethod(ui);
     // 所有按鈕共用點擊音；同時藉由使用者手勢解鎖音效
     ui.addEventListener('click', (e) => {
       if (!e.target.closest('button, label')) return;
@@ -61,9 +65,37 @@ export class Game {
     }, { capture: true });
     this.state.onChange((next) => {
       this.input.setEnabled(next === G.BATTLE);
+      if (next !== G.BATTLE) this.touch.reset();
       if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
       this.ui.show(next);
     });
+  }
+
+  /** 最近用手指就切到觸控版面，用滑鼠或鍵盤就切回來；同一台裝置可隨時互換 */
+  #watchInputMethod(ui) {
+    const use = (touch) => {
+      if (touch === this.input.touch && ui.dataset.input) return;
+      this.input.touch = touch;
+      ui.dataset.input = touch ? 'touch' : 'mouse';
+      if (touch) this.input.releaseLock();
+      else this.touch.reset();
+    };
+    use(window.matchMedia('(pointer: coarse)').matches);
+    window.addEventListener('pointerdown', (e) => use(e.pointerType !== 'mouse'), { capture: true });
+    window.addEventListener('keydown', (e) => ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE'].includes(e.code) && e.target.tagName !== 'INPUT' && use(false), { capture: true });
+    // 手機直拿時會蓋上「請轉橫向」，單人對戰同時暫停
+    window.matchMedia('(orientation: portrait)').addEventListener('change', (e) => e.matches && this.input.touch && this.#onPauseRequest());
+  }
+
+  /** 手機進入戰鬥時盡量全螢幕並鎖定橫向；瀏覽器不支援（例如 iPhone）就維持原樣 */
+  async goLandscape() {
+    if (!this.input.touch) return;
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await window.screen.orientation.lock('landscape');
+    } catch {
+      // 不支援時由「請轉橫向」提示處理
+    }
   }
 
   async init() {
@@ -90,13 +122,13 @@ export class Game {
   openSelect() {
     if (!this.state.change(G.CHARACTER_SELECT)) return;
     this.#createSession();
-    this.ui.select.setCharacter(this.session.simulation.player.config);
+    this.ui.select.setCharacter(this.session.local.config);
   }
 
   #changeChoice(choice) {
     this.choice = choice;
     this.#createSession();
-    this.ui.select.setCharacter(this.session.simulation.player.config);
+    this.ui.select.setCharacter(this.session.local.config);
   }
 
   /** 開戰時才抽選隨機項目；再戰一場會保留同一個對手 */
@@ -117,16 +149,17 @@ export class Game {
   startBattle() {
     if (!this.state.change(G.LOADING)) return;
     this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
+    this.goLandscape();
     this.#createSession();
-    const { simulation } = this.session;
+    const { simulation, local, foe } = this.session;
     simulation.events.on('hit', ({ target, attack }) => {
       const heavy = attack.slot === 'ultimate' ? 2.5 : attack.reaction === 'knockback' ? 2 : 1;
-      this.camera.shake((target === simulation.player ? 0.09 : 0.05) * heavy);
+      this.camera.shake((target === local ? 0.09 : 0.05) * heavy);
     });
     this.ui.hud.bind(this.session);
     this.audio.bind(simulation);
     this.session.start();
-    this.camera.snap(simulation.player.position, simulation.enemy.position);
+    this.camera.snap(local.position, foe.position);
     this.state.change(G.BATTLE);
     this.ui.hud.announce('開戰');
     this.audio.play('battle_start');
@@ -165,7 +198,7 @@ export class Game {
     }
     if (state.is(G.BATTLE)) {
       this.scene.camera.updateMatrixWorld(); // HUD 投影需使用本幀的鏡頭，否則準星會慢一幀
-      this.ui.hud.update(dt, { ...session, simulation: session.simulation, camera: this.scene.camera });
+      this.ui.hud.update(dt, { ...session, camera: this.scene.camera });
     }
     this.scene.render(delta, session.views[0].position);
   }

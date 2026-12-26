@@ -212,9 +212,9 @@ test('介面與操作說明沒有任何防禦字樣，E 標示為技能二', asy
   await start(page);
   await clean();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.dialog .keys')).toContainText('技能二');
+  await expect(page.locator('.dialog .keys.for-mouse')).toContainText('技能二');
   await page.setViewportSize({ width: 1280, height: 720 });
-  const box = await page.locator('.dialog .keys').boundingBox();
+  const box = await page.locator('.dialog .keys.for-mouse').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(720);
 });
 

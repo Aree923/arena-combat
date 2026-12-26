@@ -58,7 +58,7 @@ export class AudioManager {
   }
 
   /** 訂閱一場戰鬥的事件；事件匯流排隨戰鬥一起釋放，不需手動取消 */
-  bind({ events, player }) {
+  bind({ events, viewer: player }) {
     events.on('attackStarted', ({ character, attack }) => {
       const { def } = attack;
       const shot = RANGED_SHOT[character.weapon.id];
