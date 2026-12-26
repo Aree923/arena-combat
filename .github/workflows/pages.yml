@@ -1,6 +1,6 @@
 # 單元測試、建置、瀏覽器測試全部通過後，才會更新 GitHub Pages；任何一項失敗，網站都保持上一版。
 # main 以外（ci/** 分支、Pull Request）只跑測試，不部署。
-name: 測試與更新網站
+name: 驗證失敗時不會部署（暫時）
 
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false # 一片失敗時其他片照跑，才能一次看到所有失敗項目
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2]
     env:
       E2E_USE_DIST: 1
     steps:
@@ -67,7 +67,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: npx playwright test --shard=${{ matrix.shard }}/8
+      - run: npx playwright test gate --shard=${{ matrix.shard }}/2
       - name: 保存結果與失敗截圖
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -77,27 +77,8 @@ jobs:
           retention-days: 14
 
   deploy:
-    name: 更新 GitHub Pages
-    needs: [unit, build, e2e] # 任何一項失敗或取消，這一步就不會執行
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    name: 模擬部署（只印字，不碰網站）
+    needs: [unit, build, e2e]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - run: echo "如果看到這行，代表測試失敗仍然部署"
