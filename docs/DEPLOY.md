@@ -31,6 +31,7 @@ docker build -t arena . && docker run -d --restart unless-stopped -p 8787:8787 a
 | 環境變數 | 用途 |
 |---|---|
 | `PORT` | 連接埠，預設 8787 |
+| `RECONNECT_SECONDS` | 對戰中斷線等多久，預設 30；同一人整場累計上限為三倍 |
 | `ALLOWED_ORIGINS` | 只允許這些網站連線，以逗號分隔；空白表示不限制 |
 
 `/health` 會回傳版本、線上人數與房間數。網頁加上 `?server=網址` 可以臨時指定伺服器。

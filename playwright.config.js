@@ -34,7 +34,7 @@ export default defineConfig({
     {
       // 真正的對戰伺服器，與正式使用的是同一支程式
       command: 'node server/index.js',
-      env: { PORT: '8787' },
+      env: { PORT: '8787', RECONNECT_SECONDS: '150' }, // 慢的測試機重新載入可能超過正式的 30 秒；期限本身由 tests/net 驗證
       url: 'http://127.0.0.1:8787/health',
       reuseExistingServer: !ci,
     },

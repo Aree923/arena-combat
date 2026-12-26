@@ -90,6 +90,9 @@ export async function startServer({ port = 8787, host = '0.0.0.0', rules, origin
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const origins = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const server = await startServer({ port: Number(process.env.PORT ?? 8787), origins });
+  // 對戰中斷線可以等多久；同一人整場累計上限為三倍
+  const seconds = Number(process.env.RECONNECT_SECONDS);
+  const rules = seconds > 0 ? { reconnectSeconds: seconds, reconnectBudget: seconds * 3 } : undefined;
+  const server = await startServer({ port: Number(process.env.PORT ?? 8787), origins, rules });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close().then(() => process.exit(0)));
 }

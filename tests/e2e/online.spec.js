@@ -18,6 +18,17 @@ const problems = [];
 async function open(browser, kind, name, server = SERVER) {
   const context = await browser.newContext(kind);
   contexts.push(context);
+  // 測試機沒有顯示卡，兩個瀏覽器同時軟體渲染會慢到每秒不到一幀；只降低渲染解析度，介面與戰鬥都不變
+  await context.addInitScript(() => {
+    const timer = setInterval(() => {
+      const scene = window.__arena?.scene;
+      if (!scene) return;
+      clearInterval(timer);
+      scene.adaptive = false;
+      scene.ratio = 0.3;
+      scene.resize();
+    }, 10);
+  });
   const page = await context.newPage();
   page.phone = kind === PHONE;
   page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
@@ -115,7 +126,7 @@ test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結�
   await expect(b.locator('.hud .player')).toContainText('小乙');
   await expect(b.locator('.hud .enemy')).toContainText('小甲');
   await Promise.all([record(a), record(b)]);
-  await b.screenshot({ path: 'test-results/online-pc.png' });
+  await b.screenshot({ path: 'test-results/online-pc.png', timeout: 60_000 });
   await Promise.all([hunt(a), flow(b, 'DEFEAT', FIGHT)]);
   await flow(a, 'VICTORY');
   await expect(a.locator('.result')).toContainText('勝利者');
@@ -126,7 +137,7 @@ test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結�
   expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, 0]);
   expect([ea.corrections, eb.corrections]).toEqual([0, 0]);
   await compare(a, b);
-  await a.screenshot({ path: 'test-results/online-result.png' });
+  await a.screenshot({ path: 'test-results/online-result.png', timeout: 60_000 });
   await press(a, '返回大廳');
   await expect(a.getByRole('button', { name: '公開配對' })).toBeEnabled();
   await press(b, '返回大廳');
@@ -141,11 +152,11 @@ test('手機對電腦：公開配對，手機用觸控打贏，雙方同步', as
   await expect(pc.locator('.seats')).toContainText('手機');
   await fight(phone, pc, ['thunder_sword_female', 'earth_axe_male']);
   await Promise.all([record(phone), record(pc)]);
-  await phone.screenshot({ path: 'test-results/online-phone.png' });
+  await phone.screenshot({ path: 'test-results/online-phone.png', timeout: 60_000 });
   await Promise.all([huntTouch(phone), flow(pc, 'DEFEAT', FIGHT)]);
   await flow(phone, 'VICTORY');
   await compare(phone, pc);
-  await phone.screenshot({ path: 'test-results/online-phone-result.png' });
+  await phone.screenshot({ path: 'test-results/online-phone-result.png', timeout: 60_000 });
 });
 
 test('手機對手機：雙方同時移動與攻擊，雙方同步', async ({ browser }) => {
@@ -200,7 +211,7 @@ test('網路中斷幾秒後自動重連，畫面不用重新載入', async ({ br
   await b.evaluate(() => { window.__arena.online.client.resync(); });
   await expect(a.locator('.hud .status')).toContainText(/對手斷線|戰鬥|對戰/);
   const tick = (await view(b)).tick;
-  await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(tick + 60);
+  await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(tick + 200);
   await b.keyboard.press('KeyW', { delay: 500 });
   await compare(a, b);
   expect((await view(b)).flow).toBe('BATTLE');
