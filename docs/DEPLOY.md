@@ -1,0 +1,44 @@
+# 對戰伺服器部署說明
+
+GitHub Pages 只能提供網頁檔案，不能執行伺服器程式，所以真人對戰需要另外一個地方執行 `server/index.js`。
+這支程式同時提供網頁，因此**只部署它一個就能玩**，GitHub Pages 可以繼續當單人版入口。
+
+## 方式一：同一個 Wi-Fi（不用帳號）
+
+1. `npm install`，再執行 `npm run online`。
+2. 用 `ipconfig` 查這台電腦的 IPv4 位址，例如 `192.168.1.20`。
+3. 其他裝置開 `http://192.168.1.20:8787`。
+
+## 方式二：Render（免費方案可用，有新加坡機房）
+
+1. 用 GitHub 帳號登入 Render，選 **New → Blueprint**，選擇 `arena-combat` 儲存庫。設定都在 `render.yaml`。
+2. 建立完成後會得到一個 `https://….onrender.com` 網址，直接把它給朋友就能玩。
+3. 要讓 GitHub Pages 的網站也能連線：到儲存庫的 Settings → Secrets and variables → Actions → **Variables**，新增 `GAME_SERVER_URL`，值填那個網址，再重新執行一次工作流程。
+
+免費方案閒置 15 分鐘會休眠，下一位玩家要等約一分鐘才連得上；每月有使用時數上限。以 Render 官方文件為準：<https://render.com/docs/free>
+
+## 方式三：自己的主機或虛擬機
+
+```bash
+docker build -t arena . && docker run -d --restart unless-stopped -p 8787:8787 arena
+```
+
+沒有 Docker 時：`npm ci && npm run build && npm run server`。
+從 `https://` 的網頁（例如 GitHub Pages）連線時，瀏覽器要求伺服器也要有 HTTPS，需要在前面加反向代理（Nginx、Caddy）與憑證，並轉送 WebSocket。
+
+## 設定
+
+| 環境變數 | 用途 |
+|---|---|
+| `PORT` | 連接埠，預設 8787 |
+| `ALLOWED_ORIGINS` | 只允許這些網站連線，以逗號分隔；空白表示不限制 |
+
+`/health` 會回傳版本、線上人數與房間數。網頁加上 `?server=網址` 可以臨時指定伺服器。
+
+## 更新時
+
+網頁與伺服器的戰鬥程式必須是同一版，不同時會提示重新整理。伺服器更新會中斷進行中的對戰。
+
+## 用量（在開發環境實測）
+
+一場對戰平均占單一 CPU 核心 0.3%（最高 0.5%），待機記憶體約 90 MB，每人下載約 1.7 KB/s（不含封包標頭）。Render 免費方案的實際表現 NOT TESTED。

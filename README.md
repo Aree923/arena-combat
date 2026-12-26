@@ -1,7 +1,7 @@
 # 雲上試煉（arena-combat）
 
 3D 動漫風即時競技場戰鬥遊戲。**72 名角色全部完成**：6 種屬性 × 6 種武器 × 男女，每人都有自己的連段、閃避、兩個技能、大招、被動、造型與武器。名單與打法見 [角色計畫](docs/CHARACTER_PLAN.md)。
-玩家可進入競技場、鎖定敵人、移動、閃避、攻擊，並擊敗會主動進攻的 AI。
+可以單人對戰 AI，也可以和真人一對一；電腦與手機（橫向）都能玩，而且能進同一場。
 
 ## 安裝與啟動
 
@@ -16,6 +16,18 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 
 `dist/` 必須經由 HTTP 伺服器開啟，直接點兩下 `index.html` 不會運作。
 
+## 真人對戰
+
+```bash
+npm run online     # 建置網頁並啟動對戰伺服器，預設 http://localhost:8787
+npm run server     # 只啟動伺服器（已有 dist 時）
+```
+
+同一個 Wi-Fi 的電腦或手機，用瀏覽器開 `http://這台電腦的區網 IP:8787` 就能一起玩（Windows 防火牆要允許 Node.js）。
+流程：真人對戰 → 公開配對，或建立私人房間把 5 碼代碼給朋友 → 各自選角 → 準備 → 開戰 → 一方倒下立即結束。
+
+讓網際網路上的人連進來的方式見 [部署說明](docs/DEPLOY.md)。GitHub Pages 只能放網頁，不能執行伺服器。
+
 ## 測試與自動更新
 
 `.github/workflows/pages.yml` 的流程：
@@ -25,6 +37,8 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 | 單元與整合測試 | `npm test` | 推送到 `main` 或 `ci/**` 分支、Pull Request、手動執行 |
 | 建置 | `npm run build`，產生唯一一份 `dist` | 同上 |
 | 瀏覽器測試 1/8～8/8 | 安裝 Chromium 與系統函式庫，用上一步的 `dist` 跑 Playwright，分到 8 台機器 | 建置成功後 |
+| 不同瀏覽器對戰 | Chrome 對 Firefox、Chrome 對 WebKit（Safari 的核心），連到真正的對戰伺服器 | 同上 |
+| 對戰伺服器映像 | 建置 `Dockerfile`、啟動並確認可連線 | 同時進行 |
 | 更新 GitHub Pages | 把**測過的同一份** `dist` 放上網站 | 只有 `main`，且以上全部成功 |
 
 - 任何一項失敗或取消，都不會部署，網站保持上一版。瀏覽器測試不自動重試，偶發失敗也算失敗。
@@ -32,7 +46,7 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 - 要先試改動，推到 `ci/` 開頭的分支：會跑完整測試，但不會更新網站。
 - 第一次使用要到儲存庫的 Settings → Pages，把 Source 設為 **GitHub Actions**。
 
-## 操作
+## 操作（電腦）
 
 | 按鍵 | 功能 |
 |---|---|
@@ -48,6 +62,20 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 | Tab | 鎖定／解除鎖定 |
 | 滑鼠移動 | 鏡頭 |
 | Esc | 暫停並釋放滑鼠 |
+
+### 手機（橫向）
+
+| 位置 | 功能 |
+|---|---|
+| 左下搖桿 | 移動；可一邊移動一邊按右側按鈕 |
+| 普攻 | 點按為普通攻擊，長按為重攻擊 |
+| 技能1、技能2 | 主動技能，按鈕上顯示剩餘冷卻 |
+| 大招 | 顯示能量百分比，滿 100% 才能按 |
+| 閃避 | 與電腦版相同，被打中時為脫身 |
+| 右半邊空白處拖曳 | 轉動鏡頭 |
+| 右上角選單 | 單人模式會暫停；真人對戰不會暫停 |
+
+用手指就顯示觸控版面，用滑鼠或鍵盤就切回電腦版面。兩者走同一套戰鬥規則，數值沒有差別。
 
 血條下方的黃條是韌性：被打到歸零會失衡，1.3 秒無法行動；2.5 秒沒受擊會開始回復。
 
@@ -104,9 +132,10 @@ node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性�
 
 ## 文件
 
-- [架構說明](docs/ARCHITECTURE.md)
+- [架構說明](docs/ARCHITECTURE.md)、[對戰伺服器部署說明](docs/DEPLOY.md)
+- [手機操作與真人對戰測試報告（0.14.0，最新）](docs/TEST_REPORT_ONLINE.md)
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
-- [工程品質報告（CI、角色測試、效能，最新）](docs/QUALITY_REPORT.md)
+- [工程品質報告（CI、角色測試、效能）](docs/QUALITY_REPORT.md)
 - [72 名角色測試矩陣](docs/CHARACTER_TESTS.md)、[真人試玩清單](docs/HUMAN_CHECKLIST.md)
 - [效能稽核與優化方案](docs/PERFORMANCE_AUDIT.md)
 - [72 名角色測試報告（0.13.0）](docs/TEST_REPORT_ROSTER.md)
