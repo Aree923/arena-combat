@@ -38,8 +38,8 @@ const flow = (page, wanted, timeout = 60_000) => expect.poll(async () => (await 
 
 async function privateRoom(a, b) {
   await press(a, '建立私人房間');
-  const code = (await a.locator('.room-code').textContent()).trim();
-  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  await expect(a.locator('.room-code')).toHaveText(/^[A-Z2-9]{5}$/); // 代碼由伺服器給，要等它回來
+  const code = await a.locator('.room-code').textContent();
   await b.getByPlaceholder('房間代碼').fill(code.toLowerCase());
   await press(b, '加入');
   await expect(a.locator('.seats li')).toHaveCount(2);
@@ -253,7 +253,7 @@ test('加入 80±30 毫秒單向延遲（來回約 160 毫秒）仍同步，不�
 for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）', webkit]]) {
   test(`不同瀏覽器：Chrome 對 ${label}`, async ({ browser }) => {
     test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
-    const other = await engine.launch(engine === firefox ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+    const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { firefoxUserPrefs: { 'webgl.force-enabled': true } }) }) /* 設定檔裡的參數是給 Chrome 的 */;
     try {
       const [a, b] = [await open(browser, PC, 'Chrome'), await open(other, PC, '另一種')];
       await privateRoom(a, b);

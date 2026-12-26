@@ -52,11 +52,19 @@ test('AI 會主動接近並擊敗不動的玩家', async ({ page }) => {
 
 test('移動、空白鍵閃避、切換鎖定', async ({ page }) => {
   await start(page);
+  // 這裡只測操作：停用 AI，避免慢的機器上玩家在閃避前先被打中；並逐步記下狀態，短暫的閃避不會因取樣太慢而漏看
+  await page.evaluate(() => {
+    const { simulation } = window.__arena.session;
+    simulation.controllers.splice(1);
+    window.__states = new Set();
+    const step = simulation.step.bind(simulation);
+    simulation.step = (dt) => { step(dt); window.__states.add(simulation.player.state.current); };
+  });
   const before = await read(page);
   await page.keyboard.down('KeyD');
   await expect.poll(async () => Math.abs((await read(page)).player.x - before.player.x)).toBeGreaterThan(1);
   await page.keyboard.press('Space');
-  await expect.poll(async () => (await read(page)).player.state, { intervals: [20] }).toBe('Dodging');
+  await expect.poll(() => page.evaluate(() => window.__states.has('Dodging'))).toBe(true);
   await page.keyboard.up('KeyD');
   await expect.poll(async () => (await read(page)).player.state, { intervals: [30] }).toBe('Idle');
   await page.keyboard.press('Tab');
@@ -268,7 +276,7 @@ test('音效：每個配方都真的發出聲音且不破音；音量可調並�
   expect(report.count).toBeGreaterThan(30);
   await start(page);
   await page.keyboard.press('Escape');
-  await page.getByLabel('音量').fill('0.25');
+  await page.locator('#volume').fill('0.25');
   expect(await page.evaluate(() => window.__arena.audio.volume)).toBe(0.25);
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.__arena?.audio.volume)).toBe(0.25);

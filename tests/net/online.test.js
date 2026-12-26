@@ -147,6 +147,14 @@ describe('房間與配對', () => {
   });
 });
 
+it('網頁與狀態：HEAD 與 GET 都正常，不能讀到 dist 以外的檔案', async () => {
+  await boot();
+  const at = (path, method = 'GET') => fetch(`http://127.0.0.1:${server.port}${path}`, { method });
+  expect(await (await at('/health')).json()).toMatchObject({ ok: true, version: HASH });
+  for (const path of ['/../package.json', '/%2e%2e/package.json', '/..%2fserver/index.js', '/assets/', '/%']) expect((await at(path)).status).toBeGreaterThanOrEqual(400);
+  expect((await at('/health', 'HEAD')).status).toBe(200);
+});
+
 describe('對戰', () => {
   it('打到一方死亡立即結束；雙方收到一致的結果；雙方重現的戰鬥每一次同步都和伺服器相同', async () => {
     await boot();

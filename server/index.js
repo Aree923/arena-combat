@@ -31,13 +31,14 @@ export async function startServer({ port = 8787, host = '0.0.0.0', rules, origin
       return;
     }
     const file = join(DIST, normalize(path === '/' ? '/index.html' : path));
-    if (req.method !== 'GET' || !file.startsWith(DIST.endsWith(sep) ? DIST : DIST + sep) || !existsSync(file) || !statSync(file).isFile()) {
+    if (!['GET', 'HEAD'].includes(req.method) || !file.startsWith(DIST.endsWith(sep) ? DIST : DIST + sep) || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       res.end('找不到');
       return;
     }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
-    createReadStream(file).pipe(res);
+    if (req.method === 'HEAD') res.end();
+    else createReadStream(file).pipe(res);
   });
 
   const wss = new WebSocketServer({

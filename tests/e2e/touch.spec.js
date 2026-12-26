@@ -146,6 +146,7 @@ test('選單按鈕暫停；轉成直向會提示並暫停；切到背景會暫�
   await page.getByRole('button', { name: '繼續戰鬥' }).tap();
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
   await expect(page.locator('.rotate')).toBeHidden();
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()); // 全螢幕時不能模擬轉向
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await read(page)).flow).toBe('PAUSED');
 });
