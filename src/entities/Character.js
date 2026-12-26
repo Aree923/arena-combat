@@ -9,6 +9,7 @@ import { clamp, turnTowards, yawOf } from '../core/math.js';
 import { SKILL_SLOTS, SkillManager } from '../skills/SkillManager.js';
 import { StatusEffects } from '../combat/StatusEffectSystem.js';
 import { getWeapon } from '../weapons/weaponDefinitions.js';
+import { cos, exp, hypot, sin } from '../core/exactMath.js';
 
 /**
  * 控制器每步寫入的指令。玩家與 AI 使用完全相同的格式與規則。
@@ -88,7 +89,7 @@ export class Character {
   }
 
   get forward() {
-    return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+    return { x: sin(this.yaw), z: cos(this.yaw) };
   }
 
   get canAct() {
@@ -224,7 +225,7 @@ export class Character {
     this.attack = null;
     this.#resetCombo();
     const { moveX, moveZ } = this.command;
-    const length = Math.hypot(moveX, moveZ);
+    const length = hypot(moveX, moveZ);
     const forward = this.forward;
     // 沒有方向輸入時向後閃避
     this.dodgeDirection =
@@ -257,7 +258,7 @@ export class Character {
     }
 
     if (state.is(C.IDLE, C.MOVING)) {
-      const wantsMove = Math.hypot(this.command.moveX, this.command.moveZ) > 0.01;
+      const wantsMove = hypot(this.command.moveX, this.command.moveZ) > 0.01;
       if (wantsMove && state.is(C.IDLE)) state.change(C.MOVING);
       else if (!wantsMove && state.is(C.MOVING)) state.change(C.IDLE);
     }
@@ -271,7 +272,7 @@ export class Character {
           (this.attack.def.steerActive && this.attack.phase === ATTACK_PHASE.ACTIVE)));
     if (!steering) return;
     let target = command.faceYaw;
-    if (target === null && Math.hypot(command.moveX, command.moveZ) > 0.01) {
+    if (target === null && hypot(command.moveX, command.moveZ) > 0.01) {
       target = yawOf(command.moveX, command.moveZ);
     }
     if (target !== null) this.yaw = turnTowards(this.yaw, target, MOVEMENT.turnSpeed * dt);
@@ -288,7 +289,7 @@ export class Character {
       return;
     }
     if (state.is(C.HIT, C.STUNNED, C.DEFEATED)) {
-      const keep = Math.exp(-HIT_REACTIONS[this.reaction].damping * dt);
+      const keep = exp(-HIT_REACTIONS[this.reaction].damping * dt);
       velocity.x *= keep;
       velocity.z *= keep;
       return;
@@ -317,7 +318,7 @@ export class Character {
 
   #accelerate(dt, factor) {
     const { command, velocity } = this;
-    const length = Math.hypot(command.moveX, command.moveZ);
+    const length = hypot(command.moveX, command.moveZ);
     const scale = length > 1 ? 1 / length : 1; // 斜向移動不會比較快
     const speed = this.stats.moveSpeed * this.status.speedScale * factor;
     const goalX = command.moveX * scale * speed;
@@ -325,7 +326,7 @@ export class Character {
     const rate = length > 0.01 ? MOVEMENT.groundAccel : MOVEMENT.groundDecel;
     const dx = goalX - velocity.x;
     const dz = goalZ - velocity.z;
-    const gap = Math.hypot(dx, dz);
+    const gap = hypot(dx, dz);
     const change = Math.min(gap, rate * dt);
     if (gap > 1e-6) {
       velocity.x += (dx / gap) * change;

@@ -1,5 +1,6 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { clamp, wrapAngle, yawOf } from '../core/math.js';
+import { asin, hypot } from '../core/exactMath.js';
 
 /**
  * 近戰揮砍對直立膠囊體的重疊判定。
@@ -21,11 +22,11 @@ export function meleeArcHits(origin, yaw, attack, target, body, sweep = 1) {
 
   const dx = target.x - origin.x;
   const dz = target.z - origin.z;
-  const distance = Math.hypot(dx, dz);
+  const distance = hypot(dx, dz);
   if (distance > attack.range + body.radius) return false;
   if (distance <= body.radius) return sweep > 0; // 幾乎重疊，方向無意義
 
-  const angularPadding = Math.asin(Math.min(1, body.radius / distance));
+  const angularPadding = asin(Math.min(1, body.radius / distance));
   const offset = wrapAngle(yawOf(dx, dz) - yaw); // 負值為攻擊者右側
   if (attack.swing === SWING.OVERHEAD) return sweep >= 0.5 && Math.abs(offset) <= attack.arc / 2 + angularPadding;
   if (attack.swing === SWING.THRUST) return sweep > 0 && Math.abs(offset) <= attack.arc / 2 + angularPadding;

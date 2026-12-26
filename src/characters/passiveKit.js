@@ -1,11 +1,12 @@
 import { SKILLS } from '../skills/skillDefinitions.js';
+import { hypot } from '../core/exactMath.js';
 
 /** 被動共用的判斷與動作。介面說明見 passives.js */
 export const isBasic = (def) => !def.slot;
 export const isFinisher = (owner, def) => def === owner.weapon.attacks.at(-1);
 /** 重攻擊與連段終結技 */
 export const isWeighty = (owner, def) => !!def.heavy || isFinisher(owner, def);
-export const isMoving = (c, speed = 2) => Math.hypot(c.velocity.x, c.velocity.z) > speed;
+export const isMoving = (c, speed = 2) => hypot(c.velocity.x, c.velocity.z) > speed;
 /** 普攻、技能本體；不含衍生打擊 */
 export const isDirect = (def) => !def.derived;
 

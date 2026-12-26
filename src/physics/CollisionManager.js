@@ -1,11 +1,12 @@
 import { ARENA, PHYSICS } from '../config/gameConfig.js';
 import { horizontalDistance } from '../core/math.js';
+import { hypot } from '../core/exactMath.js';
 
 const ITERATIONS = 8;
 
 /** 圍牆碰撞之外的最後防線：任何情況都不允許離開有效區域 */
 export function clampToArena(position) {
-  const distance = Math.hypot(position.x, position.z);
+  const distance = hypot(position.x, position.z);
   if (distance > ARENA.radius) {
     position.x *= ARENA.radius / distance;
     position.z *= ARENA.radius / distance;

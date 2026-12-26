@@ -1,6 +1,7 @@
 import { ARENA } from '../config/gameConfig.js';
 import { clamp, horizontalDistance, turnTowards, yawOf } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
+import { cos, hypot, sin } from '../core/exactMath.js';
 
 const STRIKE_LOCK = 0.3;
 
@@ -11,7 +12,7 @@ const STRIKE_LOCK = 0.3;
 function convergingTurnRate({ def, angle }, distance) {
   const { turnRate, speed } = def.projectile;
   if (Math.abs(angle) < 0.3) return turnRate;
-  const needed = (2.5 * speed * Math.sin(Math.abs(angle))) / Math.max(distance, 0.5);
+  const needed = (2.5 * speed * sin(Math.abs(angle))) / Math.max(distance, 0.5);
   return clamp(needed, turnRate, turnRate * 4);
 }
 
@@ -28,8 +29,8 @@ export class HazardSystem {
   /** @param {number} [angle] 相對面向的偏角，用於扇形射擊 */
   spawnProjectile(owner, def, angle = 0) {
     const yaw = owner.yaw + angle;
-    const x = Math.sin(yaw);
-    const z = Math.cos(yaw);
+    const x = sin(yaw);
+    const z = cos(yaw);
     const d = def.projectile.spawnDistance;
     this.projectiles.push({
       id: this.#nextId++, owner, def, yaw, angle, turnRate: null, direction: { x, z }, travelled: 0, returning: false,
@@ -73,17 +74,17 @@ export class HazardSystem {
     if (!turnRate || !target || p.returning) return;
     const dx = target.position.x - p.position.x;
     const dz = target.position.z - p.position.z;
-    p.turnRate ??= convergingTurnRate(p, Math.hypot(dx, dz));
+    p.turnRate ??= convergingTurnRate(p, hypot(dx, dz));
     if (dx * p.direction.x + dz * p.direction.z <= 0) return;
     p.yaw = turnTowards(p.yaw, yawOf(dx, dz), p.turnRate * dt);
-    p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+    p.direction = { x: sin(p.yaw), z: cos(p.yaw) };
   }
 
   /** 飛回型投射物：到達最遠處或場地邊緣後折返，回程可再命中一次 */
   #turnBack(p) {
     const { returns, range } = p.def.projectile;
     if (!returns) return;
-    const edge = Math.hypot(p.position.x, p.position.z) > ARENA.radius - 0.2;
+    const edge = hypot(p.position.x, p.position.z) > ARENA.radius - 0.2;
     if (!p.returning && (p.travelled >= range || edge)) {
       p.returning = true;
       p.travelled = 0;
@@ -94,8 +95,8 @@ export class HazardSystem {
     const dx = p.owner.position.x - p.position.x;
     const dz = p.owner.position.z - p.position.z;
     p.yaw = yawOf(dx, dz);
-    p.direction = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
-    p.caught = Math.hypot(dx, dz) < 0.7;
+    p.direction = { x: sin(p.yaw), z: cos(p.yaw) };
+    p.caught = hypot(dx, dz) < 0.7;
   }
 
   /** 投射物沿路留下區域 */
@@ -103,7 +104,7 @@ export class HazardSystem {
     const { trail } = p.def.projectile;
     if (!trail) return;
     p.sinceTrail = (p.sinceTrail ?? 0) + step;
-    if (p.sinceTrail < trail.spacing || Math.hypot(p.position.x, p.position.z) > ARENA.radius) return;
+    if (p.sinceTrail < trail.spacing || hypot(p.position.x, p.position.z) > ARENA.radius) return;
     p.sinceTrail = 0;
     this.spawnZone(p.owner, SKILLS[trail.skill], p.position);
   }
@@ -126,7 +127,7 @@ export class HazardSystem {
     }
     this.projectiles = this.projectiles.filter(
       (p) => !p.caught && (p.def.projectile.pierce || p.hitIds.size === 0) && (p.travelled < p.def.projectile.range || (p.def.projectile.returns && (!p.returning || p.travelled < p.def.projectile.range * 2)))
-        && Math.hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
+        && hypot(p.position.x, p.position.z) < ARENA.radius + 0.5,
     );
     for (const z of this.zones) {
       if (z.def.zone.attach) Object.assign(z.position, { x: z.owner.position.x, z: z.owner.position.z });

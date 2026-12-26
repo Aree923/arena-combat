@@ -6,11 +6,12 @@ import { COMBAT_STATE } from './CombatState.js';
 import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
 import { meleeArcHits } from './HitDetection.js';
+import { atan2, hypot } from '../core/exactMath.js';
 
 /** 預判落點：依目標目前的移動方向往前推；以跑速為上限，不會被閃避的瞬間高速騙走 */
 function leadPoint(target, { lead = 0, delay }) {
   const { velocity, position, stats } = target;
-  const speed = Math.hypot(velocity.x, velocity.z);
+  const speed = hypot(velocity.x, velocity.z);
   if (!lead || speed < 0.1) return position;
   const scale = lead * delay * Math.min(1, stats.moveSpeed / speed);
   return { x: position.x + velocity.x * scale, z: position.z + velocity.z * scale };
@@ -116,7 +117,7 @@ export class CombatSystem {
     clampToArena(position);
     separateCharacters(attacker, target); // 目標貼牆時身後沒有空間，落地當下就要分開
     Object.assign(attacker.previousPosition, position); // 畫面不做內插，避免看起來像滑行
-    attacker.yaw = attacker.previousYaw = Math.atan2(target.position.x - position.x, target.position.z - position.z);
+    attacker.yaw = attacker.previousYaw = atan2(target.position.x - position.x, target.position.z - position.z);
     this.onTeleport?.(attacker);
   }
 

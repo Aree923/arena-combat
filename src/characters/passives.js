@@ -3,6 +3,7 @@ import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { FIRE_PASSIVES } from './firePassives.js';
 import { ROSTER_PASSIVES } from './rosterPassives.js';
+import { hypot } from '../core/exactMath.js';
 
 const CHAIN_WINDOW = 2.5; // 秒；超過就重新計算連續命中
 
@@ -156,7 +157,7 @@ export class PassiveSystem {
   update(dt) {
     for (const { owner, foe, rules, passive } of this.entries) {
       if (!owner.isAlive) continue;
-      if (rules.move) owner.resource.gain(rules.move * dt * Math.min(1, Math.hypot(owner.velocity.x, owner.velocity.z) / 5));
+      if (rules.move) owner.resource.gain(rules.move * dt * Math.min(1, hypot(owner.velocity.x, owner.velocity.z) / 5));
       passive.update?.({ owner, foe, hazards: this.hazards, dt });
     }
   }

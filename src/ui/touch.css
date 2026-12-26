@@ -107,7 +107,9 @@ kbd, .key-name { white-space: nowrap; flex: none; }
   .select .panel { width: 46vw; margin: 0; padding: 12px 0 12px calc(16px + var(--safe-l)); align-content: start; overflow-y: auto; max-height: 100%; }
   .select .details { width: 36vw; margin: 0; padding: 10px calc(14px + var(--safe-r)) 0 0; align-content: start; overflow-y: auto; max-height: 100%; }
   .select .details h2 { font-size: 24px; }
-  .select .actions { position: sticky; bottom: 0; padding: 6px 0 10px; margin: 0; grid-template-columns: 1fr auto; background: linear-gradient(transparent, rgb(38 22 31 / 0.9) 30%); }
+  .select .actions { position: sticky; bottom: 0; padding: 6px 0 10px; margin: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: linear-gradient(transparent, rgb(38 22 31 / 0.9) 30%); }
+  .select .actions .btn { padding-inline: clamp(8px, 1.6vw, 20px); font-size: clamp(13px, 2.4vw, 16px); white-space: nowrap; }
+  .select .details { grid-template-columns: minmax(0, 1fr); }
   .select .choice label span { min-width: 62px; min-height: 38px; font-size: 14px; }
   .rival select { min-height: 40px; }
   .dialog { padding: 12px calc(20px + var(--safe-l)); align-items: flex-start; }

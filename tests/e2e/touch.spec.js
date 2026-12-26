@@ -46,8 +46,11 @@ test('搖桿：上下左右與斜向都照方向移動；手指滑出搖桿仍�
   await expect.poll(async () => (await read(page)).player.state).toBe('Moving');
   await fingers.up(1);
   await expect.poll(async () => (await read(page)).player.state).toBe('Idle');
+  // 放開後有極短的減速；用遊戲時間而不是牆上時鐘判斷，慢的機器才量得準
+  const released = (await read(page)).elapsed;
+  await expect.poll(async () => (await read(page)).elapsed).toBeGreaterThan(released + 0.3);
   const a = await read(page);
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await read(page)).elapsed).toBeGreaterThan(a.elapsed + 0.5);
   const b = await read(page);
   expect(Math.hypot(b.player.x - a.player.x, b.player.z - a.player.z)).toBeLessThan(0.05);
   await page.waitForTimeout(300);

@@ -1,3 +1,4 @@
+import { atan2, exp, hypot } from './exactMath.js';
 export const TAU = Math.PI * 2;
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -20,12 +21,12 @@ export function turnTowards(current, target, maxDelta) {
 }
 
 /** 與影格率無關的指數平滑係數 */
-export const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+export const damp = (rate, dt) => 1 - exp(-rate * dt);
 
 /** 水平方向角：yaw=0 面向 +Z */
-export const yawOf = (x, z) => Math.atan2(x, z);
+export const yawOf = (x, z) => atan2(x, z);
 
-export const horizontalDistance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+export const horizontalDistance = (a, b) => hypot(b.x - a.x, b.z - a.z);
 
 /** 可重現的亂數（mulberry32），供 AI 與測試使用 */
 export function createRng(seed) {

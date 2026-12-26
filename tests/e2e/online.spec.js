@@ -22,7 +22,9 @@ async function open(browser, kind, name, server = SERVER) {
   page.phone = kind === PHONE;
   page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
   await page.goto(`/?debug&server=${server}`);
-  await expect(page.getByRole('button', { name: '真人對戰' })).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
+  const failed = page.locator('.screen.error');
+  await expect(page.getByRole('button', { name: '真人對戰' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
+  if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);
   await press(page, '真人對戰');
   await page.getByLabel('玩家名稱').fill(name);
   await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled();
@@ -207,7 +209,7 @@ test('網路中斷幾秒後自動重連，畫面不用重新載入', async ({ br
 test('房間已滿時第三人不能加入，也看得到原因', async ({ browser }) => {
   const [a, b] = [await open(browser, PC, '小甲'), await open(browser, PC, '小乙')];
   const code = await privateRoom(a, b);
-  await b.context().close(); // 斷線的座位會保留一段時間，仍算滿員
+  await Promise.all([a, b].map((p) => p.evaluate(() => window.__arena.loop.stop()))); // 這兩頁不必再畫，讓第三頁載入得完
   const c = await open(browser, PC, '小丙');
   await c.getByPlaceholder('房間代碼').fill(code);
   await press(c, '加入');
@@ -249,11 +251,11 @@ test('加入 80±30 毫秒單向延遲（來回約 160 毫秒）仍同步，不�
   relay.close();
 });
 
-/** 不同核心的浮點函式可能有極小差異：以伺服器為準修正後，兩邊的 HP 必須相同、位置差距不能看得出來 */
+/** Firefox 在無畫面模式下常沒有 WebGL，有虛擬螢幕（DISPLAY）時改用一般視窗 */
 for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）', webkit]]) {
   test(`不同瀏覽器：Chrome 對 ${label}`, async ({ browser }) => {
     test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
-    const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { firefoxUserPrefs: { 'webgl.force-enabled': true } }) }) /* 設定檔裡的參數是給 Chrome 的 */;
+    const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true } }) }) /* 設定檔裡的參數是給 Chrome 的 */;
     try {
       const [a, b] = [await open(browser, PC, 'Chrome'), await open(other, PC, '另一種')];
       await privateRoom(a, b);
@@ -269,7 +271,8 @@ for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）
       for (const t of shared) for (const i of [0, 1]) worst = Math.max(worst, Math.hypot(x[t][i][0] - y[t][i][0], x[t][i][1] - y[t][i][1]));
       const { corrections } = await view(b);
       console.log(`${label}：比對 ${shared.length} 個時刻，位置最大差距 ${worst.toFixed(4)} 公尺，修正 ${corrections} 個數值`);
-      expect(worst).toBeLessThan(0.3);
+      expect(worst).toBe(0); // 模擬只用各核心結果一致的運算，所以連最後一位小數都相同
+      expect(corrections).toBe(0);
       const [ea, eb] = [await view(a), await view(b)];
       expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, ea.right.hp]);
     } finally {
@@ -282,6 +285,7 @@ test('大廳與房間畫面在不同手機解析度都看得到、點得到，�
   const page = await open(browser, PHONE, '小甲');
   for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820]]) {
     await page.setViewportSize({ width, height });
+    await page.addStyleTag({ content: '#ui { letter-spacing: 0.06em; }' }); // 模擬字比較寬的手機字型
     const inside = async (locator) => {
       const box = await locator.boundingBox();
       expect(box, `${width}x${height}`).not.toBeNull();

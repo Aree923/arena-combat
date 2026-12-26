@@ -1,4 +1,5 @@
 import { horizontalDistance, yawOf } from '../core/math.js';
+import * as exact from '../core/exactMath.js';
 
 const HOLD = 0.2; // 左鍵按住超過這個時間就視為重攻擊；較短的點按仍是普攻
 const BUFFER = 0.18; // 指令預輸入時間：在後搖末段按下攻擊也會被接受
@@ -32,8 +33,8 @@ export class PlayerController {
     const target = lockOn.target;
     this.#updateForward(target);
     const axis = input.axis(); // x: 右為正, y: 前為正
-    const sin = Math.sin(this.#forwardYaw);
-    const cos = Math.cos(this.#forwardYaw);
+    const sin = exact.sin(this.#forwardYaw);
+    const cos = exact.cos(this.#forwardYaw);
     const { command } = character;
     // forward=(sin,cos)，right=(-cos,sin)
     command.moveX = sin * axis.y - cos * axis.x;

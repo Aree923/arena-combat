@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { ARENA, PHYSICS, TIME } from '../config/gameConfig.js';
 import { clampToArena } from './CollisionManager.js';
+import { cos, sin, tan } from '../core/exactMath.js';
 
 // 碰撞群組：高 16 位元為所屬群組，低 16 位元為可碰撞的群組
 const GROUP_ENVIRONMENT = 0x0001;
@@ -42,14 +43,14 @@ export class PhysicsWorld {
   #createWalls() {
     const thickness = 0.5;
     const inner = ARENA.radius + PHYSICS.capsuleRadius;
-    const half = Math.tan(Math.PI / ARENA.wallSegments) * (inner + thickness * 2) + 0.05;
+    const half = tan(Math.PI / ARENA.wallSegments) * (inner + thickness * 2) + 0.05;
     for (let i = 0; i < ARENA.wallSegments; i++) {
       const angle = (i / ARENA.wallSegments) * Math.PI * 2;
       const r = inner + thickness;
       this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(half, ARENA.wallHeight / 2, thickness)
-          .setTranslation(Math.sin(angle) * r, ARENA.wallHeight / 2, Math.cos(angle) * r)
-          .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) })
+          .setTranslation(sin(angle) * r, ARENA.wallHeight / 2, cos(angle) * r)
+          .setRotation({ x: 0, y: sin(angle / 2), z: 0, w: cos(angle / 2) })
           .setCollisionGroups(ENVIRONMENT_GROUPS),
       );
     }

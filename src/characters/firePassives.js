@@ -1,5 +1,6 @@
 import { horizontalDistance } from '../core/math.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
+import { hypot } from '../core/exactMath.js';
 
 const isBasic = (def) => !def.slot && !def.heavy;
 const isFinisher = (owner, def) => def === owner.weapon.attacks.at(-1);
@@ -53,7 +54,7 @@ export const FIRE_PASSIVES = {
   /** 23 雷恩：熱能六成以上時過熱增傷；移動會散熱 */
   solar_heat: () => ({
     update({ owner, dt }) {
-      const speed = Math.hypot(owner.velocity.x, owner.velocity.z);
+      const speed = hypot(owner.velocity.x, owner.velocity.z);
       if (!owner.attack) owner.resource.gain(-3.5 * dt * Math.min(1, speed / 5));
       owner.bonus.damage = owner.resource.value >= 60 ? 1.18 : 1;
     },
