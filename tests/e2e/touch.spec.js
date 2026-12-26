@@ -163,6 +163,9 @@ for (const [width, height, name] of [[568, 320, '小型手機'], [667, 375, 'iPh
       const pick = (name, selector) => { const b = document.querySelector(selector).getBoundingClientRect(); return { name, l: b.left, t: b.top, r: b.right, b: b.bottom }; };
       return [pick('自己', '.hud .player .row'), pick('對手', '.hud .enemy .row'), pick('戰況', '.hud .status'), pick('選單', '.menu-button'), pick('搖桿', '.stick-base'), ...['attack', 'dodge', 'skill1', 'skill2', 'ultimate'].map((a) => pick(a, `.tb-${a}`))];
     });
+    const [attack, dodge] = ['attack', 'dodge'].map((n) => boxes.find((b) => b.name === n));
+    expect(dodge.l, '閃避在普攻右邊').toBeGreaterThanOrEqual(attack.r);
+    await page.screenshot({ path: `test-results/battle-${width}x${height}.png` });
     const round = new Set(['搖桿', 'attack', 'dodge', 'skill1', 'skill2', 'ultimate']);
     for (const a of boxes) {
       expect(a.l >= 0 && a.t >= 0 && a.r <= width && a.b <= height, `${a.name} 在畫面內`).toBe(true);
