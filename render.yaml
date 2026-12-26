@@ -1,0 +1,9 @@
+# Render 的部署設定：在 Render 選「New → Blueprint」並選擇這個儲存庫即可建立
+services:
+  - type: web
+    name: arena-combat-server
+    runtime: docker
+    plan: free
+    region: singapore # 離台灣最近的機房；建立後不能更改
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass # GitHub 測試通過才更新，與網站同步

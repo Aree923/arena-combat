@@ -108,6 +108,11 @@ export class OnlineClient {
     this.#timer = setTimeout(() => this.#wanted && this.#open(), delay);
   }
 
+  /** 主動斷開再連回來，讓伺服器補上完整紀錄 */
+  resync() {
+    this.#lost();
+  }
+
   /** 連續失敗幾次了；用來在一開始就連不上時提早告知 */
   get failures() {
     return this.#retry;

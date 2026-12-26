@@ -36,7 +36,10 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # 對戰伺服器的位置，設在 GitHub 的 Settings → Secrets and variables → Actions → Variables
       - run: npm run build
+        env:
+          VITE_GAME_SERVER: ${{ vars.GAME_SERVER_URL }}
       # 瀏覽器測試與部署都使用這一份，測過的就是上線的
       - uses: actions/upload-artifact@v7
         with:
@@ -76,9 +79,50 @@ jobs:
           path: test-results
           retention-days: 14
 
+  engines:
+    name: 不同瀏覽器對戰（Firefox、WebKit）
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_USE_DIST: 1
+      E2E_ENGINES: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright test tests/e2e/online.spec.js -g "不同瀏覽器"
+      - name: 保存結果與失敗截圖
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-engines
+          path: test-results
+          retention-days: 14
+
+  server:
+    name: 對戰伺服器映像
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t arena-server .
+      - name: 啟動並確認可以連線
+        run: |
+          docker run -d --name arena -p 8787:8787 arena-server
+          for i in $(seq 20); do curl -fs localhost:8787/health && break; sleep 1; done
+          curl -fs localhost:8787/health | grep '"ok":true'
+          curl -fsI localhost:8787/ | grep -i 'text/html'
+
   deploy:
     name: 更新 GitHub Pages
-    needs: [unit, build, e2e] # 任何一項失敗或取消，這一步就不會執行
+    needs: [unit, build, e2e, engines, server] # 任何一項失敗或取消，這一步就不會執行
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10

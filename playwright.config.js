@@ -24,10 +24,19 @@ export default defineConfig({
       executablePath: process.env.CHROME_PATH || undefined,
     },
   },
-  webServer: {
-    // CI 直接測試「即將部署的那一份」dist，不重新建置
-    command: `${process.env.E2E_USE_DIST ? '' : 'npm run build && '}npm run preview -- --strictPort`,
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !ci,
-  },
+  webServer: [
+    {
+      // CI 直接測試「即將部署的那一份」dist，不重新建置
+      command: `${process.env.E2E_USE_DIST ? '' : 'npm run build && '}npm run preview -- --strictPort`,
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: !ci,
+    },
+    {
+      // 真正的對戰伺服器，與正式使用的是同一支程式
+      command: 'node server/index.js',
+      env: { PORT: '8787' },
+      url: 'http://127.0.0.1:8787/health',
+      reuseExistingServer: !ci,
+    },
+  ],
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { read, watchPage } from './helpers.js';
+import { center, createFingers, read, watchPage } from './helpers.js';
 
 /**
  * 手機觸控：以 Chromium 的裝置模擬送出真正的多點觸控事件（touch → pointer），
@@ -8,24 +8,6 @@ import { read, watchPage } from './helpers.js';
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 watchPage(test);
 
-/** 可同時按住多根手指 */
-async function createFingers(page) {
-  const cdp = await page.context().newCDPSession(page);
-  const points = new Map();
-  const send = (type, touches = [...points]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: touches.map(([id, p]) => ({ id, ...p })) });
-  const fingers = {
-    down: async (id, x, y) => { points.set(id, { x, y }); await send('touchStart'); },
-    move: async (id, x, y) => { points.set(id, { x, y }); await send('touchMove'); },
-    up: async (id) => { const p = points.get(id); points.delete(id); await send('touchEnd', [[id, p]]); }, // 只放開這一根，其他手指仍按著
-    /** 點一下：按下與放開一起送，慢機器才不會把點按拖成長按 */
-    tap: (id, x, y) => Promise.all([fingers.down(id, x, y), fingers.up(id)]),
-  };
-  return fingers;
-}
-const center = async (page, selector) => {
-  const b = await page.locator(selector).boundingBox();
-  return [b.x + b.width / 2, b.y + b.height / 2];
-};
 const start = async (page) => {
   await page.getByRole('button', { name: '開始對戰' }).tap();
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');

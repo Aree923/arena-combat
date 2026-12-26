@@ -1,0 +1,316 @@
+import { connect, createServer } from 'node:net';
+import { expect, firefox, test, webkit } from '@playwright/test';
+import { center, createFingers } from './helpers.js';
+
+/**
+ * 真人對戰流程：兩個互相獨立的瀏覽器環境（各自的儲存空間與連線）連到真正的對戰伺服器，
+ * 所有操作都從畫面上的按鈕、鍵盤、滑鼠或觸控事件送出。
+ * 操作者是自動化程式，不是真人；同一台機器，網路延遲接近 0（另有一項加入延遲）。
+ */
+const SERVER = 'ws://127.0.0.1:8787/ws';
+const PC = { viewport: { width: 960, height: 540 } };
+const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+const FIGHT = 400_000; // 兩個沒有顯示卡的瀏覽器擠在同一台機器，打完一場要好幾分鐘
+const contexts = [];
+test.describe.configure({ timeout: 600_000 });
+const problems = [];
+
+async function open(browser, kind, name, server = SERVER) {
+  const context = await browser.newContext(kind);
+  contexts.push(context);
+  const page = await context.newPage();
+  page.phone = kind === PHONE;
+  page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
+  await page.goto(`/?debug&server=${server}`);
+  await expect(page.getByRole('button', { name: '真人對戰' })).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
+  await press(page, '真人對戰');
+  await page.getByLabel('玩家名稱').fill(name);
+  await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled();
+  return page;
+}
+const press = (page, name) => { const b = page.getByRole('button', { name, exact: true }); return page.phone ? b.tap() : b.click(); };
+const view = (page) => page.evaluate(() => {
+  const { state, session, online } = window.__arena;
+  const pick = (c) => ({ name: c.config.name, hp: c.hp, max: c.stats.maxHp, x: c.position.x, z: c.position.z, facing: c.facing, state: c.state.current, energy: c.skills.energy, alive: c.isAlive });
+  return { flow: state.current, tick: online.playback?.tick ?? 0, corrections: online.playback?.corrections ?? 0, left: pick(session.simulation.player), right: pick(session.simulation.enemy), mine: pick(session.local) };
+});
+const flow = (page, wanted, timeout = 60_000) => expect.poll(async () => (await view(page)).flow, { timeout }).toBe(wanted);
+
+async function privateRoom(a, b) {
+  await press(a, '建立私人房間');
+  const code = (await a.locator('.room-code').textContent()).trim();
+  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  await b.getByPlaceholder('房間代碼').fill(code.toLowerCase());
+  await press(b, '加入');
+  await expect(a.locator('.seats li')).toHaveCount(2);
+  await expect(a.locator('.seats')).toContainText('選擇角色中');
+  return code;
+}
+async function fight(a, b, picks) {
+  for (const [page, pick] of [[a, picks[0]], [b, picks[1]]]) {
+    await page.locator('#character').selectOption(pick);
+    await press(page, '準備');
+  }
+  await Promise.all([flow(a, 'BATTLE'), flow(b, 'BATTLE')]);
+  await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).tick).toBeGreaterThan(30)));
+}
+/** 同一步的狀態必須相同：兩邊播放進度不同，所以比對各自記下的同一個時刻 */
+const record = (page) => page.evaluate(() => {
+  const { online, session } = window.__arena;
+  const sim = session.simulation;
+  window.__log = {};
+  const step = sim.step.bind(sim);
+  sim.step = (dt) => { step(dt); const t = online.playback?.tick; if (t % 10 === 0) window.__log[t] = sim.characters.map((c) => [c.position.x, c.position.z, c.facing, c.hp, c.skills.energy, c.state.current]); };
+});
+async function compare(a, b) {
+  const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__log)));
+  const shared = Object.keys(x).filter((t) => y[t]);
+  expect(shared.length).toBeGreaterThan(10);
+  for (const t of shared) expect(y[t], `第 ${t} 步`).toEqual(x[t]);
+  return shared.length;
+}
+/** 走向對手並連續普攻，直到結束 */
+async function hunt(page) {
+  await page.keyboard.down('KeyW');
+  while ((await view(page)).flow === 'BATTLE' && !page.isClosed()) {
+    await Promise.all([page.mouse.down(), page.mouse.up()]);
+    await page.keyboard.press('KeyQ');
+    await Promise.all([page.mouse.down({ button: 'right' }), page.mouse.up({ button: 'right' })]); // 能量滿了才會真的施放
+    await page.waitForTimeout(120);
+  }
+  await page.keyboard.up('KeyW');
+}
+async function huntTouch(page) {
+  const fingers = await createFingers(page);
+  const stick = await center(page, '.stick-base');
+  const attack = await center(page, '.tb-attack');
+  const skill = await center(page, '.tb-skill1');
+  const ultimate = await center(page, '.tb-ultimate');
+  await fingers.down(1, ...stick);
+  await fingers.move(1, stick[0], stick[1] - 50);
+  while ((await view(page)).flow === 'BATTLE') {
+    await fingers.tap(2, ...attack);
+    await fingers.tap(3, ...skill);
+    await fingers.tap(4, ...ultimate);
+    await page.waitForTimeout(120);
+  }
+}
+
+test.afterEach(async () => {
+  for (const c of contexts.splice(0)) await c.close();
+  expect(problems.splice(0)).toEqual([]);
+});
+
+test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結果一致 → 返回大廳', async ({ browser }) => {
+  const [a, b] = [await open(browser, PC, '小甲'), await open(browser, PC, '小乙')];
+  await privateRoom(a, b);
+  await fight(a, b, ['fire_greatsword_male', 'wind_daggers_female']);
+  const [va, vb] = [await view(a), await view(b)];
+  expect([va.left.name, va.right.name]).toEqual([vb.left.name, vb.right.name]); // 看到的是同樣兩名角色
+  expect(va.mine.name).not.toBe(vb.mine.name); // 各自操作自己的
+  await expect(a.locator('.hud .player')).toContainText('小甲');
+  await expect(a.locator('.hud .enemy')).toContainText('小乙');
+  await expect(b.locator('.hud .player')).toContainText('小乙');
+  await expect(b.locator('.hud .enemy')).toContainText('小甲');
+  await Promise.all([record(a), record(b)]);
+  await b.screenshot({ path: 'test-results/online-pc.png' });
+  await Promise.all([hunt(a), flow(b, 'DEFEAT', FIGHT)]);
+  await flow(a, 'VICTORY');
+  await expect(a.locator('.result')).toContainText('勝利者');
+  await expect(a.locator('.result')).toContainText('小甲');
+  await expect(b.locator('.result')).toContainText('失敗者');
+  const [ea, eb] = [await view(a), await view(b)];
+  expect([ea.left.alive, ea.right.alive]).toEqual([true, false]);
+  expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, 0]);
+  expect([ea.corrections, eb.corrections]).toEqual([0, 0]);
+  await compare(a, b);
+  await a.screenshot({ path: 'test-results/online-result.png' });
+  await press(a, '返回大廳');
+  await expect(a.getByRole('button', { name: '公開配對' })).toBeEnabled();
+  await press(b, '返回大廳');
+  await privateRoom(b, a); // 可以立刻再開一場
+});
+
+test('手機對電腦：公開配對，手機用觸控打贏，雙方同步', async ({ browser }) => {
+  const [phone, pc] = [await open(browser, PHONE, '手機'), await open(browser, PC, '電腦')];
+  await press(phone, '公開配對');
+  await expect(phone.locator('.searching')).toBeVisible();
+  await press(pc, '公開配對');
+  await expect(pc.locator('.seats')).toContainText('手機');
+  await fight(phone, pc, ['thunder_sword_female', 'earth_axe_male']);
+  await Promise.all([record(phone), record(pc)]);
+  await phone.screenshot({ path: 'test-results/online-phone.png' });
+  await Promise.all([huntTouch(phone), flow(pc, 'DEFEAT', FIGHT)]);
+  await flow(phone, 'VICTORY');
+  await compare(phone, pc);
+  await phone.screenshot({ path: 'test-results/online-phone-result.png' });
+});
+
+test('手機對手機：雙方同時移動與攻擊，雙方同步', async ({ browser }) => {
+  const [a, b] = [await open(browser, PHONE, '手機甲'), await open(browser, PHONE, '手機乙')];
+  await privateRoom(a, b);
+  await fight(a, b, ['water_sword_female', 'physical_axe_male']);
+  await Promise.all([record(a), record(b)]);
+  await Promise.all([huntTouch(a), huntTouch(b)]);
+  await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).flow).toMatch(/VICTORY|DEFEAT|DRAW/)));
+  await compare(a, b);
+  const outcomes = [(await view(a)).flow, (await view(b)).flow].sort();
+  expect([['DEFEAT', 'VICTORY'], ['DRAW', 'DRAW']]).toContainEqual(outcomes);
+});
+
+test('斷線：對手看到倒數；重新整理頁面會自動接回同一場；離開則對手獲勝', async ({ browser }) => {
+  const [a, b] = [await open(browser, PC, '小甲'), await open(browser, PC, '小乙')];
+  await privateRoom(a, b);
+  await fight(a, b, ['wind_sword_male', 'water_bow_female']);
+  await b.keyboard.press('KeyA', { delay: 600 });
+  await b.goto('about:blank');
+  await expect(a.locator('.hud .status')).toContainText('對手斷線');
+  const paused = (await view(a)).tick;
+  await a.waitForTimeout(1500);
+  expect((await view(a)).tick).toBeLessThanOrEqual(paused + 12); // 對手不在時戰鬥暫停
+  await b.goto(`/?debug&server=${SERVER}`);
+  await flow(b, 'BATTLE');
+  await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(paused + 60);
+  const [va, vb] = [await view(a), await view(b)];
+  expect(vb.right.hp).toBe(va.right.hp);
+  expect(vb.corrections).toBe(0);
+  await expect(a.locator('.hud .status')).not.toContainText('斷線');
+  // 切到別的分頁：立刻放開移動，不會繼續走；對戰不暫停
+  await b.keyboard.down('KeyW');
+  await b.waitForTimeout(800);
+  await b.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(b.getByRole('button', { name: '認輸並離開' })).toBeVisible();
+  await expect.poll(async () => (await view(a)).right.state).toBe('Idle');
+  await b.keyboard.up('KeyW');
+  const running = (await view(a)).tick;
+  await expect.poll(async () => (await view(a)).tick).toBeGreaterThan(running + 30);
+  await press(b, '認輸並離開');
+  await flow(a, 'VICTORY');
+  await expect(a.locator('.result')).toContainText('有玩家離開');
+  await flow(b, 'DEFEAT');
+});
+
+test('網路中斷幾秒後自動重連，畫面不用重新載入', async ({ browser }) => {
+  const [a, b] = [await open(browser, PC, '小甲'), await open(browser, PC, '小乙')];
+  await privateRoom(a, b);
+  await fight(a, b, ['earth_sword_female', 'fire_bow_male']);
+  await Promise.all([record(a), record(b)]);
+  await b.evaluate(() => { window.__arena.online.client.resync(); });
+  await expect(a.locator('.hud .status')).toContainText(/對手斷線|戰鬥|對戰/);
+  const tick = (await view(b)).tick;
+  await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(tick + 60);
+  await b.keyboard.press('KeyW', { delay: 500 });
+  await compare(a, b);
+  expect((await view(b)).flow).toBe('BATTLE');
+});
+
+test('房間已滿時第三人不能加入，也看得到原因', async ({ browser }) => {
+  const [a, b] = [await open(browser, PC, '小甲'), await open(browser, PC, '小乙')];
+  const code = await privateRoom(a, b);
+  await b.context().close(); // 斷線的座位會保留一段時間，仍算滿員
+  const c = await open(browser, PC, '小丙');
+  await c.getByPlaceholder('房間代碼').fill(code);
+  await press(c, '加入');
+  await expect(c.locator('.screen.online .online-message')).toContainText('滿');
+  await expect(a.locator('.seats')).not.toContainText('小丙');
+});
+
+test('加入 80±30 毫秒單向延遲（來回約 160 毫秒）仍同步，不需要修正', async ({ browser }) => {
+  // 真的把每個封包延後送出，並維持順序，像一般網路
+  const relay = createServer((near) => {
+    const far = connect(8787, '127.0.0.1');
+    for (const [from, to] of [[near, far], [far, near]]) {
+      const waiting = []; // 依序送出：TCP 不會對調順序
+      const flush = () => { while (waiting[0]?.due <= Date.now()) { const { data } = waiting.shift(); if (to.writable) to.write(data); } };
+      from.on('data', (data) => {
+        const due = Math.max(waiting.at(-1)?.due ?? 0, Date.now() + 80 + (Math.random() * 60 - 30));
+        waiting.push({ due, data });
+        setTimeout(flush, due - Date.now() + 1);
+      });
+      from.on('close', () => to.destroy());
+      from.on('error', () => to.destroy());
+    }
+  });
+  await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+  const far = `ws://127.0.0.1:${relay.address().port}/ws`;
+  const [a, b] = [await open(browser, PC, '遠端', far), await open(browser, PC, '本地')];
+  await privateRoom(a, b);
+  await fight(a, b, ['thunder_daggers_male', 'fire_axe_female']);
+  await Promise.all([record(a), record(b)]);
+  await a.keyboard.down('KeyW');
+  await b.keyboard.down('KeyW');
+  for (let i = 0; i < 25; i++) {
+    await Promise.all([a, b].map((p) => Promise.all([p.mouse.down(), p.mouse.up()])));
+    await a.waitForTimeout(200);
+  }
+  await compare(a, b);
+  expect((await view(a)).corrections).toBe(0);
+  expect(await a.evaluate(() => window.__arena.online.client.latency)).toBeGreaterThan(100);
+  relay.close();
+});
+
+/** 不同核心的浮點函式可能有極小差異：以伺服器為準修正後，兩邊的 HP 必須相同、位置差距不能看得出來 */
+for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）', webkit]]) {
+  test(`不同瀏覽器：Chrome 對 ${label}`, async ({ browser }) => {
+    test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
+    const other = await engine.launch(engine === firefox ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+    try {
+      const [a, b] = [await open(browser, PC, 'Chrome'), await open(other, PC, '另一種')];
+      await privateRoom(a, b);
+      await fight(a, b, ['fire_greatsword_male', 'wind_daggers_female']);
+      await Promise.all([record(a), record(b)]);
+      await b.keyboard.down('KeyW');
+      await Promise.all([hunt(a), flow(b, 'DEFEAT', FIGHT)]);
+      await flow(a, 'VICTORY');
+      const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__log)));
+      const shared = Object.keys(x).filter((t) => y[t]);
+      expect(shared.length).toBeGreaterThan(10);
+      let worst = 0;
+      for (const t of shared) for (const i of [0, 1]) worst = Math.max(worst, Math.hypot(x[t][i][0] - y[t][i][0], x[t][i][1] - y[t][i][1]));
+      const { corrections } = await view(b);
+      console.log(`${label}：比對 ${shared.length} 個時刻，位置最大差距 ${worst.toFixed(4)} 公尺，修正 ${corrections} 個數值`);
+      expect(worst).toBeLessThan(0.3);
+      const [ea, eb] = [await view(a), await view(b)];
+      expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, ea.right.hp]);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+test('大廳與房間畫面在不同手機解析度都看得到、點得到，沒有超出或互相蓋住', async ({ browser }) => {
+  const page = await open(browser, PHONE, '小甲');
+  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    const inside = async (locator) => {
+      const box = await locator.boundingBox();
+      expect(box, `${width}x${height}`).not.toBeNull();
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+      expect(box.y).toBeGreaterThanOrEqual(-1);
+      expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+      expect(box.height).toBeGreaterThanOrEqual(38);
+    };
+    for (const name of ['公開配對', '建立私人房間', '加入', '返回主選單']) await inside(page.getByRole('button', { name, exact: true }));
+    await press(page, '建立私人房間');
+    await expect(page.locator('.room-code')).toHaveText(/^[A-Z2-9]{5}$/);
+    await inside(page.getByRole('button', { name: '準備', exact: true }));
+    await inside(page.getByRole('button', { name: '離開房間' }));
+    await page.screenshot({ path: `test-results/room-${width}x${height}.png` });
+    await press(page, '離開房間');
+    await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled();
+  }
+});
+
+test('沒有伺服器時誠實顯示原因，單人模式不受影響', async ({ page }) => {
+  await page.goto('/?debug&server=ws://127.0.0.1:9/ws');
+  await press(page, '真人對戰');
+  await expect(page.locator('.screen.online .online-message')).toContainText('連不上對戰伺服器');
+  await expect(page.getByRole('button', { name: '公開配對' })).toBeDisabled();
+  await press(page, '返回主選單');
+  await press(page, '選擇角色');
+  await expect(page.getByLabel('對手元素')).toBeVisible();
+  await press(page, '開始對戰');
+  await flow(page, 'BATTLE');
+  await expect.poll(() => page.evaluate(() => window.__arena.session.ai?.state)).toBeTruthy();
+});

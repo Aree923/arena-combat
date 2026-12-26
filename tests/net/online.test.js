@@ -333,6 +333,17 @@ describe('畫面端重現', () => {
     view.simulation.dispose();
   }, 60000);
 
+  it('紀錄有缺口時不會播下去；重複收到的會略過', () => {
+    const picks = [IDS[2], IDS[50]];
+    const { messages } = record(picks, 1, 4);
+    const view = replay(picks, { messages: messages.slice(0, 20), end: null });
+    expect(view.push([messages[21]])).toBe(false);
+    expect(view.buffered).toBe(0);
+    expect(view.push(messages.slice(0, 30))).toBe(true);
+    expect(view.buffered).toBe(10);
+    view.simulation.dispose();
+  });
+
   it('封包忽快忽慢、一次來一整批，仍依序播完，不會跳步', () => {
     const picks = [IDS[5], IDS[60]];
     const { messages } = record(picks, 20, 3);

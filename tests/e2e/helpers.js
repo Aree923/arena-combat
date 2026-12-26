@@ -54,3 +54,22 @@ export async function restart(page) {
   await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(from + 8);
   return read(page);
 }
+
+/** 可同時按住多根手指 */
+export async function createFingers(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const points = new Map();
+  const send = (type, touches = [...points]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: touches.map(([id, p]) => ({ id, ...p })) });
+  const fingers = {
+    down: async (id, x, y) => { points.set(id, { x, y }); await send('touchStart'); },
+    move: async (id, x, y) => { points.set(id, { x, y }); await send('touchMove'); },
+    up: async (id) => { const p = points.get(id); points.delete(id); await send('touchEnd', [[id, p]]); }, // 只放開這一根，其他手指仍按著
+    /** 點一下：按下與放開一起送，慢機器才不會把點按拖成長按 */
+    tap: (id, x, y) => Promise.all([fingers.down(id, x, y), fingers.up(id)]),
+  };
+  return fingers;
+}
+export const center = async (page, selector) => {
+  const b = await page.locator(selector).boundingBox();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};

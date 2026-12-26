@@ -34,7 +34,7 @@ export class OnlineMode {
     this.menuOpen = false;
     this.client = new OnlineClient({
       onMessage: (m) => this.#receive(m),
-      onTicks: (entries) => this.playback?.push(entries),
+      onTicks: (entries) => this.playback?.push(entries) === false && this.client.resync(),
       onStatus: (status, detail) => this.#setStatus(status, detail),
     });
   }
@@ -126,7 +126,7 @@ export class OnlineMode {
     const text = { connecting: '連線中…', lost: '連線中斷，重新連線中…' }[this.#status] ?? '';
     this.game.ui.lobby.update({
       ready: this.#status === 'online', searching: this.#searching,
-      status: failing ? '連不上對戰伺服器，會繼續嘗試。請確認伺服器位置與網路。' : text || this.#notice,
+      status: failing ? '連不上對戰伺服器，會繼續嘗試。閒置中的伺服器喚醒約需一分鐘；一直連不上時請確認網路與伺服器位置。' : text || this.#notice,
     });
     if (this.room && this.#status !== 'online') this.game.ui.select.room.setMessage(text);
   }
@@ -183,7 +183,9 @@ export class OnlineMode {
   #backToLobby(notice) {
     this.#notice = notice;
     this.room = null;
+    const fought = !!this.playback;
     this.#endBattle();
+    if (fought) this.game.resetStage();
     store('sessionStorage', MATCH_KEY, null);
     if (this.active && !this.game.state.is(G.ONLINE)) this.game.state.change(G.ONLINE);
   }
@@ -234,7 +236,8 @@ export class OnlineMode {
   /** 每幀：送出操作並推進重現。@returns {number} 內插係數 */
   advance(dt, delta, cameraYaw) {
     if (!this.playback.result) this.sampler.update(delta, cameraYaw);
-    return this.playback.advance(dt);
+    // 對戰中用真實經過的時間：畫面很慢的裝置也要跟得上伺服器；結束後才套用慢動作
+    return this.playback.advance(this.playback.isOver ? dt : Math.min(delta, 1));
   }
 
   /** 狀態列文字；沒有問題時為空字串 */
@@ -248,15 +251,14 @@ export class OnlineMode {
     return playback.starving > UNSTABLE ? '網路不穩' : '';
   }
 
-  toggleMenu() {
-    if (this.menuOpen) this.closeMenu();
-    else if (this.playback && !this.playback.result) {
-      this.menuOpen = true;
-      this.game.input.setEnabled(false);
-      this.game.touch.reset();
-      this.game.input.releaseLock();
-      this.game.ui.onlineMenu.root.hidden = false;
-    }
+  openMenu() {
+    if (!this.playback || this.playback.result) return;
+    this.menuOpen = true;
+    this.game.input.setEnabled(false);
+    this.game.touch.reset();
+    this.game.input.releaseLock();
+    this.game.ui.onlineMenu.root.hidden = false;
+    this.sampler.release(); // 切到別的分頁時不會再有下一幀，必須現在就告訴伺服器已放開
   }
 
   closeMenu() {

@@ -202,6 +202,11 @@ export class Game {
     this.audio.play('battle_start');
   }
 
+  /** 離開真人對戰後，大廳背景換回自己的角色，不留著剛結束的戰場 */
+  resetStage() {
+    this.#createSession();
+  }
+
   resume() {
     if (this.state.change(G.BATTLE)) this.input.requestLock();
   }
@@ -215,8 +220,11 @@ export class Game {
   #onPauseRequest({ toggle = false } = {}) {
     const now = performance.now();
     if (this.state.is(G.BATTLE) && this.online.playback) {
-      if (now - this.#pausedAt > RESUME_GUARD) this.online.toggleMenu(); // 真人對戰不能暫停，只開選單
-      this.#pausedAt = now;
+      // 真人對戰不能暫停，只開選單
+      if (!this.online.menuOpen) {
+        this.online.openMenu();
+        this.#pausedAt = now;
+      } else if (toggle && now - this.#pausedAt > RESUME_GUARD) this.online.closeMenu();
     } else if (this.state.is(G.BATTLE)) {
       this.state.change(G.PAUSED);
       this.#pausedAt = now;

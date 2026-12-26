@@ -32,8 +32,17 @@ export class OnlinePlayback {
     for (const c of simulation.characters) c.hpFloor = 1; // 死亡等伺服器裁定
   }
 
+  /**
+   * 重新連線時伺服器會從頭補上整場，已經有的略過。
+   * @returns {boolean} 紀錄是否連續；中間有缺就不能播下去，必須重新同步
+   */
   push(entries) {
-    for (const entry of entries) if (entry.tick >= this.tick + this.#queue.length) this.#queue.push(entry);
+    for (const entry of entries) {
+      const expected = this.tick + this.#queue.length;
+      if (entry.tick > expected) return false;
+      if (entry.tick === expected) this.#queue.push(entry);
+    }
+    return true;
   }
 
   /** 伺服器裁定的結果；播放到那一步時才結束 */
@@ -131,6 +140,13 @@ export class InputSampler {
   constructor(input, send) {
     this.input = input;
     this.send = send;
+  }
+
+  /** 立刻送出「全部放開」 */
+  release() {
+    this.#last = null;
+    this.#pressed = new Set();
+    this.send(createInput());
   }
 
   update(dt, cameraYaw) {

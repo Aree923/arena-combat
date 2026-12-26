@@ -34,3 +34,16 @@
   .online .stack { gap: 7px; }
   :is(.field, .join) input { min-height: 40px; }
 }
+.code-row, .copy, .field { white-space: nowrap; }
+.copy { flex: none; }
+.room + .name { margin-top: 0; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .online .stack:has(#room-code) { grid-template-columns: 1fr 1fr; }
+  .online .stack:has(#room-code) .join { grid-column: 1 / -1; }
+  .online .stack:has(#room-code) .btn { padding-inline: 14px; }
+  .code-row { gap: 8px; }
+  .select .details .room-code { font-size: 20px; letter-spacing: 0.06em; }
+}
+@media (max-height: 520px) {
+  .select .details .actions { background: linear-gradient(transparent, rgb(38 22 31 / 0.92) 12px); }
+}
