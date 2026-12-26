@@ -1,46 +1,103 @@
-# 推送到 main 後：安裝 → 測試 → 建置 → 更新 GitHub Pages。測試沒過就不會更新，網站保持上一版。
-name: 更新遊戲網站
+# 單元測試、建置、瀏覽器測試全部通過後，才會更新 GitHub Pages；任何一項失敗，網站都保持上一版。
+# main 以外（ci/** 分支、Pull Request）只跑測試，不部署。
+name: 測試與更新網站
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  unit:
+    name: 單元與整合測試
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
+        with: { node-version: 22, cache: npm }
       - run: npm ci
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: npm test
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
 
-  deploy:
+  build:
+    name: 建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      # 瀏覽器測試與部署都使用這一份，測過的就是上線的
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: 瀏覽器測試 ${{ matrix.shard }}/8
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false # 一片失敗時其他片照跑，才能一次看到所有失敗項目
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      E2E_USE_DIST: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 安裝 Chromium 與系統函式庫
+        run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright test --shard=${{ matrix.shard }}/8
+      - name: 保存結果與失敗截圖
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: test-results
+          retention-days: 14
+
+  deploy:
+    name: 更新 GitHub Pages
+    needs: [unit, build, e2e] # 任何一項失敗或取消，這一步就不會執行
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v5

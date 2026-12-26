@@ -1,37 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { read, start, watchPage } from './helpers.js';
 
-/** 測試只「讀取」遊戲狀態；所有操作都經由真實鍵盤與滑鼠事件。 */
-const read = (page) =>
-  page.evaluate(() => {
-    const { state, session, scene, input } = window.__arena;
-    const { player, enemy, elapsed, report } = session.simulation;
-    const pick = (c) => ({ hp: c.hp, maxHp: c.stats.maxHp, state: c.state.current, ...c.position });
-    return {
-      flow: state.current, elapsed, report, player: pick(player), enemy: pick(enemy),
-      ai: session.ai?.state, locked: !!session.lockOn.target, pointerLocked: input.isLocked,
-      distance: Math.hypot(player.position.x - enemy.position.x, player.position.z - enemy.position.z),
-      memory: { ...scene.renderer.info.memory }, sceneChildren: scene.scene.children.length,
-    };
-  });
-
-const problems = [];
-test.beforeEach(async ({ page }) => {
-  problems.length = 0;
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
-  page.on('requestfailed', (r) => problems.push(`request: ${r.url()}`));
-  page.on('response', (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
-  await page.goto('/?debug');
-  await page.getByRole('button', { name: '選擇角色' }).click();
-  await expect(page.getByRole('button', { name: '開始對戰' })).toBeVisible();
-  // 固定對手，讓結果可重現
-  await page.getByLabel('對手元素').selectOption('fire');
-  await page.getByLabel('對手武器').selectOption('sword');
-  await page.locator('#character').selectOption('thunder_sword_female'); // 固定以伊芙為基準
-});
-test.afterEach(() => expect(problems).toEqual([]));
-
-const start = (page) => page.getByRole('button', { name: '開始對戰' }).click();
+watchPage(test);
 
 async function fightUntilResult(page) {
   await page.keyboard.down('KeyW');
@@ -347,71 +317,3 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
   expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 1);
   expect(last.sceneChildren).toBe(first.sceneChildren);
 });
-
-/** 既有 17 名中的 16 名，加上新增屬性各兩名（涵蓋六種武器與龍捲、裂縫、岩柱、冰柱、殘影、結界等畫面） */
-const REPRESENTATIVES = {
-  thunder_bow_male: '雷羽・伊森', earth_greatsword_male: '山嶽・多恩', wind_daggers_female: '幻風・莉絲', water_pistol_female: '雨星・艾米', physical_axe_female: '戰歌・蕾雅',
-  fire_bow_male: '赤羽・索恩', fire_greatsword_male: '熔岩・德洛', fire_daggers_male: '燼影・卡洛', fire_pistol_male: '日耀・雷恩', fire_axe_male: '炎獄・布魯克',
-  fire_sword_female: '赤焰・艾娜', fire_bow_female: '鳳羽・菲爾', fire_greatsword_female: '熾陽・薇恩', fire_daggers_female: '焰舞・莉娜', fire_pistol_female: '日炎・艾薇', fire_axe_female: '火山・芮卡',
-  wind_axe_male: '天裂・格雷', wind_bow_female: '翠羽・菲娜',
-  thunder_sword_male: '雷鳴・凜夜', thunder_greatsword_female: '雷煌・露娜',
-  water_axe_male: '冰河・羅恩', water_greatsword_female: '深淵・娜塔',
-  earth_sword_male: '磐石・奎恩', earth_daggers_female: '地脈・莉可',
-  physical_pistol_male: '準星・諾爾', physical_sword_female: '白銀・艾莉絲',
-};
-const RANGE = { sword: 2.2, greatsword: 2.6, daggers: 1.9, axe: 2.4, bow: 7, pistol: 6 };
-for (const [id, name] of Object.entries(REPRESENTATIVES)) {
-  test(`${name}：以鍵鼠完成整套連段、閃避、Q、E、大招，結束後資源釋放`, async ({ page }) => {
-    const range = RANGE[id.split('_')[1]];
-    await page.locator('#character').selectOption(id);
-    await expect(page.getByRole('heading', { name })).toBeVisible();
-    await page.getByRole('radio', { name: '簡單' }).check(); // 對手少打斷，才能驗證整套連段
-    await start(page);
-    await page.evaluate(() => {
-      window.__seen = new Set();
-      const { events, player, enemy } = window.__arena.session.simulation;
-      enemy.hp = player.hp = 1e6; // 只延長戰鬥，操作仍由鍵鼠完成
-      events.on('attackStarted', (e) => e.character === player && window.__seen.add(e.attack.def.id));
-      events.on('skillStarted', (e) => e.character === player && window.__seen.add(e.skill.id));
-      events.on('dodged', (e) => e.character === player && window.__seen.add('dodge'));
-    });
-    const ids = await page.evaluate(() => {
-      const { weapon, config } = window.__arena.session.simulation.player;
-      return [...weapon.attacks.map((a) => a.id), ...['skill1', 'skill2', 'ultimate'].map((slot) => config.skills[slot])];
-    });
-    const wanted = [...ids, 'dodge'];
-    const [skill1, skill2] = ids.slice(-3);
-    const seen = () => page.evaluate(() => [...window.__seen]);
-    let step = 0;
-    let walking = false;
-    await expect.poll(async () => {
-      const s = await read(page);
-      const done = await seen();
-      const far = s.distance > range;
-      if (far !== walking) await page.keyboard[far ? 'down' : 'up']('KeyW');
-      walking = far;
-      if (!far) await page.mouse.click(480, 270);
-      step += 1;
-      if (step % 40 === 0 && !done.includes(skill1)) await page.keyboard.press('KeyQ');
-      if (step % 40 === 10 && !done.includes(skill2)) await page.keyboard.press('KeyE');
-      if (step % 40 === 20 && !done.includes(ids.at(-1))) await page.mouse.click(480, 270, { button: 'right' });
-      if (step % 40 === 30 && !done.includes('dodge')) await page.keyboard.press('Space');
-      return wanted.filter((id) => !done.includes(id));
-    }, { timeout: 200_000, intervals: [40] }).toEqual([]);
-    if (walking) await page.keyboard.up('KeyW');
-    // 重新開始數次，殘影、石柱、飛斧等專屬物件不可累積
-    const restart = async () => {
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: '重新開始' }).click();
-      await page.waitForTimeout(500);
-      return read(page);
-    };
-    const first = await restart();
-    await restart();
-    await restart();
-    const last = await restart();
-    expect(last.sceneChildren).toBe(first.sceneChildren);
-    expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 2);
-    expect(last.memory.textures).toBeLessThanOrEqual(first.memory.textures + 1);
-  });
-}

@@ -16,10 +16,21 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 
 `dist/` 必須經由 HTTP 伺服器開啟，直接點兩下 `index.html` 不會運作。
 
-## 放上 GitHub 並自動更新
+## 測試與自動更新
 
-`.github/workflows/pages.yml` 會在每次推送到 `main` 時跑測試、建置並更新 GitHub Pages；測試沒過就維持上一版。
-第一次使用要到儲存庫的 Settings → Pages，把 Source 設為 **GitHub Actions**。
+`.github/workflows/pages.yml` 的流程：
+
+| 工作 | 內容 | 何時執行 |
+|---|---|---|
+| 單元與整合測試 | `npm test` | 推送到 `main` 或 `ci/**` 分支、Pull Request、手動執行 |
+| 建置 | `npm run build`，產生唯一一份 `dist` | 同上 |
+| 瀏覽器測試 1/8～8/8 | 安裝 Chromium 與系統函式庫，用上一步的 `dist` 跑 Playwright，分到 8 台機器 | 建置成功後 |
+| 更新 GitHub Pages | 把**測過的同一份** `dist` 放上網站 | 只有 `main`，且以上全部成功 |
+
+- 任何一項失敗或取消，都不會部署，網站保持上一版。瀏覽器測試不自動重試，偶發失敗也算失敗。
+- 失敗時到該次執行頁面下載 `e2e-*`，裡面有截圖與結果檔。
+- 要先試改動，推到 `ci/` 開頭的分支：會跑完整測試，但不會更新網站。
+- 第一次使用要到儲存庫的 Settings → Pages，把 Source 設為 **GitHub Actions**。
 
 ## 操作
 

@@ -1,20 +1,31 @@
 import { defineConfig } from '@playwright/test';
 
+const ci = !!process.env.CI;
+
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.js',
-  timeout: 300_000,
-  workers: 1,
-  reporter: 'list',
+  timeout: 360_000,
+  workers: 1, // 軟體渲染很吃 CPU，同一台機器並行會互相拖慢；CI 改用多台機器分片
+  fullyParallel: true, // 讓分片以「每個測試」而不是「每個檔案」為單位
+  forbidOnly: ci,
+  retries: 0, // 不自動重試：偶發失敗也要看得到，不能被當成通過
+  reporter: ci ? [['list'], ['json', { outputFile: 'test-results/e2e.json' }]] : 'list',
   use: {
     actionTimeout: 10_000,
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 960, height: 540 },
+    screenshot: 'only-on-failure',
     launchOptions: {
       // 沒有 GPU 的環境（CI、容器）也能以軟體渲染執行 WebGL
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
       executablePath: process.env.CHROME_PATH || undefined,
     },
   },
-  webServer: { command: 'npm run build && npm run preview -- --strictPort', url: 'http://127.0.0.1:4173', reuseExistingServer: true },
+  webServer: {
+    // CI 直接測試「即將部署的那一份」dist，不重新建置
+    command: `${process.env.E2E_USE_DIST ? '' : 'npm run build && '}npm run preview -- --strictPort`,
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: !ci,
+  },
 });

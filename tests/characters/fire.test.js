@@ -130,6 +130,16 @@ describe('23 日耀・雷恩', () => {
 
 describe('24 炎獄・布魯克', () => {
   const ID = 'fire_axe_male';
+  it('被動：重攻擊與連段終結技會烙印對手，前兩段普攻不會', () => {
+    setup(ID, 1.6);
+    const { attacks, heavy: heavyDef } = sim.player.weapon;
+    const brands = (attack) => {
+      setup(ID, 1.6);
+      sim.events.emit('hit', { attacker: sim.player, target: sim.enemy, damage: 1, direction: { x: 0, z: 1 }, attack });
+      return sim.enemy.status.has('brand');
+    };
+    expect([...attacks, heavyDef].map(brands)).toEqual([false, false, true, true]);
+  });
   it('E：鎖鏈把對手拖到面前並烙印', () => {
     setup(ID, 7);
     cast('skill2', 1.2);

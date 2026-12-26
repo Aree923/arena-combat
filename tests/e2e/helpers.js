@@ -1,0 +1,37 @@
+import { expect } from '@playwright/test';
+
+/** 測試只「讀取」遊戲狀態；所有操作都經由真實鍵盤與滑鼠事件。 */
+export const read = (page) =>
+  page.evaluate(() => {
+    const { state, session, scene, input } = window.__arena;
+    const { player, enemy, elapsed, report } = session.simulation;
+    const pick = (c) => ({ hp: c.hp, maxHp: c.stats.maxHp, state: c.state.current, ...c.position });
+    return {
+      flow: state.current, elapsed, report, player: pick(player), enemy: pick(enemy),
+      ai: session.ai?.state, locked: !!session.lockOn.target, pointerLocked: input.isLocked,
+      distance: Math.hypot(player.position.x - enemy.position.x, player.position.z - enemy.position.z),
+      memory: { ...scene.renderer.info.memory }, sceneChildren: scene.scene.children.length,
+    };
+  });
+
+/** 每個測試都從選角畫面開始，並確認整段過程沒有錯誤、失敗的請求或 4xx／5xx */
+export function watchPage(test) {
+  const problems = [];
+  test.beforeEach(async ({ page }) => {
+    problems.length = 0;
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    page.on('requestfailed', (r) => problems.push(`request: ${r.url()}`));
+    page.on('response', (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
+    await page.goto('/?debug');
+    await page.getByRole('button', { name: '選擇角色' }).click();
+    await expect(page.getByRole('button', { name: '開始對戰' })).toBeVisible();
+    // 固定對手，讓結果可重現
+    await page.getByLabel('對手元素').selectOption('fire');
+    await page.getByLabel('對手武器').selectOption('sword');
+    await page.locator('#character').selectOption('thunder_sword_female'); // 固定以伊芙為基準
+  });
+  test.afterEach(() => expect(problems).toEqual([]));
+}
+
+export const start = (page) => page.getByRole('button', { name: '開始對戰' }).click();
