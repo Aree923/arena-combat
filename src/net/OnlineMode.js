@@ -4,7 +4,7 @@ import { GAME_STATE as G } from '../core/GameState.js';
 import { OnlineClient } from './OnlineClient.js';
 import { InputSampler, OnlinePlayback } from './OnlinePlayback.js';
 import { cleanName } from './protocol.js';
-import { normalizeServer, saveServer, serverUrl } from './serverUrl.js';
+import { normalizeServer, saveServer, serverUrl, wakeServer } from './serverUrl.js';
 
 const NAME_KEY = 'arena-name';
 const MATCH_KEY = 'arena-match'; // 對戰中重新整理頁面，自動接回
@@ -41,6 +41,7 @@ export class OnlineMode {
 
   /** 上次在對戰中重新整理或關掉分頁：直接回到對戰 */
   resumeIfNeeded() {
+    wakeServer();
     if (load('sessionStorage', MATCH_KEY)) this.enter();
   }
 

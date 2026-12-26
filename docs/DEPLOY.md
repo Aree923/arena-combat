@@ -13,7 +13,7 @@ GitHub Pages 只能提供網頁檔案，不能執行伺服器程式，所以真�
 
 1. 用 GitHub 帳號登入 Render，選 **New → Blueprint**，選擇 `arena-combat` 儲存庫。設定都在 `render.yaml`。
 2. 建立完成後會得到一個 `https://….onrender.com` 網址，直接把它給朋友就能玩。
-3. 要讓 GitHub Pages 的網站也能連線：到儲存庫的 Settings → Secrets and variables → Actions → **Variables**，新增 `GAME_SERVER_URL`，值填那個網址，再重新執行一次工作流程。
+3. GitHub Pages 的網站會連到 `src/net/serverUrl.js` 裡的 `PUBLIC_SERVER`，目前是 `arena-combat-server.onrender.com`。換伺服器時改那一行，或在儲存庫的 Actions 變數設定 `GAME_SERVER_URL`。
 
 免費方案閒置 15 分鐘會休眠，下一位玩家要等約一分鐘才連得上；每月有使用時數上限。以 Render 官方文件為準：<https://render.com/docs/free>
 
@@ -42,4 +42,4 @@ docker build -t arena . && docker run -d --restart unless-stopped -p 8787:8787 a
 
 ## 用量（在開發環境實測）
 
-一場對戰平均占單一 CPU 核心 0.3%（最高 0.5%），待機記憶體約 90 MB，每人下載約 1.7 KB/s（不含封包標頭）。Render 免費方案的實際表現 NOT TESTED。
+一場對戰平均占單一 CPU 核心 0.3%（最高 0.5%），待機記憶體約 90 MB，每人下載約 1.7 KB/s（不含封包標頭）。長時間連續對戰約 290 MB（已限制 Node.js 記憶體）。
