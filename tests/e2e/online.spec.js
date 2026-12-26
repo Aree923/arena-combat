@@ -73,7 +73,7 @@ const record = (page) => page.evaluate(() => {
   const sim = session.simulation;
   window.__log = {};
   const step = sim.step.bind(sim);
-  sim.step = (dt) => { step(dt); const t = online.playback?.tick; if (t % 10 === 0) window.__log[t] = sim.characters.map((c) => [c.position.x, c.position.z, c.facing, c.hp, c.skills.energy, c.state.current]); };
+  sim.step = (dt) => { step(dt); if (online.playback?.isOver) return; /* 結束後各自播放倒地動作，步數不再前進，不能比對 */ const t = online.playback?.tick; if (t % 10 === 0) window.__log[t] = sim.characters.map((c) => [c.position.x, c.position.z, c.facing, c.hp, c.skills.energy, c.state.current]); };
 });
 async function compare(a, b) {
   const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__log)));
