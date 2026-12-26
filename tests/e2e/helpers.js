@@ -41,3 +41,16 @@ export const start = (page) => page.getByRole('button', { name: '開始對戰' }
  * 逐一等待時，慢的機器會讓兩個事件相隔超過 0.2 秒，遊戲會正確地把它當成長按（重攻擊）。
  */
 export const tap = (page, button = 'left') => Promise.all([page.mouse.down({ button }), page.mouse.up({ button })]);
+
+/**
+ * 重新開始後，等新的一場真的畫過幾幀再讀取資源數量。
+ * 幾何與貼圖在第一次畫到時才上傳；固定等 0.5 秒時，慢的機器可能一幀都還沒畫，數量會偏低而誤判成洩漏。
+ */
+export async function restart(page) {
+  const drawn = () => page.evaluate(() => window.__arena.scene.renderer.info.render.frame);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '重新開始' }).click();
+  const from = await drawn();
+  await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(from + 8);
+  return read(page);
+}

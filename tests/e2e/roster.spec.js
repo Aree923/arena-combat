@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
-import { read, start, tap, watchPage } from './helpers.js';
+import { read, restart, start, tap, watchPage } from './helpers.js';
 
 /**
  * 72 名角色逐一以「瀏覽器自動化送出的鍵盤與滑鼠事件」操作，經過完整的輸入路徑
@@ -57,16 +57,10 @@ for (const { id, number, name } of roster) {
     if (walking) await page.keyboard.up('KeyW');
 
     // 重新開始數次，殘影、石柱、飛斧等專屬物件不可累積
-    const restart = async () => {
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: '重新開始' }).click();
-      await page.waitForTimeout(500);
-      return read(page);
-    };
-    const first = await restart();
-    await restart();
-    await restart();
-    const last = await restart();
+    const first = await restart(page);
+    await restart(page);
+    await restart(page);
+    const last = await restart(page);
     expect(last.sceneChildren).toBe(first.sceneChildren);
     expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 2);
     expect(last.memory.textures).toBeLessThanOrEqual(first.memory.textures + 1);

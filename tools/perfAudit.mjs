@@ -145,7 +145,7 @@ const drive = `(name) => { const { player, enemy } = window.__arena.session.simu
     else { c.skills.gainEnergy(100); if (c.canCast('ultimate')) c.command.ultimate = true; } } }; }`;
 
 if (mode === 'scenes') {
-  const seconds = +(arg ?? 20);
+  const seconds = +(arg ?? 15);
   await page.evaluate(() => window.__arena.loop.stop());
   // 72 名兩兩一組共 36 組，每人都上場；另加面數最重的組合
   const half = roster.length / 2;
@@ -167,7 +167,7 @@ if (mode === 'scenes') {
         // AI 決策在模擬步進內寫入指令，所以施放指令包在最後一個控制器之後
         const act = eval(drive)(name);
         s.controllers.push({ update: act });
-        const f = window.__perf.frames(seconds * 60, 4, null, 200000);
+        const f = window.__perf.frames(seconds * 60, 5, null, 200000);
         return { ...f, casts, memory: window.__perf.memory() };
       }, { a: choice(a.id), b: choice(b.id), name, seconds, drive });
       for (const k of ['tris', 'calls', 'cpu']) all[k].push(...r[k]);

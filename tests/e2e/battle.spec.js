@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { read, start, tap, watchPage } from './helpers.js';
+import { read, restart, start, tap, watchPage } from './helpers.js';
 
 watchPage(test);
 
@@ -305,10 +305,7 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
   await start(page);
   const samples = [];
   for (let i = 0; i < 8; i++) {
-    await page.waitForTimeout(500);
-    samples.push(await read(page));
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '重新開始' }).click();
+    samples.push(await restart(page));
   }
   const first = samples[1];
   const last = samples.at(-1);
