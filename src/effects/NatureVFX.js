@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { NOISE } from './elementShaders.js';
+import { MODE } from './elementStyles.js';
 
 const FUNNELS = 6;
 const SHARDS = 40;
@@ -32,8 +34,8 @@ export class NatureVFX {
   #time = { value: 0 };
   #emit = 0;
 
-  constructor(scene, views, hazards, particles) {
-    Object.assign(this, { hazards, particles });
+  constructor(scene, views, hazards, particles, emitter) {
+    Object.assign(this, { hazards, particles, emitter });
     const skills = views.flatMap((v) => v.character.skills.list);
     const uses = (style, zone) => skills.some((s) => s.projectile?.style === style || (zone && s.fx?.zone === zone));
     this.funnels = uses('tornado', 'tornado') ? this.#createFunnels() : [];
@@ -48,13 +50,17 @@ export class NatureVFX {
     const shape = funnelShape();
     return Array.from({ length: FUNNELS }, () => {
       const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
-        uniforms: { time: this.#time, glow: { value: new THREE.Color() }, light: { value: new THREE.Color() }, alpha: { value: 1 } },
+        uniforms: { mode: { value: 2 }, time: this.#time, glow: { value: new THREE.Color() }, light: { value: new THREE.Color() }, alpha: { value: 1 } },
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         vertexShader: 'uniform float time; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position; float s=p.y*p.y*.16; p.x+=sin(p.y*4.+time*5.)*s; p.z+=cos(p.y*4.+time*5.)*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
-        fragmentShader: `uniform float time; uniform vec3 glow; uniform vec3 light; uniform float alpha; varying vec2 vUv;
-          void main(){ float a=fract(vUv.x*2.+vUv.y*2.2-time*1.7); float b=fract(vUv.x*3.-vUv.y*1.3-time*2.3);
-            float band=step(.6,a); float thin=step(.86,b); if(band+thin<.5) discard;
-            gl_FragColor=vec4(mix(glow,light,max(thin,step(.86,a))),alpha*smoothstep(1.,.82,vUv.y));
+        fragmentShader: `uniform float mode; uniform float time; uniform vec3 glow; uniform vec3 light; uniform float alpha; varying vec2 vUv; ${NOISE}
+          void main(){ float a=fract(vUv.x*2.+vUv.y*2.2-time*1.7); float b=fract(vUv.x*3.-vUv.y*1.3-time*2.3); vec3 c; float al=1.;
+            if(mode>3.5&&mode<4.5){ // 水龍捲：連續的水體，流線與頂端的白沫
+              float n=noise(vec2(vUv.x*14.-time*5.,vUv.y*5.-time*3.)); float foam=step(.86-n*.2,vUv.y); al=mix(.6,1.,max(foam,step(.8,a))); c=mix(glow,light,max(step(.8,a),foam)); if(vUv.y<.08+n*.05) c=vec3(1.); }
+            else if(mode>4.5&&mode<5.5){ // 沙暴：一粒一粒的砂，沒有連續的線
+              float g=hash(floor(vec2(vUv.x*70.-time*26.,vUv.y*34.+vUv.x*9.))); float d=noise(vec2(vUv.x*6.-time*4.,vUv.y*4.)); if(g<.62-d*.35) discard; c=g>.9?light:mix(glow*.6,glow,g); }
+            else { float band=step(.6,a); float thin=step(.86,b); if(band+thin<.5) discard; c=mix(glow,light,max(thin,step(.86,a))); }
+            gl_FragColor=vec4(c,al*alpha*smoothstep(1.,.82,vUv.y));
             #include <colorspace_fragment>
           }`,
       }));
@@ -102,12 +108,8 @@ export class NatureVFX {
       mesh.material.uniforms.glow.value.set(glow);
       mesh.material.uniforms.light.value.set(light);
       mesh.material.uniforms.alpha.value = alpha;
-      for (let k = 0; k < bursts * 2; k++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = radius * (0.7 + Math.random() * 0.5);
-        this.#p.set(x + Math.sin(a) * r, 0.15 + Math.random() * 0.5, z + Math.cos(a) * r);
-        this.particles.spawn({ position: this.#p, velocity: this.#v.set(Math.cos(a) * 6, 1.6, -Math.sin(a) * 6), color: k % 2 ? glow : light, life: 0.35, size: 0.12, drag: 1.5, stretch: 0.8 });
-      }
+      mesh.material.uniforms.mode.value = MODE[owner.config.element];
+      this.emitter.ambient(owner, { x, y: 0, z }, radius * 2.4, bursts * 2, { hollow: 0.6 });
     };
     for (const p of this.hazards.projectiles) if (p.def.projectile.style === 'tornado') put(p.owner, p.position, p.def.projectile.halfWidth * 1.05, 2.9, 0.8);
     for (const z of this.hazards.zones) {

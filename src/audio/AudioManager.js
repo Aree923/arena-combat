@@ -71,10 +71,12 @@ export class AudioManager {
     events.on('skillStarted', ({ skill }) => this.play(skill.sound.cast, { pitch: skill.sound.pitch }));
     events.on('skillReleased', ({ skill }) => skill.sound && this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7 }));
     events.on('strikeLanded', ({ strike }) => this.play(strike.def.sound.impact, { pitch: strike.def.sound.pitch, volume: 0.6 }));
-    events.on('hit', ({ target, attack }) => {
+    events.on('hit', ({ attacker, target, attack }) => {
       if (target === player) this.play('hurt');
+      this.play(`${attacker.config.element}_hit`, { pitch: 0.92 + Math.random() * 0.16, volume: attack.reaction === 'knockback' ? 0.9 : 0.55 }); // 元素的質地疊在共用的打擊聲上
       this.play(attack.reaction === 'light' || attack.reaction === 'flinch' ? 'hit_light' : 'hit_heavy', { pitch: 0.92 + Math.random() * 0.16 });
     });
+    events.on('zoneShown', ({ zone }) => this.play(`${zone.owner.config.element}_sustain`, { volume: 0.55 }));
     events.on('dodged', ({ character }) => this.play('dodge', { pitch: 0.42 / character.dodge.duration }));
     events.on('evaded', ({ target }) => target === player && this.play('evade'));
     events.on('escaped', () => this.play('escape'));

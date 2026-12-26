@@ -57,8 +57,8 @@ export class FireVFX {
   #time = 0;
   #emit = 0;
 
-  constructor(scene, views, hazards, particles) {
-    Object.assign(this, { scene, hazards, particles });
+  constructor(scene, views, hazards, particles, emitter) {
+    Object.assign(this, { scene, hazards, particles, emitter });
     const skills = views.flatMap((v) => v.character.skills.list);
     const style = (name) => skills.some((s) => s.projectile?.style === name);
     const zone = (name) => skills.some((s) => s.fx?.zone === name);
@@ -133,13 +133,8 @@ export class FireVFX {
     if (this.chain) this.#updateChain(dt, bursts);
   }
 
-  #trail(owner, spread, size, bursts, speed = 1) {
-    const { glow, light } = owner.config.appearance;
-    for (let k = 0; k < bursts; k++) {
-      const at = this.#p.clone();
-      at.x += (Math.random() - 0.5) * spread; at.y += (Math.random() - 0.5) * 0.3; at.z += (Math.random() - 0.5) * spread;
-      this.particles.spawn({ position: at, velocity: this.#v.set((Math.random() - 0.5) * speed, 0.8 + Math.random(), (Math.random() - 0.5) * speed), color: Math.random() < 0.35 ? light : glow, life: 0.35 + Math.random() * 0.25, size, drag: 1.5, soft: 0.6 });
-    }
+  #trail(owner, spread, size, bursts) {
+    this.emitter.ambient(owner, this.#p, spread, bursts, { scale: size / 0.3, height: 0.2 });
   }
 
   #placeBird(owner, { x, y, z }, yaw, pitch, bank, scale, bursts) {
