@@ -1,0 +1,36 @@
+/* 真人對戰：大廳、房間、對戰中選單 */
+.online { align-items: center; background: linear-gradient(90deg, rgb(38 22 31 / 0.86) 0, rgb(38 22 31 / 0.66) 36%, transparent 66%); }
+.online .panel { padding: 28px clamp(24px, 7vw, 110px); display: grid; gap: 16px; width: min(560px, 100%); margin: auto 0; }
+.online h2 { font-size: clamp(34px, 5vw, 60px); }
+.online p { margin: 0; line-height: 1.6; }
+.online .stack { width: min(340px, 100%); }
+.online-message { padding: 8px 12px; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--gold); }
+.field { display: grid; gap: 6px; font-size: 14px; font-weight: 700; width: min(340px, 100%); }
+:is(.field, .join) input { font: inherit; font-size: 16px; width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; color: var(--ink); background: var(--paper); user-select: text; -webkit-user-select: text; }
+:is(.field, .join) input:focus-visible { outline: 3px solid var(--gold); }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; }
+#room-code { text-transform: uppercase; letter-spacing: 0.12em; }
+#room-code::placeholder { letter-spacing: 0; }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.searching { font-size: 20px; font-weight: 700; }
+.server { font-size: 14px; width: min(340px, 100%); }
+.server summary { cursor: pointer; padding: 6px 0; }
+.room { display: grid; gap: 8px; }
+.code-row { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.select .details .room-code { display: inline; font-size: 26px; letter-spacing: 0.1em; user-select: text; -webkit-user-select: text; }
+.copy { min-height: 32px; padding: 0 12px; border: 0; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--paper); }
+.select .seats { gap: 4px; }
+.select .seats li { justify-content: space-between; padding: 7px 10px; font-size: 14px; background: rgb(38 22 31 / 0.6); box-shadow: inset 3px 0 0 rgb(255 245 232 / 0.4); }
+.select .seats li.ready { box-shadow: inset 3px 0 0 var(--gold); }
+.seats span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seats em { flex: none; font-style: normal; color: var(--gold); }
+.online-menu { z-index: 4; }
+.online-menu .stack p { margin: 0 0 4px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .online .panel { padding: 12px calc(24px + var(--safe-l)); gap: 8px; width: min(480px, 64vw); }
+  .online h2 { font-size: 26px; }
+  .online .panel > p:not(.online-message) { display: none; }
+  .field { grid-template-columns: auto 1fr; align-items: center; }
+  .online .stack { gap: 7px; }
+  :is(.field, .join) input { min-height: 40px; }
+}

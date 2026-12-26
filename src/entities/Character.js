@@ -45,6 +45,8 @@ export class Character {
     this.previousYaw = spawn.yaw;
     this.grounded = true;
     this.hp = this.stats.maxHp;
+    /** HP 不會低於此值。只有真人對戰的畫面端會設為 1：死亡一律等伺服器裁定 */
+    this.hpFloor = 0;
     /** @type {AttackAction|null} */
     this.attack = null;
     this.cooldowns = new CooldownManager();
@@ -343,7 +345,7 @@ export class Character {
    */
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
     if (!this.isAlive) return false;
-    this.hp = Math.max(0, this.hp - damage);
+    this.hp = Math.max(this.hpFloor, this.hp - damage);
     if (this.hp > 0 && this.attack?.hasArmor) return false; // 霸體：只受傷，不中斷
     // 擊退途中被追打只受傷：若重設反應，恢復保護會失效而形成無限連段
     if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
@@ -381,7 +383,7 @@ export class Character {
 
   /** 持續傷害：不影響動作，但可以致死 */
   receiveTick(damage) {
-    this.hp = Math.max(0, this.hp - damage);
+    this.hp = Math.max(this.hpFloor, this.hp - damage);
     if (this.hp <= 0) this.#die();
   }
 

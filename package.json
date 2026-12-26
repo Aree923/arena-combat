@@ -1,6 +1,6 @@
 {
   "name": "arena-combat",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "3D anime-inspired real-time arena combat game",
@@ -10,11 +10,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "server": "node server/index.js",
+    "online": "vite build && node server/index.js"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

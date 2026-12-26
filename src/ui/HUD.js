@@ -124,6 +124,8 @@ export class HUD {
     this.player.name.textContent = names ? `${names.local}・${player.config.name}` : player.config.name;
     this.#statusTimer = 0;
     this.connection = '';
+    this.latency = null;
+    this.root.classList.toggle('online', !!names);
     this.resourceName.textContent = RESOURCE_RULES[player.config.element].name;
     this.resourceBar.root.style.setProperty('--fill', `#${player.config.appearance.glow.toString(16).padStart(6, '0')}`);
     for (const [slot, view] of Object.entries(this.slots)) view.name.textContent = player.skills.skills[slot].name;
@@ -153,7 +155,8 @@ export class HUD {
     this.#statusTimer = STATUS_HOLD;
   }
 
-  #setStatus(text) {
+  #setStatus(state) {
+    const text = this.latency === null ? state : `${state}・${this.latency} ms`;
     if (this.status.textContent !== text) this.status.textContent = text;
   }
 

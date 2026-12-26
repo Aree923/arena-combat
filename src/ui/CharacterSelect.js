@@ -5,6 +5,7 @@ import { DEFAULT_CHOICE, GENDERS } from '../characters/characterFactory.js';
 import { ELEMENTS } from '../elements/elementDefinitions.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { WEAPONS } from '../weapons/weaponDefinitions.js';
+import { RoomPanel } from './OnlineLobby.js';
 import { button, el, keyName } from './dom.js';
 
 export const RANDOM = 'random';
@@ -32,7 +33,8 @@ export class CharacterSelect {
   #choice = { ...DEFAULT_CHOICE };
   #rival = { element: RANDOM, weapon: RANDOM };
 
-  constructor({ onStart, onBack, onChoice, onDifficulty }) {
+  constructor({ onStart, onBack, onChoice, onDifficulty, onReady, onLeaveRoom }) {
+    this.room = new RoomPanel({ onReady, onLeaveRoom });
     const update = (key) => (id) => {
       this.#choice[key] = id;
       onChoice({ ...this.#choice });
@@ -81,13 +83,24 @@ export class CharacterSelect {
       el(
         'div',
         { class: 'details' },
+        this.room.root,
         this.name,
         this.tag,
         this.playstyle,
         this.skills,
-        el('div', { class: 'actions' }, button('開始對戰', () => onStart({ rival: { ...this.#rival } }), true), button('返回', onBack)),
+        (this.soloActions = el('div', { class: 'actions' }, button('開始對戰', () => onStart({ rival: { ...this.#rival } }), true), button('返回', onBack))),
+        this.room.actions,
       ),
     );
+  }
+
+  /** 單人與真人對戰共用選角；真人對戰改顯示房間資訊與準備，沒有 AI 難度與對手設定 */
+  setMode(mode) {
+    const online = mode === 'online';
+    this.root.classList.toggle('online-room', online);
+    this.room.root.hidden = this.room.actions.hidden = !online;
+    this.soloActions.hidden = online;
+    for (const node of [this.root.querySelector('.difficulty'), this.difficultyLine, this.root.querySelector('.rivals')]) node.hidden = online;
   }
 
   /** 由 Game 在建立預覽後告知目前角色 */

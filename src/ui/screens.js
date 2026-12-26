@@ -1,6 +1,6 @@
 import { button, el, keyList } from './dom.js';
 
-export function createMainMenu({ onSelect }) {
+export function createMainMenu({ onSelect, onOnline }) {
   const keys = el('div', { hidden: true }, keyList());
   const toggle = button('操作說明', () => (keys.hidden = !keys.hidden));
   const root = el(
@@ -11,7 +11,7 @@ export function createMainMenu({ onSelect }) {
       { class: 'panel' },
       el('h1', {}, '雲上試煉'),
       el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
-      el('div', { class: 'stack' }, button('選擇角色', onSelect, true), toggle),
+      el('div', { class: 'stack' }, button('選擇角色', onSelect, true), button('真人對戰', onOnline), toggle),
       keys,
     ),
   );
@@ -51,7 +51,9 @@ export function createPauseMenu({ onResume, onRestart, onQuit, onSensitivity, on
 
 const formatTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
-export function createResultScreen({ onRestart, onSelect, onQuit }) {
+export function createResultScreen({ onRestart, onSelect, onQuit, onLobby }) {
+  const solo = el('div', { class: 'stack' }, button('再戰一場', onRestart, true), button('更換角色', onSelect), button('返回主選單', onQuit));
+  const online = el('div', { class: 'stack', hidden: true }, button('返回大廳', onLobby, true), button('返回主選單', onQuit));
   const title = el('h2');
   const stats = el('dl', { class: 'stats' });
   const root = el(
@@ -62,12 +64,32 @@ export function createResultScreen({ onRestart, onSelect, onQuit }) {
       { class: 'panel' },
       title,
       stats,
-      el('div', { class: 'stack' }, button('再戰一場', onRestart, true), button('更換角色', onSelect), button('返回主選單', onQuit)),
+      solo,
+      online,
     ),
   );
+  const TITLES = { victory: '勝利', defeat: '落敗', draw: '平手' };
+  const REASONS = { left: '有玩家離開', disconnect: '有玩家斷線太久', abandoned: '雙方都離線' };
   return {
     root,
+    /** 真人對戰的結果：誰贏、誰輸 */
+    showOnline({ outcome, reason, names, player, enemy, elapsed, report }) {
+      solo.hidden = true;
+      online.hidden = false;
+      root.dataset.outcome = outcome;
+      title.replaceChildren(el('small', {}, { victory: 'Victory', defeat: 'Defeat', draw: 'Draw' }[outcome]), TITLES[outcome]);
+      const me = `${names.local}（${player.name}）`;
+      const foe = `${names.foe}（${enemy.name}）`;
+      const rows = [
+        ...(outcome === 'draw' ? [['平手', `${me}、${foe}`]] : [['勝利者', outcome === 'victory' ? me : foe], ['失敗者', outcome === 'victory' ? foe : me]]),
+        ...(REASONS[reason] ? [['結束原因', REASONS[reason]]] : []),
+        ['戰鬥時間', formatTime(elapsed)], ['造成傷害', report.damageDealt], ['受到傷害', report.damageTaken], ['閃避成功', `${report.evades} 次`],
+      ];
+      stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
+    },
     show({ victory, player, enemy, elapsed, report, difficulty }) {
+      solo.hidden = false;
+      online.hidden = true;
       root.dataset.outcome = victory ? 'victory' : 'defeat';
       title.replaceChildren(el('small', {}, victory ? 'Victory' : 'Defeat'), victory ? '勝利' : '落敗');
       const rows = [

@@ -79,6 +79,6 @@ export class AudioManager {
     events.on('evaded', ({ target }) => target === player && this.play('evade'));
     events.on('escaped', () => this.play('escape'));
     events.on('staggered', () => this.play('stagger'));
-    events.on('battleEnded', ({ outcome }) => this.play(outcome));
+    events.on('battleEnded', () => this.play(player.isAlive ? 'victory' : 'defeat'));
   }
 }
