@@ -16,6 +16,11 @@ npm run preview    # 以 http://127.0.0.1:4173 檢視 dist/
 
 `dist/` 必須經由 HTTP 伺服器開啟，直接點兩下 `index.html` 不會運作。
 
+## 放上 GitHub 並自動更新
+
+`.github/workflows/pages.yml` 會在每次推送到 `main` 時跑測試、建置並更新 GitHub Pages；測試沒過就維持上一版。
+第一次使用要到儲存庫的 Settings → Pages，把 Source 設為 **GitHub Actions**。
+
 ## 操作
 
 | 按鍵 | 功能 |
