@@ -79,7 +79,7 @@ test('選擇難度會套用到對手，並在重新開始後保留', async ({ pa
   await start(page);
   const id = () => page.evaluate(() => window.__arena.session.ai.profile.id);
   expect(await id()).toBe('hard');
-  await expect(page.locator('.enemy')).toContainText('困難');
+  await expect(page.locator('.plate')).toContainText('困難');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '重新開始' }).click();
   expect(await id()).toBe('hard');
@@ -96,7 +96,7 @@ test('選擇性別、元素、武器會套用到角色', async ({ page }) => {
     return { gender, element, weapon };
   });
   expect(config).toEqual({ gender: 'male', element: 'thunder', weapon: 'bow' });
-  await expect(page.locator('.slot.skill1')).toContainText('傳雷箭');
+  await expect(page.locator('.act-skill1')).toContainText('傳雷箭');
   await page.mouse.down();
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__arena.session.simulation.combat.hazards.projectiles.length), { intervals: [20] }).toBeGreaterThan(0);
@@ -178,8 +178,8 @@ test('Q 與 E 可各自施放、各自冷卻；能量不足時右鍵無效', asy
     if ((await ready()).e) await page.keyboard.press('KeyE');
     return (await ready()).e;
   }, { intervals: [150] }).toBe(false);
-  await expect(page.locator('.slot.skill1')).not.toHaveClass(/ready/);
-  await expect(page.locator('.slot.skill2')).not.toHaveClass(/ready/);
+  await expect(page.locator('.act-skill1')).not.toHaveClass(/ready/);
+  await expect(page.locator('.act-skill2')).not.toHaveClass(/ready/);
 });
 
 test('長按左鍵蓄力，放開出手', async ({ page }) => {
@@ -208,7 +208,7 @@ test('能量滿時按滑鼠右鍵施放大招；R 鍵沒有作用', async ({ pag
   await page.keyboard.press('KeyR');
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__cast)).toEqual([]);
-  await expect(page.locator('.slot.ultimate')).toContainText('右鍵');
+  await expect(page.locator('.act-ultimate')).toContainText('右鍵');
   await page.mouse.down({ button: 'right' });
   await expect.poll(() => page.evaluate(() => window.__cast)).toEqual(['ultimate']);
   await page.mouse.up({ button: 'right' });
@@ -232,7 +232,7 @@ test('焰心・阿爾：以鍵鼠完成連段、閃避、Q、E 與右鍵大招',
   await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
   await expect(page.locator('.tag')).toContainText('No.');
   await start(page);
-  await expect(page.locator('.resource-row')).toContainText('熱能');
+  await expect(page.locator('.self')).toContainText('熱能');
   await page.evaluate(() => {
     window.__seen = new Set();
     const { events, player, enemy } = window.__arena.session.simulation;

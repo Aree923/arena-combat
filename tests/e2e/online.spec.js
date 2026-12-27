@@ -82,6 +82,36 @@ async function compare(a, b) {
   for (const t of shared) expect(y[t], `第 ${t} 步`).toEqual(x[t]);
   return shared.length;
 }
+/**
+ * 每一幀 HUD 更新後，記下「畫面上的 HP 文字」與「該步的模擬 HP」。
+ * 模擬的 HP 每 0.1 秒由伺服器的權威狀態校正，所以畫面等於模擬，就等於伺服器。
+ */
+const watchHud = (page) => page.evaluate(() => {
+  const g = window.__arena;
+  const { hud } = g.ui;
+  const update = hud.update.bind(hud);
+  window.__hud = { frames: 0, wrong: [], shown: {} };
+  hud.update = (...args) => {
+    update(...args);
+    const { local, foe } = g.session;
+    const read = (s) => parseInt(document.querySelector(s).textContent, 10) || 0;
+    const now = { [local.id]: read('.self-hp'), [foe.id]: read(`.plate[data-id="${foe.id}"] .plate-hp`) };
+    window.__hud.frames += 1;
+    if (now[local.id] !== local.hp || now[foe.id] !== foe.hp) window.__hud.wrong.push([g.online.playback?.tick, now, local.hp, foe.hp]);
+    window.__hud.shown[g.online.playback?.tick] = now;
+  };
+});
+async function checkHud(a, b) {
+  const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__hud)));
+  for (const h of [x, y]) {
+    expect(h.frames).toBeGreaterThan(20);
+    expect(h.wrong).toEqual([]);
+  }
+  const ticks = Object.keys(x.shown).filter((t) => y.shown[t]);
+  expect(ticks.length).toBeGreaterThan(5);
+  for (const t of ticks) expect(y.shown[t], `第 ${t} 步雙方畫面上的 HP`).toEqual(x.shown[t]);
+  expect(new Set(Object.values(x.shown).map((v) => JSON.stringify(v))).size).toBeGreaterThan(3); // HP 真的有變化
+}
 /** 走向對手並連續普攻，直到結束 */
 async function hunt(page) {
   await page.keyboard.down('KeyW');
@@ -96,9 +126,9 @@ async function hunt(page) {
 async function huntTouch(page) {
   const fingers = await createFingers(page);
   const stick = await center(page, '.stick-base');
-  const attack = await center(page, '.tb-attack');
-  const skill = await center(page, '.tb-skill1');
-  const ultimate = await center(page, '.tb-ultimate');
+  const attack = await center(page, '.act-attack');
+  const skill = await center(page, '.act-skill1');
+  const ultimate = await center(page, '.act-ultimate');
   await fingers.down(1, ...stick);
   await fingers.move(1, stick[0], stick[1] - 50);
   while ((await view(page)).flow === 'BATTLE') {
@@ -121,11 +151,12 @@ test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結�
   const [va, vb] = [await view(a), await view(b)];
   expect([va.left.name, va.right.name]).toEqual([vb.left.name, vb.right.name]); // 看到的是同樣兩名角色
   expect(va.mine.name).not.toBe(vb.mine.name); // 各自操作自己的
-  await expect(a.locator('.hud .player')).toContainText('小甲');
-  await expect(a.locator('.hud .enemy')).toContainText('小乙');
-  await expect(b.locator('.hud .player')).toContainText('小乙');
-  await expect(b.locator('.hud .enemy')).toContainText('小甲');
-  await Promise.all([record(a), record(b)]);
+  await expect(a.locator('.hud .self')).toContainText('小甲');
+  await expect(a.locator('.hud .plate[data-faction="enemy"]')).toContainText('小乙');
+  await expect(b.locator('.hud .self')).toContainText('小乙');
+  await expect(b.locator('.hud .plate[data-faction="enemy"]')).toContainText('小甲');
+  await Promise.all([record(a), record(b), watchHud(a), watchHud(b)]);
+  expect(await a.evaluate(() => getComputedStyle(document.querySelector('.hud')).backgroundImage)).toBe('none'); // 大廳的暗色背景不能留在戰鬥畫面上
   await b.screenshot({ path: 'test-results/online-pc.png', timeout: 60_000 });
   await Promise.all([hunt(a), flow(b, 'DEFEAT', FIGHT)]);
   await flow(a, 'VICTORY');
@@ -137,6 +168,7 @@ test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結�
   expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, 0]);
   expect([ea.corrections, eb.corrections]).toEqual([0, 0]);
   await compare(a, b);
+  await checkHud(a, b);
   await a.screenshot({ path: 'test-results/online-result.png', timeout: 60_000 });
   await press(a, '返回大廳');
   await expect(a.getByRole('button', { name: '公開配對' })).toBeEnabled();

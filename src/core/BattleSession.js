@@ -7,6 +7,17 @@ import { PlayerController } from '../controllers/PlayerController.js';
 import { VFXManager } from '../effects/VFXManager.js';
 import { CharacterView } from '../entities/CharacterView.js';
 
+/** 目標倒地時自動改鎖定最近的另一名敵人；玩家自己解除鎖定則不會重新鎖上 */
+export function createLockOn(owner, getCandidates) {
+  let previous = null;
+  const lockOn = new LockOnSystem(owner, getCandidates, (target) => {
+    const fallen = !target && previous && !previous.isAlive;
+    previous = target;
+    if (fallen) lockOn.acquireNearest();
+  });
+  return lockOn;
+}
+
 /**
  * 一場戰鬥的組裝與生命週期：模擬、控制器、角色畫面與特效。
  * 重新開始＝dispose 後建立新的 session，因此不可能殘留上一場的狀態。
@@ -22,7 +33,13 @@ export class BattleSession {
     this.views = [this.local, this.foe].map((c) => new CharacterView(c, scene));
     this.spacing = new FighterSpacing(...this.views);
     this.vfx = new VFXManager(scene, events, this.views, this.simulation.combat.hazards);
-    this.lockOn = new LockOnSystem(this.local, () => [this.foe]);
+    /**
+     * 場上所有角色，以 ID 辨識；HUD、鎖定與鏡頭都從這裡取得，不假設只有兩個人。
+     * faction 以本機玩家的角度區分：self 自己、ally 隊友、enemy 敵人
+     * @type {{id:string, faction:'self'|'ally'|'enemy', character:object, view:CharacterView}[]}
+     */
+    this.roster = this.views.map((view) => ({ id: view.character.id, faction: view.character === this.local ? 'self' : 'enemy', character: view.character, view }));
+    this.lockOn = createLockOn(this.local, () => this.roster.filter((e) => e.faction === 'enemy').map((e) => e.character));
     this.input = input;
     this.cameraController = camera;
   }
@@ -40,6 +57,10 @@ export class BattleSession {
       (this.ai = new AIController({ character: enemy, target: player, profile: this.difficulty, hazards: this.simulation.combat.hazards })),
     );
     this.lockOn.acquireNearest();
+  }
+
+  viewOf(character) {
+    return this.roster.find((e) => e.character === character)?.view ?? null;
   }
 
   updateViews(dt, alpha) {

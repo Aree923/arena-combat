@@ -64,7 +64,7 @@ test('兩根手指同時移動與攻擊；普攻連點接連段，長按是重�
   await page.evaluate(() => { window.__seen = []; const { events, player } = window.__arena.session.simulation; events.on('attackStarted', (e) => e.character === player && window.__seen.push(e.attack.def.id)); });
   const fingers = await createFingers(page);
   const [x, y] = await center(page, '.stick-base');
-  const attack = await center(page, '.tb-attack');
+  const attack = await center(page, '.act-attack');
   const before = await read(page);
   await fingers.down(1, x, y);
   await fingers.move(1, x, y - 50);
@@ -79,7 +79,7 @@ test('兩根手指同時移動與攻擊；普攻連點接連段，長按是重�
   await expect.poll(async () => (await read(page)).player.state).toBe('Idle');
   await fingers.down(2, ...attack);
   await expect.poll(() => page.evaluate(() => !!window.__arena.session.simulation.player.attack?.charging), { intervals: [30] }).toBe(true);
-  await expect(page.locator('.tb-attack')).toHaveClass(/down/);
+  await expect(page.locator('.act-attack')).toHaveClass(/down/);
   await fingers.up(2);
   await expect.poll(() => page.evaluate(() => window.__seen.some((id) => id.includes('heavy')))).toBe(true);
 });
@@ -89,9 +89,9 @@ test('閃避、技能 1、技能 2、大招都連到戰鬥系統；冷卻與能�
   await quiet(page);
   await page.evaluate(() => { window.__seen = []; const { events, player } = window.__arena.session.simulation; events.on('skillStarted', (e) => e.character === player && window.__seen.push(e.skill.slot)); events.on('dodged', (e) => e.character === player && window.__seen.push('dodge')); });
   const fingers = await createFingers(page);
-  const press = async (name) => { const at = await center(page, `.tb-${name}`); await fingers.tap(3, ...at); };
+  const press = async (name) => { const at = await center(page, `.act-${name}`); await fingers.tap(3, ...at); };
   const seen = () => page.evaluate(() => window.__seen);
-  const button = (name) => page.locator(`.tb-${name}`);
+  const button = (name) => page.locator(`.act-${name}`);
 
   await expect(button('ultimate')).toHaveAttribute('aria-disabled', 'true');
   await expect(button('ultimate')).toContainText('%');
@@ -107,7 +107,7 @@ test('閃避、技能 1、技能 2、大招都連到戰鬥系統；冷卻與能�
     await expect(button(name)).not.toHaveClass(/ready/);
     if (name === 'dodge') continue;
     // 顯示的秒數和模擬中的剩餘冷卻一致
-    const { shown, real } = await page.evaluate((slot) => ({ shown: Number(document.querySelector(`.tb-${slot} b`).textContent), real: window.__arena.session.simulation.player.skills.remaining(slot) }), name);
+    const { shown, real } = await page.evaluate((slot) => ({ shown: Number(document.querySelector(`.act-${slot} .act-time`).textContent), real: window.__arena.session.simulation.player.skills.remaining(slot) }), name);
     expect(Math.abs(shown - Math.ceil(real))).toBeLessThanOrEqual(1);
   }
   const used = (await seen()).length;
@@ -128,7 +128,7 @@ test('只用觸控打贏一場 AI 對戰並看到結算', async ({ page }) => {
   await start(page);
   const fingers = await createFingers(page);
   const [x, y] = await center(page, '.stick-base');
-  const attack = await center(page, '.tb-attack');
+  const attack = await center(page, '.act-attack');
   await fingers.down(1, x, y);
   await fingers.move(1, x, y - 50);
   await expect.poll(async () => {
@@ -161,7 +161,7 @@ for (const [width, height, name] of [[568, 320, '小型手機'], [667, 375, 'iPh
     await start(page);
     const boxes = await page.evaluate(() => {
       const pick = (name, selector) => { const b = document.querySelector(selector).getBoundingClientRect(); return { name, l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      return [pick('自己', '.hud .player .row'), pick('對手', '.hud .enemy .row'), pick('戰況', '.hud .status'), pick('選單', '.menu-button'), pick('搖桿', '.stick-base'), ...['attack', 'dodge', 'skill1', 'skill2', 'ultimate'].map((a) => pick(a, `.tb-${a}`))];
+      return [pick('自己', '.hud .self'), pick('對手', '.hud .plate'), pick('戰況', '.hud .status'), pick('選單', '.menu-button'), pick('搖桿', '.stick-base'), ...['attack', 'dodge', 'skill1', 'skill2', 'ultimate'].map((a) => pick(a, `.act-${a}`))];
     });
     const [attack, dodge] = ['attack', 'dodge'].map((n) => boxes.find((b) => b.name === n));
     expect(dodge.l, '閃避在普攻右邊').toBeGreaterThanOrEqual(attack.r);

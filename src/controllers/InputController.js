@@ -29,6 +29,8 @@ export class InputController {
     this.lockUnavailable = false;
     /** 觸控操作中：不鎖定滑鼠，也忽略瀏覽器由觸控模擬出的滑鼠事件 */
     this.touch = false;
+    /** @type {(action:string)=>void} 按下的當下通知介面播放回饋；不影響操作本身 */
+    this.onPress = () => {};
     const options = { signal: this.#abort.signal };
     window.addEventListener('keydown', this.#onKeyDown, options);
     window.addEventListener('keyup', (e) => {
@@ -66,6 +68,7 @@ export class InputController {
     if (!this.enabled) return;
     this.#pressed.add(action);
     this.#heldActions.add(action);
+    this.onPress(action);
   }
 
   release(action) {
@@ -136,6 +139,7 @@ export class InputController {
     if (action) {
       this.#pressed.add(action);
       this.#heldActions.add(action);
+      this.onPress(action);
     }
   };
 
@@ -145,8 +149,12 @@ export class InputController {
     if (event.button === 0) {
       this.#pressed.add('attack');
       this.#heldActions.add('attack');
+      this.onPress('attack');
     }
-    if (event.button === 2) this.#pressed.add('ultimate');
+    if (event.button === 2) {
+      this.#pressed.add('ultimate');
+      this.onPress('ultimate');
+    }
   };
 
   #onMouseMove = (event) => {

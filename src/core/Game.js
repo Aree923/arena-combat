@@ -277,7 +277,7 @@ export class Game {
     const target = this.session.lockOn.target;
     this.camera.update(dt, {
       player: player.position,
-      target: target && this.session.views[1].position,
+      target: this.session.viewOf(target)?.position,
       look: this.state.is(G.BATTLE) ? this.input.takeLook() : NO_LOOK,
     });
   }

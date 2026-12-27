@@ -4,6 +4,24 @@ import { BodyClearance } from '../animation/BodyClearance.js';
 import { damp, lerp, lerpAngle } from '../core/math.js';
 import { createCharacterModel } from '../models/characterModel.js';
 
+/** 以站立姿勢量測身體的最高點；武器不算，否則舉著長柄武器的角色名牌會飄得很高 */
+function headTop({ group, weapons }) {
+  const held = new Set(Object.values(weapons));
+  const box = new THREE.Box3();
+  let top = 0;
+  const visit = (node) => {
+    if (held.has(node)) return;
+    if (node.isMesh) {
+      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+      top = Math.max(top, box.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld).max.y);
+    }
+    node.children.forEach(visit);
+  };
+  group.updateMatrixWorld(true);
+  visit(group);
+  return top;
+}
+
 /** 角色的畫面表現。只讀取 Character，不修改任何戰鬥資料。 */
 export class CharacterView {
   #flash = 0;
@@ -15,6 +33,8 @@ export class CharacterView {
     this.model = createCharacterModel(character.config.appearance, character.weapon.id);
     this.animation = new AnimationController(this.model, character);
     this.clearance = new BodyClearance(this.model, character.weapon.id);
+    /** 頭頂（含髮型與帽子）離腳底的高度，供頭頂名牌與鎖定標記使用 */
+    this.height = headTop(this.model);
     /** 內插後的畫面位置，供鏡頭與 UI 使用 */
     this.position = new THREE.Vector3();
     scene.add(this.model.group);
