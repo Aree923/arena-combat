@@ -149,7 +149,7 @@ test('多角色（3 對 3 的名單）：五張名牌各自綁定 ID、陣營與
   const fixed = await page.evaluate(() => ['.self', '.act-attack', '.act-ultimate'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return { id: s, l: b.left, t: b.top, r: b.right, b: b.bottom }; }));
   const all = [...shown, ...fixed];
   all.forEach((a, i) => all.forEach((b, j) => i < j && expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, `${a.id} 與 ${b.id} 不重疊`).toBe(false)));
-  await page.screenshot({ path: 'test-results/hud-3v3.png' });
+  await page.screenshot({ path: 'test-results/hud-3v3.png', timeout: 60_000 });
 
   // 只改其中一人的 HP，其他人的血條不會跟著動
   await page.evaluate(() => (window.__arena.session.roster.find((e) => e.id === 'enemy-2').character.hp = 777));

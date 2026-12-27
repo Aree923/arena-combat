@@ -90,7 +90,11 @@ const watchHud = (page) => page.evaluate(() => {
   const g = window.__arena;
   const { hud } = g.ui;
   const update = hud.update.bind(hud);
-  window.__hud = { frames: 0, wrong: [], shown: {} };
+  window.__hud = { frames: 0, wrong: [], shown: {}, steps: {} };
+  // 每一步的 HP 都記下來：慢的機器每秒只畫幾幀，兩邊很少剛好畫到同一步，所以拿對方的逐步紀錄來比
+  const sim = g.session.simulation;
+  const step = sim.step.bind(sim);
+  sim.step = (dt) => { step(dt); if (!g.online.playback?.isOver) window.__hud.steps[g.online.playback.tick + 1] = Object.fromEntries(sim.characters.map((c) => [c.id, c.hp])); };
   hud.update = (...args) => {
     update(...args);
     const { local, foe } = g.session;
@@ -98,7 +102,7 @@ const watchHud = (page) => page.evaluate(() => {
     const now = { [local.id]: read('.self-hp'), [foe.id]: read(`.plate[data-id="${foe.id}"] .plate-hp`) };
     window.__hud.frames += 1;
     if (now[local.id] !== local.hp || now[foe.id] !== foe.hp) window.__hud.wrong.push([g.online.playback?.tick, now, local.hp, foe.hp]);
-    window.__hud.shown[g.online.playback?.tick] = now;
+    if (g.online.playback && !g.online.playback.isOver) window.__hud.shown[g.online.playback.tick] = now;
   };
 });
 async function checkHud(a, b) {
@@ -107,9 +111,11 @@ async function checkHud(a, b) {
     expect(h.frames).toBeGreaterThan(20);
     expect(h.wrong).toEqual([]);
   }
-  const ticks = Object.keys(x.shown).filter((t) => y.shown[t]);
-  expect(ticks.length).toBeGreaterThan(5);
-  for (const t of ticks) expect(y.shown[t], `第 ${t} 步雙方畫面上的 HP`).toEqual(x.shown[t]);
+  for (const [mine, other] of [[x, y], [y, x]]) {
+    const ticks = Object.keys(mine.shown).filter((t) => other.steps[t]);
+    expect(ticks.length).toBeGreaterThan(20);
+    for (const t of ticks) expect(mine.shown[t], `第 ${t} 步：畫面上的 HP 與另一名玩家那邊相同`).toEqual(other.steps[t]);
+  }
   expect(new Set(Object.values(x.shown).map((v) => JSON.stringify(v))).size).toBeGreaterThan(3); // HP 真的有變化
 }
 /** 走向對手並連續普攻，直到結束 */
