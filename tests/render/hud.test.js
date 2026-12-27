@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
@@ -99,5 +100,14 @@ describe('鎖定目標', () => {
     expect(lock.cycle()).toBeNull();
     lock.update();
     expect(lock.target).toBeNull();
+  });
+});
+
+describe('Safari 核心的當機防範', () => {
+  const css = readFileSync(new URL('../../src/ui/hud/hud.css', import.meta.url), 'utf8');
+  it('持續播放的動畫不使用 filter；有 clip-path 的血條與名牌，受擊動畫也不使用', () => {
+    for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+) \{((?:[^{}]*\{[^{}]*\})*)/g)) expect(body, name).not.toContain('filter');
+    for (const file of ['VitalsBar.js', 'Nameplates.js']) expect(readFileSync(new URL(`../../src/ui/hud/${file}`, import.meta.url), 'utf8'), file).not.toContain('filter:');
+    expect(readdirSync(new URL('../../src/ui/hud/', import.meta.url))).toContain('VitalsBar.js');
   });
 });

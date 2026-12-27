@@ -65,9 +65,15 @@
 .vitals.warn { --hp: #ffc24d; }
 .vitals.low { --hp: #ff5148; }
 .vitals.low .vitals-hp b { color: #ffa59d; }
-.vitals.low .vitals-frame { animation: hud-vitals 0.7s infinite alternate; }
+.vitals-frame::after { content: ''; position: absolute; inset: 0; background: #ff2a20; opacity: 0; }
+.vitals.low .vitals-frame::after { animation: hud-vitals 0.7s infinite alternate; }
 .vitals.dead { filter: grayscale(1); opacity: 0.7; }
-@keyframes hud-vitals { from { filter: none; } to { filter: brightness(1.7) drop-shadow(0 0 7px #ff4038); } }
+/*
+ * 不要對有 clip-path 的元素做 filter 動畫：同時有受擊動畫時，Safari 核心（WebKit）的頁面會直接當掉。
+ * 閃光與警示一律用疊上去的色塊改透明度。
+ */
+@keyframes hud-vitals { from { opacity: 0; } to { opacity: 0.42; } }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 @keyframes hud-alarm { to { box-shadow: 0 0 0 1.5px #ff6257, 0 0 14px 2px #ff4038; } }
 .hud::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.4s; background: radial-gradient(ellipse at center, transparent 68%, rgb(224 34 28 / 0.42) 100%); }
 .hud.danger::before { opacity: 1; }
@@ -77,7 +83,7 @@
 .plate { position: absolute; left: 0; top: 0; width: 148px; will-change: transform; transform-origin: 0 0; --fill: var(--enemy); --side: var(--enemy); }
 .plate[data-faction='ally'] { --fill: var(--ally); --side: var(--ally); }
 .plate.locked { width: 222px; z-index: 1; }
-.plate-body { padding: 4px 8px 5px; background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--side) 70%, transparent); clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%, 0 5px); }
+.plate-body { position: relative; padding: 4px 8px 5px; background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--side) 70%, transparent); clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%, 0 5px); }
 .plate.locked .plate-body { background: rgb(9 14 24 / 0.78); border-bottom-width: 2px; }
 .plate-head { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; font-size: 12px; line-height: 1.25; white-space: nowrap; }
 .plate-mark { flex: none; width: 7px; height: 7px; background: var(--side); rotate: 45deg; } /* 敵人為菱形、隊友為圓形，不只靠顏色區分 */
@@ -222,4 +228,4 @@
 @media (max-width: 1240px) { [data-input='mouse'] .action-bar { scale: 0.86; transform-origin: 100% 100%; } [data-input='mouse'] .vitals { width: min(400px, 100vw - 764px); } }
 @media (max-width: 1100px) { [data-input='mouse'] .action-bar { scale: 0.72; } [data-input='mouse'] .act-key { font-size: 14px; } [data-input='mouse'] .vitals { width: min(360px, 100vw - 654px); bottom: calc(18px + var(--safe-b)); } }
 @media (max-width: 860px) { [data-input='mouse'] .vitals { left: calc(20px + var(--safe-l)); translate: none; width: min(300px, 100vw - 360px); } }
-@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } .vitals.low .vitals-frame, .plate.low .meter.hp, .act-ultimate.ready::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } .vitals.low .vitals-frame::after, .plate.low .meter.hp, .act-ultimate.ready::before { animation: none; } }

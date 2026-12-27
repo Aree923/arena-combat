@@ -28,7 +28,7 @@ class Nameplate {
     this.meter = createMeter('hp');
     this.poise = createMeter('poise');
     this.chips = createChips(STATUS_EFFECTS);
-    this.body = el('div', { class: 'plate-body' }, this.cast, el('div', { class: 'plate-head' }, el('i', { class: 'plate-mark' }), this.name, this.tag, this.hp), this.meter.root, this.poise.root, this.chips.root);
+    this.body = el('div', { class: 'plate-body' }, this.cast, el('div', { class: 'plate-head' }, el('i', { class: 'plate-mark' }), this.name, this.tag, this.hp), this.meter.root, this.poise.root, this.chips.root, (this.flash = el('i', { class: 'flash' })));
     this.root = el('div', { class: 'plate', hidden: true }, this.body, this.arrow);
   }
 
@@ -82,8 +82,10 @@ class Nameplate {
     setText(this.max, isAlive ? ` / ${maxHp}` : '');
     this.root.classList.toggle('low', isAlive && hp / maxHp <= LOW);
     if (before === null) return;
-    if (hp < before) play(this.body, [{ transform: 'translateX(-5px)', filter: 'brightness(2.1)' }, { transform: 'translateX(4px)' }, { transform: 'none', filter: 'none' }], { duration: 200 });
-    else play(this.meter.root, [{ boxShadow: '0 0 10px 2px #7dffb0' }, { boxShadow: 'none' }], { duration: 420 });
+    if (hp < before) {
+      play(this.body, [{ transform: 'translateX(-5px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 200 });
+      play(this.flash, [{ opacity: 0.6 }, { opacity: 0 }], { duration: 200 });
+    } else play(this.meter.root, [{ boxShadow: '0 0 10px 2px #7dffb0' }, { boxShadow: 'none' }], { duration: 420 });
   }
 
   place(dt, target, spot, scale, edge, obstacles) {

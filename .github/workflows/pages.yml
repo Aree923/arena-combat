@@ -97,7 +97,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: xvfb-run -a npx playwright test tests/e2e/online.spec.js -g "不同瀏覽器"
+      - run: xvfb-run -a npx playwright test tests/e2e/online.spec.js -g "不同瀏覽器" --repeat-each=3
       - name: 保存結果與失敗截圖
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

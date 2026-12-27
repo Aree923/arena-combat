@@ -24,7 +24,7 @@ export class VitalsBar {
     this.resource = createMeter('resource');
     this.resource.root.append(el('u', { style: `left:${BURST_COST}%` })); // 觸發屬性爆發所需的量
     this.energy = createMeter('energy');
-    this.frame = el('div', { class: 'vitals-frame' }, this.meter.root);
+    this.frame = el('div', { class: 'vitals-frame' }, this.meter.root, (this.flash = el('i', { class: 'flash' })));
     this.root = el('div', { class: 'vitals' }, this.hp, this.frame, this.poise.root,
       el('div', { class: 'vitals-gauges' }, el('span', { class: 'gauge' }, this.resourceName, this.resource.root), el('span', { class: 'gauge' }, el('span', {}, '必殺'), this.energy.root)));
   }
@@ -53,8 +53,11 @@ export class VitalsBar {
       setText(this.max, ` / ${maxHp}`);
       this.root.classList.toggle('low', isAlive && ratio <= LOW);
       this.root.classList.toggle('warn', ratio > LOW && ratio <= WARN);
-      if (before !== null && hp < before) play(this.frame, [{ transform: 'translateX(-5px)', filter: 'brightness(1.8)' }, { transform: 'translateX(4px)' }, { transform: 'none', filter: 'none' }], { duration: 220 });
-      else if (before !== null) play(this.meter.root, [{ boxShadow: '0 0 12px 2px #7dffb0' }, { boxShadow: 'none' }], { duration: 420 });
+      if (before !== null && hp < before) {
+        play(this.frame, [{ transform: 'translateX(-5px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 220 });
+        play(this.flash, [{ opacity: 0.7 }, { opacity: 0 }], { duration: 220 });
+      }
+      if (before !== null && hp > before) play(this.meter.root, [{ boxShadow: '0 0 12px 2px #7dffb0' }, { boxShadow: 'none' }], { duration: 420 });
     }
     this.root.classList.toggle('dead', !isAlive);
     this.poise.set(Math.round((character.poise / POISE.max) * 50) / 50);
