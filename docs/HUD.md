@@ -47,3 +47,15 @@ HUD 端只要讓 `session.roster` 帶入五名其他角色即可（已用測試�
 ## 測試
 
 `tests/render/hud.test.js`（圖標、版面計算、鎖定）、`tests/e2e/hud.spec.js`（電腦版實際操作）、`tests/e2e/touch.spec.js`（觸控與七種螢幕尺寸）、`tests/e2e/online.spec.js`（真人對戰中雙方每一幀的 HP）。操作者都是自動化程式，不是真人。
+
+## 實測（2026-12-27）
+
+| 項目 | 結果 |
+|---|---|
+| 單元與整合測試 | 1171／1171 PASS |
+| 線上自動化測試（`0d691c9`，Chrome 八組、Firefox、WebKit、伺服器映像） | PASS |
+| HUD 每幀成本（開發機） | 1v1 為 0.15 毫秒；六人名單為 0.24 毫秒 |
+| Intel UHD，線上版，1024×768，每幀完整工作時間 | 中位數 13.2 毫秒、95% 在 16.5 毫秒內；拿掉 HUD 更新為 11.7 毫秒。測量時面板在背景，未包含瀏覽器合成介面的時間 |
+| Intel UHD 前景實際幀率 | NOT TESTED |
+| 實體手機、真人操作手感 | NOT TESTED |
+| 真正的 3v3 對戰 | NOT TESTED，玩法尚未製作 |

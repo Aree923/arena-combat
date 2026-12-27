@@ -247,7 +247,7 @@ test('網路中斷幾秒後自動重連，畫面不用重新載入', async ({ br
   await fight(a, b, ['earth_sword_female', 'fire_bow_male']);
   await Promise.all([record(a), record(b)]);
   await b.evaluate(() => { window.__arena.online.client.resync(); });
-  await expect(a.locator('.hud .status')).toContainText(/對手斷線|戰鬥|對戰/);
+  await expect(a.locator('.hud .status')).toContainText(/對手斷線|戰鬥|對戰|網路不穩/); // 每秒只有一兩幀的測試機，幀距本身就會被判為不穩
   const tick = (await view(b)).tick;
   await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(tick + 200);
   await b.keyboard.press('KeyW', { delay: 500 });
