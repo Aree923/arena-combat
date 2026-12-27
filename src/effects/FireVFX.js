@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { orbiterShape } from './projectileShapes.js';
 
 const BIRDS = 12; // 雙方的火鳥、鳳凰與火羽共用
 const LINKS = 26;
@@ -64,7 +65,7 @@ export class FireVFX {
     const zone = (name) => skills.some((s) => s.fx?.zone === name);
     this.birds = style('bird') || style('plume') || zone('phoenix') ? this.#createBirds() : [];
     this.suns = zone('sun') ? views.map(() => this.#createSun()) : [];
-    this.cores = zone('orbit') || zone('bells') ? views.map(() => this.#createCores()) : [];
+    this.cores = zone('orbit') || zone('bells') ? views.map((v) => this.#createCores(v.character)) : [];
     this.chain = style('chain') ? this.#createChain() : null;
     this.pulls = [];
     this.foeOf = (owner) => views.find((v) => v.character !== owner).character;
@@ -108,11 +109,12 @@ export class FireVFX {
     return strip(list);
   }
 
-  #createCores() {
-    const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.13, 1), new THREE.MeshBasicMaterial(), CORES);
+  /** 環繞物的外形由角色決定：小太陽、風鈴、雷晶、月輪、岩塊、金幣、星星 */
+  #createCores(character) {
+    const mesh = new THREE.InstancedMesh(orbiterShape(character.config.id) ?? new THREE.OctahedronGeometry(0.13, 1), new THREE.MeshBasicMaterial(), CORES);
     mesh.frustumCulled = false;
     mesh.visible = false;
-    return { mesh };
+    return { mesh, character };
   }
 
   #createChain() {
@@ -204,8 +206,8 @@ export class FireVFX {
 
   #updateCores(bursts) {
     const zones = this.hazards.zones.filter((z) => z.def.fx?.zone === 'orbit' || z.def.fx?.zone === 'bells');
-    this.cores.forEach(({ mesh }, i) => {
-      const zone = zones[i];
+    this.cores.forEach(({ mesh, character }) => {
+      const zone = zones.find((z) => z.owner === character);
       mesh.visible = !!zone;
       if (!zone) return;
       const { glow, light } = zone.owner.config.appearance;

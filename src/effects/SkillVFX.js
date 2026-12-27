@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
 import { WAVE_FRAGMENT, ZONE_FRAGMENT } from './elementShaders.js';
-import { MODE, STATUS_ELEMENTS } from './elementStyles.js';
+import { ELEMENT_STYLES, MODE, STATUS_ELEMENTS } from './elementStyles.js';
+import { orbShape, shotShape } from './projectileShapes.js';
 
 const POOL = 6; // 雙方各三波
 const ZONE_POOL = 16; // 沿路留火的招式會同時存在多個區域
@@ -15,7 +16,7 @@ const VERTEX = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMat
 
 /** 賽璐璐球體：深色外緣、本色、亮核與一點高光；箭與子彈只用亮色 */
 const CEL_ORB_VERTEX = `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.);
-  vN=normalize(normalMatrix*position); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`;
+  vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`;
 const CEL_ORB = `varying vec3 vN; varying vec3 vV; uniform vec3 color; uniform vec3 light; uniform float orb; uniform float core;
   void main(){
     float f=dot(normalize(vN),normalize(vV));
@@ -75,6 +76,9 @@ export class SkillVFX {
   constructor(scene, views, hazards, particles, emitter, onZone) {
     Object.assign(this, { views, hazards, particles, emitter, onZone });
     this.seen = new WeakSet();
+    this.round = new THREE.IcosahedronGeometry(1, 3);
+    const owners = Object.keys(ELEMENT_STYLES).filter((e) => views.some((v) => v.character.config.element === e));
+    this.shapes = Object.fromEntries(owners.map((e) => [e, { orb: orbShape(e), shot: shotShape(e) }]));
     const disc = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.telegraphs = views.map(() => this.#createTelegraph(disc()));
     this.zones = Array.from({ length: ZONE_POOL }, () => this.#createZone(disc()));
@@ -108,7 +112,7 @@ export class SkillVFX {
   }
 
   #createSmall() {
-    const mesh = shaderMesh(new THREE.OctahedronGeometry(1, 3), CEL_ORB, { color: { value: new THREE.Color() }, light: { value: new THREE.Color() }, orb: { value: 0 }, core: { value: 1 } });
+    const mesh = shaderMesh(this.round, CEL_ORB, { color: { value: new THREE.Color() }, light: { value: new THREE.Color() }, orb: { value: 0 }, core: { value: 1 } });
     mesh.material.vertexShader = CEL_ORB_VERTEX;
     mesh.material.side = THREE.FrontSide;
     return mesh;
@@ -148,9 +152,9 @@ export class SkillVFX {
     const pulsing = since >= 0 && since < pulse.count - 1;
     mesh.visible = !!warning || pulsing;
     if (mesh.visible) this.#placeTelegraph(mesh, view, skill, warning ? attack.elapsed / skill.windup : since % 1, glow, attack.radiusAt(warning ? 0 : Math.floor(since) + 1));
-    if (!skill || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return;
+    if (!skill || attack.elapsed < skill.windup * 0.35 || attack.elapsed > skill.windup + Math.min(skill.active, 0.3)) return; // 起手的前段由 SkillSignature 演出
     const { density = 1, color = glow, light: tint = light } = skill.fx ?? {};
-    this.emitter.ambient(character, view.position, skill.radius && !warning ? skill.radius * 1.6 : 1.7, bursts * 1.5 * density, { color, light: tint, height: 0.35, hollow: 0.7, scale: 0.85 });
+    this.emitter.ambient(character, view.position, skill.radius && !warning ? skill.radius * 1.6 : 1.7, bursts * (attack.elapsed < skill.windup ? 0.5 : 1.3) * density, { color, light: tint, height: 0.35, hollow: 0.7, scale: 0.85 });
   }
 
   #placeTelegraph(mesh, view, skill, progress, glow, radius) {
@@ -230,9 +234,12 @@ export class SkillVFX {
       const { uniforms } = mesh.material;
       uniforms.orb.value = orb ? 1 : 0;
       uniforms.core.value = bubble ? 0 : 1;
-      mesh.scale.set(r, r, bubble ? r : orb ? 0.5 : style === 'arrow' ? 0.5 : 0.22);
+      mesh.scale.set(r, r, bubble ? r : orb ? 0.46 : style === 'arrow' ? 0.5 : 0.22);
+      if (!orb) mesh.scale.x = mesh.scale.y = r * 1.5; // 彈體有自己的輪廓，放大一點才看得出來
       mesh.position.set(shot.position.x, shot.position.y + (orb ? 1.0 : 1.18), shot.position.z);
-      mesh.rotation.y = shot.yaw;
+      const { orb: ball, shot: dart } = this.shapes[shot.owner.config.element];
+      mesh.geometry = bubble ? this.round : orb ? ball : dart;
+      mesh.rotation.set(0, shot.yaw, orb && !bubble ? this.#time.value * 7 : 0);
       uniforms.color.value.set(glow);
       uniforms.light.value.set(light);
       this.particles.spawn({ position: mesh.position, velocity: this.#v.set(shot.direction.x * 2, 0, shot.direction.z * 2), color: glow, life: orb ? 0.2 : 0.14, size: orb ? 0.34 : 0.1 + halfWidth * 0.4, stretch: orb ? 0 : 1.2, soft: 0.7 });
@@ -266,6 +273,8 @@ export class SkillVFX {
   }
 
   dispose() {
+    for (const { orb, shot } of Object.values(this.shapes)) { orb.dispose(); shot.dispose(); }
+    this.round.dispose();
     for (const mesh of this.#meshes()) {
       mesh.removeFromParent();
       mesh.geometry.dispose();

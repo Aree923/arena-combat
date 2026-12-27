@@ -79,6 +79,8 @@ await page.evaluate(() => {
     frames(count, stride, onFrame, over = Infinity) {
       const tris = [], calls = [], cpu = [];
       let worst = null;
+      let late = 0;
+      let ready = null; // 第一幀畫完時已編譯好的著色器；之後才多出來的，就是玩家會感覺到的停頓
       for (let i = 0; i < count; i++) {
         onFrame?.(i);
         const draw = i % stride === 0;
@@ -91,11 +93,17 @@ await page.evaluate(() => {
         g.scene.lighting.follow(g.session.views[0].position);
         renderer.render(g.scene.scene, g.scene.camera);
         const { triangles, calls: c } = renderer.info.render;
-        if (triangles > over && triangles > (worst?.合計 ?? 0)) worst = { 秒: +(i / 60).toFixed(2), ...P.breakdown() };
+        const keys = renderer.info.programs.map((p) => p.cacheKey);
+        ready ??= new Set(keys);
+        for (const k of keys) if (!ready.has(k)) { ready.add(k); late += 1; }
+        if (triangles > over && triangles > (worst?.合計 ?? 0)) {
+          worst = { 秒: +(i / 60).toFixed(2), ...P.breakdown() };
+          for (const p of renderer.info.programs) ready.add(p.cacheKey); // 分解時會關掉陰影重畫，那些著色器不算遊戲造成的
+        }
         tris.push(triangles);
         calls.push(c);
       }
-      return { tris, calls, cpu, worst };
+      return { tris, calls, cpu, worst, late };
     },
   });
   g.scene.adaptive = false;
@@ -120,17 +128,17 @@ if (mode === 'skills') {
         Object.assign(enemy.position, { x: 0, z: distance / 2 });
         for (const p of [player, enemy]) s.physics.syncCharacter(p.id, p.position);
         player.skills.gainEnergy(100);
-        const { tris, calls, worst } = window.__perf.frames(seconds * 60, 3, (i) => {
+        const { tris, calls, worst, late } = window.__perf.frames(seconds * 60, 3, (i) => {
           player.command.faceYaw = 0;
           for (const k of ['heavy', 'skill1', 'skill2', 'ultimate']) player.command[k] = k === slot && i >= 6 && i < 9;
           player.command.heavyHold = slot === 'heavy' && i < 80;
         }, 195000);
-        return { 面數: Math.max(...tris), 起始面數: tris[0], 繪製: Math.max(...calls), 分解: worst };
+        return { 面數: Math.max(...tris), 起始面數: tris[0], 繪製: Math.max(...calls), 分解: worst, 戰鬥中才編譯: late };
       }, { me: choice(c.id), slot, distance, seconds: slot === 'idle' ? 0.5 : slot === 'ultimate' ? 7 : 4.5 });
       row.招式[slot] = { 名稱: def?.name ?? (slot === 'idle' ? '站立' : '重攻擊'), ...r };
     }
     result.角色.push(row);
-    console.log(String(c.number).padStart(2, '0'), c.name, Object.entries(row.招式).map(([k, v]) => `${k} ${(v.面數 / 1000).toFixed(0)}k/${v.繪製}`).join('  '));
+    console.log(String(c.number).padStart(2, '0'), c.name, Object.entries(row.招式).map(([k, v]) => `${k} ${(v.面數 / 1000).toFixed(0)}k/${v.繪製}${v.戰鬥中才編譯 ? `!${v.戰鬥中才編譯}` : ''}`).join('  '));
   }
 }
 

@@ -3,6 +3,7 @@ import { HIT_REACTIONS, POISE } from '../config/balanceConfig.js';
 import { TAU } from '../core/math.js';
 import { HIPS_HEIGHT } from '../models/skeleton.js';
 import * as P from './poses.js';
+import { ULTIMATE_POSES } from './ultimatePoses.js';
 
 const FPS = 60;
 const BONES = Object.keys(P.STANCE).filter((k) => k !== 'at');
@@ -171,6 +172,7 @@ const ATTACK_POSES = {
 /** 同一個動畫可被多段攻擊使用但時間不同，因此片段以攻擊 id 命名 */
 function actionClip(def) {
   const named = { ...def, animation: def.id };
+  if (ULTIMATE_POSES[def.ultimatePose]) return holdClip(named, { finish: ULTIMATE_POSES[def.ultimatePose].contact, ...ULTIMATE_POSES[def.ultimatePose] });
   if (def.pose) return SKILL_CLIPS[def.pose](named);
   return attackClip(named, ATTACK_POSES[def.animation]);
 }

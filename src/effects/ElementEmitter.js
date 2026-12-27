@@ -36,6 +36,23 @@ export class ElementEmitter {
     });
   }
 
+  /**
+   * 指定位置與速度的一顆粒子，圖形仍是該元素的形狀。用來排出圖案（圓環、十字、螺旋…），所以不受重力影響。
+   * @param {{life?:number, size?:number, drag?:number, bright?:boolean, long?:number}} [o] long 為沿行進方向拉長的倍數
+   */
+  mote(owner, x, y, z, vx, vy, vz, { life = 0.28, size = 0.2, drag = 2, bright = false, long } = {}) {
+    const style = getElementStyle(owner.config.element);
+    const { shape, aspect = 0, jitter, sway } = style.burst;
+    const { glow, light } = owner.config.appearance;
+    const rock = shape === SHAPE.ROCK;
+    const small = { water: 0.7, earth: 0.8 }[style.id] ?? 1;
+    this.#p.set(x, y, z);
+    this.particles.spawn({
+      position: this.#p, velocity: this.#v.set(vx, vy, vz), shape, color: bright ? light : this.#color(style, owner, glow, light), life: life * (0.8 + Math.random() * 0.4), size: size * small * (0.8 + Math.random() * 0.4),
+      drag, jitter: jitter && jitter * 0.4, sway: sway && sway * 0.4, spin: rock ? 6 : 0, angle: rock ? 0.01 + Math.random() * 6 : 0, aspect: rock ? 0 : (long ?? aspect),
+    });
+  }
+
   dust(position, count, speed, size = 0.4) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;

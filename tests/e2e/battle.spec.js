@@ -321,3 +321,40 @@ test('連續重開 8 次，GPU 資源與場景物件不會累積', async ({ page
   expect(last.memory.geometries).toBeLessThanOrEqual(first.memory.geometries + 1);
   expect(last.sceneChildren).toBe(first.sceneChildren);
 });
+
+test('著色器在開戰前就編譯好：閃避、普攻、Q、E、大招都不會在戰鬥中新增', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 270 });
+  for (const id of ['wind_daggers_male', 'earth_axe_male', 'water_sword_female']) {
+    const added = await page.evaluate((who) => {
+      const g = window.__arena;
+      g.loop.stop();
+      g.input.requestLock = () => {};
+      if (!g.state.is('CHARACTER_SELECT') && !g.state.is('PAUSED')) g.state.change('PAUSED');
+      const [element, weapon, gender] = who.split('_');
+      g.choice = { element, weapon, gender };
+      g.startBattle();
+      const { simulation: sim } = g.session;
+      sim.controllers.length = 0;
+      const { player, enemy } = sim;
+      enemy.hp = 1e6;
+      player.skills.gainEnergy(100);
+      const keys = () => g.scene.renderer.info.programs.map((p) => p.cacheKey);
+      g.loop.onFrame(1 / 60);
+      const ready = new Set(keys());
+      const late = [];
+      const plan = { 5: 'dodge', 70: 'attack', 130: 'skill1', 260: 'skill2', 390: 'ultimate' };
+      const paint = g.scene.render.bind(g.scene);
+      for (let i = 0; i < 520; i++) {
+        player.command.faceYaw = Math.atan2(enemy.position.x - player.position.x, enemy.position.z - player.position.z);
+        player.command.moveX = 0;
+        player.command.moveZ = i > 30 && i < 110 ? 1 : 0;
+        for (const k of ['dodge', 'attack', 'skill1', 'skill2', 'ultimate']) player.command[k] = plan[i] === k;
+        g.scene.render = i % 4 ? () => {} : paint; // 軟體渲染很慢，四幀畫一次就足以發現新的著色器
+        g.loop.onFrame(1 / 60);
+        for (const k of keys()) if (!ready.has(k)) { ready.add(k); late.push(`${i}`); }
+      }
+      return late;
+    }, id);
+    expect(added, id).toEqual([]);
+  }
+});

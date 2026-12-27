@@ -10,6 +10,9 @@ export class CameraController {
   #shoulder = 0;
   #shake = 0;
   #time = 0;
+  #zoom = 0;
+  #zoomGoal = 0;
+  #zoomRate = 6;
 
   constructor(camera) {
     this.camera = camera;
@@ -23,9 +26,20 @@ export class CameraController {
     this.pitch = CAMERA.defaultPitch;
     this.#lockOffset = 0;
     this.#shake = 0;
+    this.#zoom = this.#zoomGoal = 0;
+    this.#applyZoom();
     this.#shoulder = target ? CAMERA.shoulder : 0;
     this.#pivot.copy(player);
     this.#place(this.#pivot);
+  }
+
+  /**
+   * 大招鏡頭：amount 為正時拉近、為負時瞬間拉遠。只改視角寬度，不移動也不轉動鏡頭，因此不影響瞄準與操作。
+   */
+  punch(amount, rate = 6) {
+    if (amount === this.#zoomGoal) return;
+    this.#zoomGoal = amount;
+    this.#zoomRate = rate;
   }
 
   shake(amount) {
@@ -47,6 +61,9 @@ export class CameraController {
     this.#pivot.z += (player.z - this.#pivot.z) * follow;
     this.#time += dt;
     this.#shake *= 1 - damp(11, dt);
+    this.#zoom += (this.#zoomGoal - this.#zoom) * damp(this.#zoomRate, dt);
+    if (this.#zoomGoal < 0 && this.#zoom < this.#zoomGoal * 0.85) this.#zoomGoal = 0; // 拉遠只是一瞬間，隨即回復
+    this.#applyZoom();
     this.#place(this.#pivot);
   }
 
@@ -59,6 +76,13 @@ export class CameraController {
     // 貼身時方向變化劇烈，降低追蹤速度以免鏡頭甩動
     const rate = lerp(2.5, CAMERA.yawDamping, clamp((distance - 0.8) / 2, 0, 1));
     this.yaw = wrapAngle(this.yaw + wrapAngle(desired - this.yaw) * damp(rate, dt));
+  }
+
+  #applyZoom() {
+    const fov = CAMERA.fov - this.#zoom;
+    if (Math.abs(this.camera.fov - fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   #place(pivot) {

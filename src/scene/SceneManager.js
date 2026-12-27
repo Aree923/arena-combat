@@ -37,6 +37,11 @@ export class SceneManager {
   };
 
   /** @param {number} delta 真實影格時間 */
+  /** 開戰前先把場上所有材質（含還沒出現的特效）交給驅動程式編譯，避免第一次放招時停頓 */
+  prepare() {
+    this.renderer.compile(this.scene, this.camera);
+  }
+
   render(delta, focus) {
     this.lighting.follow(focus);
     this.renderer.render(this.scene, this.camera);

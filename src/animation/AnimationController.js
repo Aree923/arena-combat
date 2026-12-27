@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
+import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
 
@@ -24,7 +25,7 @@ export class AnimationController {
     this.character = character;
     this.mixer = new THREE.AnimationMixer(model.group);
     this.actions = {};
-    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list], character.dodge)) {
+    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list.map((s) => (s.slot === 'ultimate' ? { ...s, ultimatePose: getLook(character.config.id).ultimate[3] } : s))], character.dodge)) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);

@@ -51,7 +51,9 @@ export class SlashArc {
       vertexShader: `varying vec2 vUv; varying vec3 vLocal; void main(){ vUv=uv; vLocal=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: SLASH_FRAGMENT,
     });
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
+    // 佔位形狀的欄位要和真正的刀光相同，著色器才能在開戰前就編譯成同一份
+    this.empty = new THREE.PlaneGeometry(0.01, 0.01).deleteAttribute('normal');
+    this.mesh = new THREE.Mesh(this.empty, this.material);
     this.mesh.visible = false;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
@@ -113,6 +115,7 @@ export class SlashArc {
   dispose() {
     this.mesh.removeFromParent();
     for (const g of this.geometries.values()) g.dispose();
+    this.empty.dispose();
     this.material.dispose();
   }
 }

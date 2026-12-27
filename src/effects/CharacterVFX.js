@@ -84,6 +84,7 @@ export class CharacterVFX {
       m.frustumCulled = false;
       m.count = 0;
     }
+    mesh.setColorAt(0, new THREE.Color()); // 先建立逐個顏色的欄位，著色器才能在開戰前就編譯好
     mesh.castShadow = true;
     Object.assign(mesh.userData, { sharp, outline });
     return mesh;

@@ -22,9 +22,36 @@ const PLATES = `vec2 plates(vec2 p){ vec2 g=floor(p),f=fract(p); float d1=8.,d2=
     return vec2(sqrt(d2)-sqrt(d1),id); }`;
 
 /** 命中與落點。t 為 0..1 的進度，flat 為貼地（1）或面向鏡頭（0） */
-export const IMPACT_FRAGMENT = `varying vec2 vUv; uniform float mode; uniform float t; uniform float seed; uniform float flat_; uniform float size; uniform vec3 color; uniform vec3 light; ${NOISE} ${FORKS}
+/**
+ * 圖形的外形：元素決定質感（火舌、電弧、漣漪…），這裡決定輪廓，每一招依自己的命中與施放方式選用。
+ * 順序與 IMPACT_FORMS 相同。t 會被「向內收」的外形倒轉。
+ */
+export const IMPACT_FORMS = Object.freeze(['round', 'slash', 'pierce', 'uplift', 'implode', 'bloom', 'crown', 'crescent', 'star', 'stamp', 'quake', 'link', 'drip', 'cross', 'swirl', 'jagged', 'rays', 'pillars']);
+const FORM = `vec2 form_(vec2 p,float k,float seed,inout float t){
+    float a=atan(p.y,p.x); float r=length(p);
+    if(k<.5) return p;
+    if(k<1.5){ float g=seed>.5?.62:-.62; p=vec2(cos(g)*p.x+sin(g)*p.y,-sin(g)*p.x+cos(g)*p.y); return vec2(p.x,(p.y+(p.x*p.x-.35)*.4)*3.1); } // 斬：斜的弧形刃痕
+    if(k<2.5) return vec2(p.x*(1.05+.25*p.x),p.y*(2.3+p.x*1.7)); // 刺：一端尖、一端張開
+    if(k<3.5) return vec2(p.x*(1.5+max(0.,p.y+.7)*1.7),p.y*.98); // 挑：由寬底收成向上的尖
+    if(k<4.5){ t=1.-t; t=mix(.12,.9,t); return p*1.15; } // 收：由外向內塌
+    if(k<5.5) return p*(1.32+.42*cos(a*5.+1.57)); // 綻：五瓣
+    if(k<6.5){ if(p.y<-.3) return vec2(2.); return vec2(p.x*1.05,(p.y+.3)*1.)*(1.2+.45*cos(a*8.)); } // 冠：只有上半，尖端朝上
+    if(k<7.5){ if(length(p-vec2(.42,.2))<.56) return vec2(2.); return p; } // 月牙
+    if(k<8.5) return p*(1.02+.95*pow(abs(sin(a*2.)),.7)); // 星：四芒
+    if(k<9.5) return p*(max(abs(p.x),abs(p.y))/max(r,.001))*1.42; // 印：方框
+    if(k<10.5) return vec2(p.x,(p.y+.42)*2.7); // 震：壓扁在腳邊的寬圈
+    if(k<11.5) return vec2(abs(p.x)-.5,p.y)*2.05; // 連：兩個相扣的環
+    if(k<12.5) return vec2(p.x*(1.5+max(0.,.7-p.y)*1.7),p.y*.98); // 落：向下的水滴
+    if(k<13.5){ float g=min(abs(p.x),abs(p.y)); return vec2(max(abs(p.x),abs(p.y)),g*2.6); } // 十字
+    if(k<14.5){ a+=r*2.6-t*1.5; r*=1.12+.22*sin(a*3.); return vec2(cos(a),sin(a))*r; } // 渦
+    if(k<15.5){ float q=floor((a/6.28318+.5)*11.); return p*(1.02+.62*fract(sin(q*12.99+seed*7.)*437.5)); } // 碎：參差的缺角
+    if(k<16.5) return p*(1.02+.7*abs(sin(a*4.))); // 八道光芒
+    vec2 q=vec2(abs(p.x)-.52,abs(p.y)-.52); return q*2.15; // 四柱
+  }`;
+
+export const IMPACT_FRAGMENT = `varying vec2 vUv; uniform float mode; uniform float form; uniform float phase; uniform float seed; uniform float flat_; uniform float size; uniform vec3 color; uniform vec3 light; ${NOISE} ${FORKS} ${FORM}
   void main(){
-    vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard; float a=atan(p.y,p.x); float out_=1.-(1.-t)*(1.-t)*(1.-t); float al=0.; vec3 c=light; float w1=min(1.,1.3/size); // 線條粗細以公尺計，範圍再大也不會變粗
+    float t=phase; vec2 p=form_(vUv*2.-1.,form,seed,t); float r=length(p); if(r>1.) discard; float a=atan(p.y,p.x); float out_=1.-(1.-t)*(1.-t)*(1.-t); float al=0.; vec3 c=light; float w1=min(1.,1.3/size); // 線條粗細以公尺計，範圍再大也不會變粗
     if(mode<.5){ float R=.25+.72*out_; al=step(abs(r-R),.09*(1.-t))*(1.-t); }
     else if(mode<1.5){ // 火：爆燃的火球向外翻，邊緣是火舌，由內而外燒空
       float k=13.; float lick=noise(vec2(a*1.6+seed*9.,2.))-.5; float q=(a/6.28318+.5)*k+sin(r*9.-t*6.+seed*6.)*.45+lick*1.4; float id=mod(floor(q),k); float f=abs(fract(q)-.5)*2.; float len=.25+.75*hash(vec2(id,seed));

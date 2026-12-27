@@ -80,6 +80,7 @@ export class NatureVFX {
 
   #createShards() {
     const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.2, 1, 5).translate(0, 0.5, 0), new THREE.MeshToonMaterial(), SHARDS);
+    mesh.setColorAt(0, new THREE.Color());
     mesh.frustumCulled = false;
     mesh.count = 0;
     return mesh;

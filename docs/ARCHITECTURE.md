@@ -83,6 +83,10 @@
 
 `elementStyles.js` 定義六種元素的粒子形狀與運動，`ElementEmitter` 依此噴出粒子，`elementShaders.js` 為刀光、命中、飛行攻擊與持續區域各準備六段圖形，由 `mode` 選擇。顏色來自角色，形狀來自元素。規範見 [技能美術規範](SKILL_ART_GUIDE.md)。
 
+`skillLooks.js` 為每名角色定義徽記與三招的編排，由 `SkillSignature` 在起手、施放、命中時播放；`IMPACT_FORMS` 決定命中與落點的輪廓。大招姿勢在 `AnimationController` 建立動作時依角色替換，技能定義不變，所以不影響模擬與連線版本。
+
+開戰時 `SceneManager.prepare()` 先編譯場上所有材質。新增特效時，逐個顏色的欄位與幾何欄位要在建立時就備齊，否則會在戰鬥中產生新的著色器（E2E 會擋下）。
+
 ## 專屬特效
 
 - `CharacterVFX.js`：殘影、石柱與熔岩尖刺、飛斧、雲雨。`FireVFX.js`：火鳥、鳳凰、火羽、小太陽、熾鏈、浮游光核。`NatureVFX.js`：龍捲、岩球、地面裂縫。

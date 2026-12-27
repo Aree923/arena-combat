@@ -194,9 +194,13 @@ export class Game {
       const heavy = attack.slot === 'ultimate' ? 2.5 : attack.reaction === 'knockback' ? 2 : 1;
       this.camera.shake((target === local ? 0.09 : 0.05) * heavy);
     });
+    // 自己的大招：起手時稍微拉近，施放瞬間拉遠
+    simulation.events.on('skillStarted', ({ character, skill }) => character === local && skill.slot === 'ultimate' && this.camera.punch(7, 5));
+    simulation.events.on('skillReleased', ({ character, skill }) => character === local && skill.slot === 'ultimate' && this.camera.punch(-6, 24));
     this.ui.hud.bind(this.session, names);
     this.audio.bind(simulation);
     this.camera.snap(local.position, foe.position);
+    this.scene.prepare();
     this.state.change(G.BATTLE);
     this.ui.hud.announce('開戰');
     this.audio.play('battle_start');
@@ -242,7 +246,7 @@ export class Game {
         : this.accumulator.advance(dt, (step) => session.simulation.step(step));
       session.updateViews(dt, alpha);
       this.#updateCamera(dt);
-      session.vfx.update(dt, this.scene.camera);
+      session.vfx.update(dt, this.scene.camera, this.scene.renderer);
       this.scene.arena.update(dt);
       this.scene.arena.trackCharacters(session.views[0].position, session.views[1].position);
       this.#checkFinish(dt);
@@ -264,6 +268,7 @@ export class Game {
   }
 
   #updateCamera(dt) {
+    if (this.session.local.attack?.def.slot !== 'ultimate') this.camera.punch(0); // 大招被中斷或已結束時回到原本的視角
     const [player] = this.session.views;
     if (this.#isShowcase) {
       this.#updateMenuCamera(dt, player.position);

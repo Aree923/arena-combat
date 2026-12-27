@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMBAT_STATE } from '../combat/CombatState.js';
+import { Afterimages } from './Afterimages.js';
 import { ElementEmitter } from './ElementEmitter.js';
 import { ImpactMarks } from './ImpactMarks.js';
 import { getElementStyle } from './elementStyles.js';
@@ -7,9 +8,12 @@ import { ParticlePool } from './ParticleEffects.js';
 import { CharacterVFX } from './CharacterVFX.js';
 import { FireVFX } from './FireVFX.js';
 import { NatureVFX } from './NatureVFX.js';
+import { SkillSignature } from './SkillSignature.js';
+import { getLook, getReleaseForm } from './skillLooks.js';
 import { SkillVFX } from './SkillVFX.js';
 import { SlashArc } from './SlashArc.js';
 
+const GHOST_EVERY = 0.62; // 突進時每隔幾公尺留一道殘影
 const RUSH_SPEED = 7.5; // 公尺／秒；跑步約 5，突進與閃避才會超過
 
 /** 訂閱戰鬥事件產生特效。所有資源皆為固定容量的池，戰鬥結束時整批釋放。 */
@@ -18,6 +22,7 @@ export class VFXManager {
   #v = new THREE.Vector3();
   #last = new Map();
   #owed = 0;
+  #run = new Map(); // 每名角色距上一道殘影跑了多遠
 
   /** @param {import('../entities/CharacterView.js').CharacterView[]} views */
   constructor(scene, events, views, hazards) {
@@ -27,6 +32,8 @@ export class VFXManager {
     this.marks = new ImpactMarks(scene);
     this.slashes = views.map((v) => new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
     this.skills = new SkillVFX(scene, views, hazards, this.particles, this.emitter, (zone) => events.emit('zoneShown', { zone }));
+    this.signature = new SkillSignature(scene, events, views, this.emitter);
+    this.ghosts = new Afterimages(scene, views);
     this.exclusive = new CharacterVFX(scene, events, views, hazards, this.particles);
     this.fire = new FireVFX(scene, views, hazards, this.particles, this.emitter);
     this.nature = new NatureVFX(scene, views, hazards, this.particles, this.emitter);
@@ -57,9 +64,11 @@ export class VFXManager {
     const { hold } = getElementStyle(attacker.config.element);
     this.views.find((v) => v.character === target)?.flash();
     const p = this.#p.set(target.position.x - direction.x * 0.3, target.position.y + 1.1, target.position.z - direction.z * 0.3);
-    this.#mark(attacker, p, { size: heavy ? 1.55 : 0.95, life: heavy ? hold : hold * 0.75 });
+    const form = attack.slot && getLook(attacker.config.id)[attack.slot][2]; // 技能命中的輪廓由各招自己決定，普通攻擊維持圓形
+    const size = (heavy ? 1.55 : 0.95) * (form ? 1.12 : 1);
+    this.#mark(attacker, p, { form: form || 'round', size, life: heavy ? hold : hold * 0.75 });
     this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xfffbef, life: 0.07, size: heavy ? 1.1 : 0.7 }); // 命中瞬間的白光，所有元素相同
-    this.emitter.burst(attacker, p, heavy ? 30 : 16, { direction, power: heavy ? 1.15 : 0.85 });
+    this.emitter.burst(attacker, p, (heavy ? 30 : 16) * (form ? 0.45 : 1), { direction, power: heavy ? 1.15 : 0.85 });
     if (heavy) this.#dust(target.position, 8, 3);
   }
 
@@ -68,8 +77,8 @@ export class VFXManager {
     const p = this.#p.copy(character.position);
     p.y += 0.08;
     const { hold } = getElementStyle(character.config.element);
-    this.#mark(character, p, { flat: true, size: skill.radius * 1.12, life: hold * 1.35 });
-    this.emitter.burst(character, p, 38, { power: 1.35, spread: skill.radius * 0.4, scale: 1.2 });
+    this.#mark(character, p, { flat: true, form: getReleaseForm(getLook(character.config.id)[skill.slot]?.[1]), size: skill.radius * 1.12, life: hold * 1.35 });
+    this.emitter.burst(character, p, 20, { power: 1.35, spread: skill.radius * 0.4, scale: 1.2 });
   }
 
   /** 落點：雷自天劈落，其餘元素自地面衝起 */
@@ -78,7 +87,9 @@ export class VFXManager {
     const { element } = owner.config;
     const { hold } = getElementStyle(element);
     const p = this.#p.set(position.x, 0.1, position.z);
-    this.#mark(owner, p, { flat: true, size: radius * 1.12, life: hold * 1.25 });
+    const slot = def.slot ?? def.base?.slot;
+    const form = slot ? getReleaseForm(getLook(owner.config.id)[slot][1]) : 'round';
+    this.#mark(owner, p, { flat: true, form, size: radius * 1.12, life: hold * 1.25 });
     if (element === 'thunder') this.emitter.thunderbolt(owner, position);
     else if (def.fx?.falling) {
       for (let k = 0; k < 8; k++) {
@@ -95,6 +106,7 @@ export class VFXManager {
     this.#mark(character, this.#p.set(from.x, 1, from.z), { size: 1.2, life: 0.3 });
     this.#mark(character, this.#p.set(to.x, 1, to.z), { size: 1.2, life: 0.3 });
     this.emitter.trail(character, from, to, { count: 34, scale: 1.2 });
+    this.ghosts.leave(this.views.find((v) => v.character === character), from);
   }
 
   /** 蓄滿提示：武器前閃光 */
@@ -146,13 +158,18 @@ export class VFXManager {
         const count = Math.floor(this.#owed);
         this.#owed -= count;
         this.emitter.trail(character, last, position, { count });
-      }
+        const run = (this.#run.get(view) ?? GHOST_EVERY) + moved;
+        if (run >= GHOST_EVERY) this.ghosts.leave(view);
+        this.#run.set(view, run % GHOST_EVERY);
+      } else if (!rushing) this.#run.delete(view);
       last.copy(position);
     }
   }
 
-  update(dt, camera) {
+  /** @param {THREE.WebGLRenderer} [renderer] 拍攝殘影用；沒有時（測試）不產生殘影 */
+  update(dt, camera, renderer) {
     this.skills.update(dt);
+    this.signature.update(dt, camera);
     this.exclusive.update(dt);
     this.fire.update(dt);
     this.nature.update(dt);
@@ -160,10 +177,13 @@ export class VFXManager {
     this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
     this.#updateTrails();
     this.marks.update(dt, camera);
+    this.ghosts.update(dt, camera, renderer);
   }
 
   dispose() {
     this.skills.dispose();
+    this.signature.dispose();
+    this.ghosts.dispose();
     this.exclusive.dispose();
     this.fire.dispose();
     this.nature.dispose();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IMPACT_FRAGMENT } from './elementShaders.js';
+import { IMPACT_FORMS, IMPACT_FRAGMENT } from './elementShaders.js';
 import { MODE } from './elementStyles.js';
 
 const COUNT = 10;
@@ -13,7 +13,7 @@ export class ImpactMarks {
     const shape = new THREE.PlaneGeometry(2, 2);
     this.marks = Array.from({ length: COUNT }, () => {
       const material = new THREE.ShaderMaterial({
-        uniforms: { mode: { value: 0 }, t: { value: 0 }, seed: { value: 0 }, flat_: { value: 0 }, size: { value: 1 }, color: { value: new THREE.Color() }, light: { value: new THREE.Color() } },
+        uniforms: { mode: { value: 0 }, form: { value: 0 }, phase: { value: 0 }, seed: { value: 0 }, flat_: { value: 0 }, size: { value: 1 }, color: { value: new THREE.Color() }, light: { value: new THREE.Color() } },
         vertexShader: VERTEX, fragmentShader: IMPACT_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(shape, material);
@@ -25,8 +25,8 @@ export class ImpactMarks {
     });
   }
 
-  /** @param {{element?:string, color:number, light?:number, flat?:boolean, size?:number, life?:number}} o */
-  show(position, { element = 'none', color, light = color, flat = false, size = 1, life = 0.25 }) {
+  /** @param {{element?:string, color:number, light?:number, flat?:boolean, form?:string, size?:number, life?:number}} o */
+  show(position, { element = 'none', color, light = color, flat = false, form = 'round', size = 1, life = 0.25 }) {
     const mesh = this.marks[this.#next];
     this.#next = (this.#next + 1) % COUNT;
     const { uniforms } = mesh.material;
@@ -34,6 +34,7 @@ export class ImpactMarks {
     mesh.scale.setScalar(size);
     mesh.rotation.set(flat ? -Math.PI / 2 : 0, 0, 0);
     uniforms.mode.value = MODE[element];
+    uniforms.form.value = IMPACT_FORMS.indexOf(form);
     uniforms.seed.value = Math.random();
     uniforms.flat_.value = flat ? 1 : 0;
     uniforms.size.value = size;
@@ -47,7 +48,7 @@ export class ImpactMarks {
       const d = mesh.userData;
       mesh.visible = d.life > 0;
       if (!mesh.visible) continue;
-      mesh.material.uniforms.t.value = 1 - d.life / d.max;
+      mesh.material.uniforms.phase.value = 1 - d.life / d.max;
       d.life -= dt;
       if (!d.flat) mesh.quaternion.copy(camera.quaternion);
     }

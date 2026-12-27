@@ -125,6 +125,7 @@ node tools/balance.mjs 12         # 72 名角色的 AI 對戰勝率（每人抽 
 node tools/tune.mjs 12 wind_      # 反覆對戰，建議能力值要調多少（只輸出，不改檔）
 node tools/perfAudit.mjs skills   # 效能稽核：skills 每招面數、scenes 三種場景、fps 即時幀率（加 --gpu 用自己的顯示卡）
 node tools/vfxSheet.mjs             # 六種元素的特效對照表；加 --gray 做灰階測試
+node tools/skillSheet.mjs           # 72 名角色每一招的起手與出手截圖
 node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性或 own）
 ```
 
@@ -134,8 +135,8 @@ node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性�
 ## 文件
 
 - [架構說明](docs/ARCHITECTURE.md)、[對戰伺服器部署說明](docs/DEPLOY.md)
-- [手機操作與真人對戰測試報告（0.14.0，最新）](docs/TEST_REPORT_ONLINE.md)
-- [技能美術規範](docs/SKILL_ART_GUIDE.md)：六種元素的形狀、運動、拖尾、命中、音效與驗收方法
+- [手機操作與真人對戰測試報告（0.14.0）](docs/TEST_REPORT_ONLINE.md)
+- [技能美術規範](docs/SKILL_ART_GUIDE.md)：六種元素與 72 名角色的專屬徽記、編排、姿勢、驗收方法與測試結果（0.16.0，最新）
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
 - [工程品質報告（CI、角色測試、效能）](docs/QUALITY_REPORT.md)
 - [72 名角色測試矩陣](docs/CHARACTER_TESTS.md)、[真人試玩清單](docs/HUMAN_CHECKLIST.md)
