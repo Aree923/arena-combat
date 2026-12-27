@@ -232,7 +232,7 @@ test('焰心・阿爾：以鍵鼠完成連段、閃避、Q、E 與右鍵大招',
   await expect(page.getByRole('heading', { name: '焰心・阿爾' })).toBeVisible();
   await expect(page.locator('.tag')).toContainText('No.');
   await start(page);
-  await expect(page.locator('.self')).toContainText('熱能');
+  await expect(page.locator('.vitals')).toContainText('熱能');
   await page.evaluate(() => {
     window.__seen = new Set();
     const { events, player, enemy } = window.__arena.session.simulation;
