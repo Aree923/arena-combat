@@ -99,7 +99,7 @@ const watchHud = (page) => page.evaluate(() => {
     update(...args);
     const { local, foe } = g.session;
     const read = (s) => parseInt(document.querySelector(s).textContent, 10) || 0;
-    const now = { [local.id]: read('.self-hp'), [foe.id]: read(`.plate[data-id="${foe.id}"] .plate-hp`) };
+    const now = { [local.id]: read('.vitals-hp'), [foe.id]: read(`.plate[data-id="${foe.id}"] .plate-hp`) };
     window.__hud.frames += 1;
     if (now[local.id] !== local.hp || now[foe.id] !== foe.hp) window.__hud.wrong.push([g.online.playback?.tick, now, local.hp, foe.hp]);
     if (g.online.playback && !g.online.playback.isOver) window.__hud.shown[g.online.playback.tick] = now;

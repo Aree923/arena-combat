@@ -136,7 +136,7 @@ node tools/clipAudit.mjs 12 melee fire   # 穿模稽核（可改成其他屬性�
 
 - [架構說明](docs/ARCHITECTURE.md)、[對戰伺服器部署說明](docs/DEPLOY.md)
 - [手機操作與真人對戰測試報告（0.14.0）](docs/TEST_REPORT_ONLINE.md)
-- [戰鬥 HUD](docs/HUD.md)：頭頂名牌、玩家資訊、72 名角色的技能圖標、鎖定標記與擴充方式（0.17.0，最新）
+- [戰鬥 HUD](docs/HUD.md)：頭頂名牌、玩家資訊、72 名角色的技能圖標、鎖定標記與擴充方式（0.18.0，最新）
 - [技能美術規範](docs/SKILL_ART_GUIDE.md)：六種元素與 72 名角色的專屬徽記、編排、姿勢、驗收方法與測試結果（0.16.0）
 - [角色計畫與進度](docs/CHARACTER_PLAN.md)、[角色規格](docs/CHARACTER_SPEC.md)
 - [工程品質報告（CI、角色測試、效能）](docs/QUALITY_REPORT.md)

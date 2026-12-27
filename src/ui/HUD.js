@@ -1,10 +1,13 @@
+import * as THREE from 'three';
 import { el } from './dom.js';
 import { ActionBar } from './hud/ActionBar.js';
 import { DamageNumbers } from './hud/DamageNumbers.js';
 import { LockMarker } from './hud/LockMarker.js';
 import { play } from './hud/meter.js';
+import { toScreen } from './hud/plateLayout.js';
 import { NameplateLayer } from './hud/Nameplates.js';
 import { SelfPanel } from './hud/SelfPanel.js';
+import { VitalsBar } from './hud/VitalsBar.js';
 
 const HINT_DURATION = 14;
 const STATUS_HOLD = 1.1; // 失衡、脫身等短暫狀態在狀態列停留的秒數
@@ -19,11 +22,13 @@ export class HUD {
   #statusTimer = 0;
   #measureTimer = 0;
   #layout = null;
+  #point = new THREE.Vector3();
 
   /** @param {import('./TouchControls.js').TouchControls} touch */
   constructor(touch) {
     this.touch = touch;
     this.self = new SelfPanel();
+    this.vitals = new VitalsBar();
     this.plates = new NameplateLayer();
     this.marker = new LockMarker();
     this.actions = new ActionBar();
@@ -35,7 +40,7 @@ export class HUD {
     this.notice = el('div', { class: 'notice', role: 'status' });
     this.hint = el('div', { class: 'hint' }, ...[['WASD', '移動'], ['Tab', '鎖定'], ['長按左鍵', '重攻擊'], ['Esc', '暫停']].map(([key, text]) => el('span', {}, el('kbd', {}, key), text)));
     this.safe = el('div', { class: 'hud-safe' });
-    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.status, this.menuButton, this.notice, this.hint, touch.root, this.actions.root);
+    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.vitals.root, this.status, this.menuButton, this.notice, this.hint, touch.root, this.actions.root);
     const remeasure = () => (this.#measureTimer = 0);
     window.addEventListener('resize', remeasure);
     new ResizeObserver(remeasure).observe(this.self.root); // 狀態標籤出現時面板會變高
@@ -50,6 +55,7 @@ export class HUD {
     this.roster = new Map(roster.map((e) => [e.id, e]));
     this.selfId = me.id;
     this.self.bind({ ...me, ...titles(me, names?.local) });
+    this.vitals.bind(me);
     this.actions.bind(me.character);
     this.plates.bind(roster.filter((e) => e !== me).map((e) => ({ ...e, ...titles(e, e.faction === 'enemy' ? names?.foe : null) })));
     this.marker.reset();
@@ -118,20 +124,35 @@ export class HUD {
     const rect = (node) => { const { left: l, top: t, right: r, bottom: b } = node.getBoundingClientRect(); return { l, t, r, b }; };
     const { l, t, r, b } = rect(this.safe);
     this.#layout = {
-      width: window.innerWidth, height: window.innerHeight,
+      width: window.innerWidth, height: window.innerHeight, vitals: rect(this.vitals.root),
       bounds: { l: l + 8, t: t + 8, r: r - 8, b: b - 60 },
-      obstacles: [this.self.root, this.status, this.menuButton, ...Object.values(this.actions.items).map((i) => i.root), this.touch.base].map(rect).filter((o) => o.r > o.l),
+      obstacles: [this.self.root, this.vitals.root, this.status, this.menuButton, ...Object.values(this.actions.items).map((i) => i.root), this.touch.base].map(rect).filter((o) => o.r > o.l),
     };
     return this.#layout;
+  }
+
+  /** 有角色的身體落在生命值後面嗎？往鏡頭方向閃避的瞬間才會發生 */
+  #coversSomeone(box, camera, width, height) {
+    for (const { view, character } of this.roster.values()) {
+      if (!character.isAlive) continue;
+      const foot = toScreen(this.#point.copy(view.position), camera, width, height);
+      if (foot.behind || foot.y < box.t) continue;
+      const head = toScreen(this.#point.copy(view.position).setY(view.position.y + view.height), camera, width, height);
+      const half = (foot.y - head.y) * 0.18;
+      if (head.y < box.b && foot.x + half > box.l && foot.x - half < box.r) return true;
+    }
+    return false;
   }
 
   update(dt, { lockOn, camera }) {
     const player = this.roster.get(this.selfId).character;
     const target = lockOn.target?.isAlive ? this.roster.get(lockOn.target.id) : null;
     this.self.update(player);
+    this.vitals.update(player);
     this.actions.update(dt, player);
-    const { width, height, bounds, obstacles } = this.#measure(dt); // 要在內容更新後量，否則第一幀會量到空白時的高度
-    this.root.classList.toggle('danger', this.self.root.classList.contains('low'));
+    const { width, height, bounds, obstacles, vitals } = this.#measure(dt); // 要在內容更新後量，否則第一幀會量到空白時的高度
+    this.vitals.root.classList.toggle('yield', this.#coversSomeone(vitals, camera, width, height));
+    this.root.classList.toggle('danger', this.vitals.isLow);
     this.plates.update(dt, { camera, targetId: target?.id ?? null, width, height, bounds, obstacles });
     this.marker.update(target, camera, width, height);
     this.numbers.update(dt, camera, width, height);

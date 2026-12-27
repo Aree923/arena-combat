@@ -54,14 +54,14 @@ test('1v1：普攻命中後，對手頭頂血條與玩家血條都等於模擬�
     const { enemy, player } = window.__arena.session.simulation;
     const bar = (s) => new DOMMatrix(document.querySelector(`${s} .meter.hp .fill`).style.transform).a;
     return document.querySelector('.plate[data-id="enemy"] .plate-hp').textContent === `${enemy.hp} / ${enemy.stats.maxHp}`
-      && document.querySelector('.self-hp').textContent === `${player.hp} / ${player.stats.maxHp}`
-      && Math.abs(bar('.plate[data-id="enemy"]') - enemy.hp / enemy.stats.maxHp) < 0.002 && Math.abs(bar('.self') - player.hp / player.stats.maxHp) < 0.002;
+      && document.querySelector('.vitals-hp').textContent === `${player.hp} / ${player.stats.maxHp}`
+      && Math.abs(bar('.plate[data-id="enemy"]') - enemy.hp / enemy.stats.maxHp) < 0.002 && Math.abs(bar('.vitals') - player.hp / player.stats.maxHp) < 0.002;
   });
   await expect.poll(same).toBe(true);
 
   await page.evaluate(() => { const { enemy, player } = window.__arena.session.simulation; enemy.hp = 200; player.hp = 300; }); // 只縮短流程，最後一擊仍由操作完成
   await expect(plate).toHaveClass(/low/);
-  await expect(page.locator('.self')).toHaveClass(/low/);
+  await expect(page.locator('.vitals')).toHaveClass(/low/);
   await expect.poll(same).toBe(true);
   await near(page);
   await expect.poll(async () => { await tap(page); return (await read(page)).enemy.hp; }, { timeout: 60_000 }).toBe(0);
@@ -69,6 +69,60 @@ test('1v1：普攻命中後，對手頭頂血條與玩家血條都等於模擬�
   await expect(plate).toContainText('已擊倒');
   await expect(page.locator('.lock')).toBeHidden(); // 目標倒地，鎖定標記自動消失
 });
+
+test('玩家 HP 在下方中央：左上角不再顯示 HP，延遲扣血會先停留再縮短，低血量與半血換色', async ({ page }) => {
+  await start(page);
+  await alone(page);
+  const box = await page.locator('.vitals').boundingBox();
+  const { width, height } = page.viewportSize();
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+  expect(box.y).toBeGreaterThan(height * 0.8);
+  await expect(page.locator('.self')).not.toContainText('/');
+  await expect(page.locator('.self .meter')).toHaveCount(0);
+  const bars = () => page.evaluate(() => { const x = (s) => new DOMMatrix(getComputedStyle(document.querySelector(`.vitals .meter.hp ${s}`)).transform).a; return { fill: x('.fill'), ghost: x('.ghost'), text: document.querySelector('.vitals-hp').textContent }; });
+  const max = await page.evaluate(() => window.__arena.session.simulation.player.stats.maxHp);
+  expect((await bars()).text).toBe(`${max} / ${max}`);
+  // 由模擬扣血（和燃燒傷害同一個入口）。直接檢查動畫在各時刻的長度，不依賴測試機的幀率
+  const drop = await page.evaluate((lost) => new Promise((done) => {
+    window.__arena.session.simulation.player.receiveTick(lost);
+    const node = (s) => document.querySelector(`.vitals .meter.hp ${s}`);
+    const look = () => {
+      const moves = [node('.fill'), node('.ghost')].map((n) => n.getAnimations().find((a) => a.transitionProperty === 'transform'));
+      if (!moves.every(Boolean)) { requestAnimationFrame(look); return; }
+      const at = (ms) => { moves.forEach((m) => { m.pause(); m.currentTime = ms; }); return [node('.fill'), node('.ghost')].map((n) => new DOMMatrix(getComputedStyle(n).transform).a); };
+      const result = { early: at(200), late: at(735) };
+      moves.forEach((m) => m.finish());
+      done(result);
+    };
+    requestAnimationFrame(look);
+  }), Math.round(max * 0.6));
+  expect(drop.early[0], '前層 0.2 秒內就到位').toBeCloseTo(0.4, 1);
+  expect(drop.early[1], '後層此時還停在原本的長度').toBeGreaterThan(0.95);
+  expect(drop.late[1], '後層最後跟上').toBeCloseTo(0.4, 1);
+  await expect(page.locator('.vitals')).toHaveClass(/warn/);
+  await expect(page.locator('.hud')).not.toHaveClass(/danger/);
+  await page.evaluate((lost) => window.__arena.session.simulation.player.receiveTick(lost), Math.round(max * 0.2));
+  await expect(page.locator('.vitals')).toHaveClass(/low/);
+  await expect(page.locator('.hud')).toHaveClass(/danger/);
+  expect((await bars()).text).toBe(`${await page.evaluate(() => window.__arena.session.simulation.player.hp)} / ${max}`);
+});
+
+for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 720], [1100, 700], [960, 540], [800, 600]]) {
+  test(`電腦視窗 ${w}×${h}：生命值不碰按鈕與左上資訊；角色走到後面時變淡`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await start(page);
+    await alone(page);
+    const rect = (s) => page.evaluate((q) => [...document.querySelectorAll(q)].map((n) => { const b = n.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; }), s);
+    const [v] = await rect('.vitals');
+    expect(v.l >= 0 && v.r <= w && v.b <= h && v.r - v.l >= 180).toBe(true);
+    for (const o of [...(await rect('.act')), ...(await rect('.act-key')), ...(await rect('.self')), ...(await rect('.hint'))]) expect(o.l < v.r && v.l < o.r && o.t < v.b && v.t < o.b).toBe(false);
+    await expect(page.locator('.vitals')).not.toHaveClass(/yield/);
+    // 讓對手站到鏡頭前方的下緣：身體投影落在血條上
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => { const g = window.__arena; const s = g.session.simulation; const box = document.querySelector('.vitals').getBoundingClientRect(); const c = g.scene.camera; const p = c.position.clone(); const q = p.clone().set(((box.left + box.right) / 2 / innerWidth) * 2 - 1, 1 - ((box.top + box.bottom) / 2 / innerHeight) * 2, 0.5).unproject(c).sub(p).normalize(); const k = p.y / -q.y; Object.assign(s.enemy.position, { x: p.x + q.x * k, z: p.z + q.z * k }); s.physics.syncCharacter('enemy', s.enemy.position); });
+    await expect(page.locator('.vitals')).toHaveClass(/yield/);
+  });
+}
 
 test('血條跟著角色與鏡頭移動，錨點就在頭頂上方；目標離開畫面時改在邊緣指出方向', async ({ page }) => {
   await start(page);
