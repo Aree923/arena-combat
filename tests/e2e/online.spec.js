@@ -37,7 +37,7 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   await expect(page.getByRole('button', { name: '真人 1V1' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
   if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);
   await press(page, '真人 1V1');
-  await page.getByLabel('玩家名稱').fill(name);
+  await page.locator('#player-name').fill(name);
   await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled({ timeout: limit });
   return page;
 }

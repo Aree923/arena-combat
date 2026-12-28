@@ -105,10 +105,17 @@ test('選擇性別、元素、武器會套用到角色', async ({ page }) => {
 test('結算出現時還在連按空白鍵與左鍵，不會誤觸按鈕', async ({ page }) => {
   await start(page);
   await page.evaluate(() => (window.__arena.session.simulation.enemy.hp = 1));
-  await fightUntilResult(page);
-  const box = await page.getByRole('button', { name: '再戰一場' }).boundingBox();
-  await page.keyboard.press('Space');
-  await page.mouse.click(box.x + 40, box.y + 20);
+  // 停用只有 0.9 秒，慢的機器從外面送點擊時可能已經過了；改在結算出現的那一刻，由頁面自己檢查按鈕點不點得到
+  await page.evaluate(() => {
+    const g = window.__arena;
+    g.state.onChange((next) => next === 'VICTORY' && requestAnimationFrame(() => {
+      const button = [...document.querySelectorAll('.result .primary')].find((b) => b.offsetParent);
+      const { x, y, width, height } = button.getBoundingClientRect();
+      window.__guard = { inert: button.closest('.result').inert, hit: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)), focused: document.activeElement === button };
+    }));
+  });
+  await fightUntilResult(page); // 直到結算都還在連點
+  expect(await page.evaluate(() => window.__guard)).toEqual({ inert: true, hit: false, focused: false });
   expect((await read(page)).flow).toBe('VICTORY');
   await expect(page.getByRole('button', { name: '再戰一場' })).toBeFocused(); // 稍後仍可用鍵盤操作
 });
