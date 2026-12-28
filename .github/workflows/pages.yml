@@ -4,11 +4,12 @@ permissions: { contents: read }
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { variant: [full, hudOff, animateOff, vfxOff, audioOff, cssOff, viewsOff, fullRender] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build && npx playwright install --with-deps webkit
       - run: xvfb-run -a npx playwright test tests/e2e/diag.spec.js
-        env: { E2E_USE_DIST: 1 }
+        env: { E2E_USE_DIST: 1, VARIANT: '${{ matrix.variant }}' }
