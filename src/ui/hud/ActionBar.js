@@ -19,13 +19,14 @@ function createAction(action, { label, key }) {
   const face = el('div', { class: 'act-icon' });
   const ring = el('div', { class: 'act-ring' });
   ring.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="track" cx="32" cy="32" r="30"/><circle class="value" cx="32" cy="32" r="30" pathLength="100"/></svg>';
+  const flash = el('div', { class: 'act-flash' });
   const time = el('b', { class: 'act-time' });
   const name = el('span', { class: 'act-name' });
   const pips = el('span', { class: 'act-pips' });
   const root = el('button', { type: 'button', class: `act act-${action}`, tabIndex: -1, 'aria-label': label },
-    el('div', { class: 'act-face' }, face, el('div', { class: 'act-mask' }), time), ring, pips, el('kbd', { class: 'act-key' }, key), name);
+    el('div', { class: 'act-face' }, face, el('div', { class: 'act-mask' }), flash, time), ring, pips, el('kbd', { class: 'act-key' }, key), name);
   root.dataset.action = action;
-  return { root, face, time, name, pips, last: '', ready: null, info: null };
+  return { root, face, flash, time, name, pips, last: '', ready: null, info: null };
 }
 
 /** 技能圖標列：圖案、冷卻、能量、可否使用、按下回饋、快捷鍵與說明 */
@@ -86,7 +87,9 @@ export class ActionBar {
   /** 動作真的發動了：由模擬的事件觸發，不是按鍵 */
   used(action) {
     const item = this.items[action];
-    if (item) play(item.root.children[1], [{ transform: 'scale(1)', opacity: 1, filter: 'brightness(2.4)' }, { transform: 'scale(1.42)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 1 }], { duration: 340 });
+    if (!item) return;
+    play(item.flash, [{ opacity: 0.55 }, { opacity: 0 }], { duration: 240 });
+    play(item.root.children[1], [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.42)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 1 }], { duration: 340 });
   }
 
   /** 只在變化時寫入 DOM */
@@ -127,6 +130,9 @@ export class ActionBar {
     item.ready = ready;
     item.root.classList.toggle('ready', ready);
     item.root.setAttribute('aria-disabled', String(!ready));
-    if (ready && wasWaiting) play(item.root.firstChild, [{ filter: 'brightness(2.6)', transform: 'scale(1.16)' }, { filter: 'none', transform: 'none' }], { duration: action === 'ultimate' ? 620 : 300 });
+    if (!ready || !wasWaiting) return;
+    const duration = action === 'ultimate' ? 620 : 300;
+    play(item.flash, [{ opacity: 0.7 }, { opacity: 0 }], { duration });
+    play(item.root.firstChild, [{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration });
   }
 }

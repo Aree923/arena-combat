@@ -105,9 +105,9 @@ describe('鎖定目標', () => {
 
 describe('Safari 核心的當機防範', () => {
   const css = readFileSync(new URL('../../src/ui/hud/hud.css', import.meta.url), 'utf8');
-  it('持續播放的動畫不使用 filter；有 clip-path 的血條與名牌，受擊動畫也不使用', () => {
+  it('HUD 的動畫都不使用 filter：和其他轉場同時發生時，Safari 核心的頁面會當掉', () => {
     for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+) \{((?:[^{}]*\{[^{}]*\})*)/g)) expect(body, name).not.toContain('filter');
-    for (const file of ['VitalsBar.js', 'Nameplates.js']) expect(readFileSync(new URL(`../../src/ui/hud/${file}`, import.meta.url), 'utf8'), file).not.toContain('filter:');
+    for (const file of ['VitalsBar.js', 'Nameplates.js', 'ActionBar.js', 'LockMarker.js', '../HUD.js']) expect(readFileSync(new URL(`../../src/ui/hud/${file}`, import.meta.url), 'utf8'), file).not.toContain('filter:');
     expect(readdirSync(new URL('../../src/ui/hud/', import.meta.url))).toContain('VitalsBar.js');
   });
 });

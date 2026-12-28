@@ -42,7 +42,7 @@
 .self-escape { padding: 1px 5px; font-size: 10px; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); opacity: 0.5; }
 .self-escape.ready { color: #b9f4ff; opacity: 1; box-shadow: inset 0 0 0 1px #7fe3f5; }
 .self .chips { margin: 0; font-size: 10px; }
-.self.dead { filter: grayscale(1); opacity: 0.7; }
+.self.dead { --el: #aab3c2; opacity: 0.6; }
 
 /* 玩家生命值：下方中央的細長條。寬度會讓開右下角的按鈕 */
 .vitals { --hp: #4fe3b0; position: absolute; left: 50%; bottom: calc(24px + var(--safe-b)); width: 400px; translate: -50% 0; transition: opacity 0.15s; }
@@ -67,9 +67,10 @@
 .vitals.low .vitals-hp b { color: #ffa59d; }
 .vitals-frame::after { content: ''; position: absolute; inset: 0; background: #ff2a20; opacity: 0; }
 .vitals.low .vitals-frame::after { animation: hud-vitals 0.7s infinite alternate; }
-.vitals.dead { filter: grayscale(1); opacity: 0.7; }
+.vitals.dead { --hp: #aab3c2; opacity: 0.6; }
 /*
- * 不要對有 clip-path 的元素做 filter 動畫：同時有受擊動畫時，Safari 核心（WebKit）的頁面會直接當掉。
+ * HUD 不要做 filter 動畫，也不要在播放動畫時切換 filter：和轉場或受擊動畫同時發生時，Safari 核心（WebKit）的頁面會直接當掉。
+ * 實測每場 60 幀的戰鬥，有 filter 動畫時約一半會當掉，拿掉後 0 次（tests/e2e/trials.spec.js 會重複驗證）。
  * 閃光與警示一律用疊上去的色塊改透明度。
  */
 @keyframes hud-vitals { from { opacity: 0; } to { opacity: 0.42; } }
@@ -98,7 +99,7 @@
 .plate-cast { margin: -1px 0 2px; font-size: 13px; line-height: 1.25; text-align: center; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plate.low .meter.hp { animation: hud-alarm 0.6s infinite alternate; }
 .plate.low .plate-hp { color: #ffb0a8; }
-.plate.dead .plate-body { filter: grayscale(1); opacity: 0.62; }
+.plate.dead .plate-body { --fill: #aab3c2; --side: #aab3c2; opacity: 0.55; }
 .plate.dead { transition: opacity 0.5s 1s; opacity: 0; }
 .plate-arrow { display: none; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .plate.edge .plate-arrow { display: block; }
@@ -131,6 +132,7 @@
 .act-attack { --size: 70px; } .act-dodge { --size: 56px; } .act-ultimate { --size: 82px; }
 .act-face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--el) 24%, transparent), transparent 72%), rgb(9 14 24 / 0.78); transition: opacity 0.15s; }
 .act-icon { position: absolute; inset: 0; }
+.act-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } /* 發亮用疊一層白色，不用 filter 動畫，原因見上面血條的說明 */
 .act .glyph { transform: scale(0.8); transform-origin: 32px 32px; }
 .act-mask { position: absolute; inset: 0; background: conic-gradient(transparent calc(var(--ratio) * 360deg), rgb(4 8 16 / 0.6) 0); }
 .act-ring { position: absolute; inset: -2px; }
@@ -153,7 +155,7 @@
 .act-key { position: absolute; left: 50%; bottom: -12px; translate: -50% 0; white-space: nowrap; }
 .act-name { position: absolute; left: 50%; top: calc(100% + 13px); translate: -50% 0; font-size: 11px; white-space: nowrap; opacity: 0; transition: opacity 0.4s; text-shadow: 0 0 4px #0b1220, 0 0 3px #0b1220; }
 .action-bar.named .act-name { opacity: 1; }
-.act.down .act-face { scale: 0.9; filter: brightness(1.4); }
+.act.down .act-face { scale: 0.9; } .act.down .act-flash { opacity: 0.24; }
 .action-bar.blocked .act:not(.escape) .act-face { opacity: 0.45; }
 .act.escape::after { content: '脫身'; position: absolute; left: 50%; top: -20px; translate: -50% 0; font-size: 12px; color: #b9f4ff; text-shadow: 0 0 4px #0b1220; }
 .act.escape .act-face { box-shadow: 0 0 0 3px #7fe3f5, 0 0 18px 4px #7fe3f5; }
