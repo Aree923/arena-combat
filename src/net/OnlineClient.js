@@ -34,8 +34,10 @@ export class OnlineClient {
     return this.#socket?.readyState === WebSocket.OPEN;
   }
 
-  connect(url, name) {
+  /** @param {()=>string|null} [account] 帳號憑證；伺服器用來確認有哪些角色與記錄戰績 */
+  connect(url, name, account = () => null) {
     this.close();
+    this.account = account;
     this.url = url;
     this.name = name;
     this.#wanted = true;
@@ -60,7 +62,7 @@ export class OnlineClient {
       clearTimeout(giveUp);
       this.#heard = performance.now();
       const token = storage.get(`arena-token:${this.url}`);
-      this.send({ t: 'hello', v: PROTOCOL_VERSION, hash: __SIM_HASH__, name: this.name, ...(token && { token }) });
+      this.send({ t: 'hello', v: PROTOCOL_VERSION, hash: __SIM_HASH__, name: this.name, ...(token && { token }), ...(this.account() && { account: this.account() }) });
       clearInterval(this.#pinger);
       this.#pinger = setInterval(() => this.#beat(), PING_EVERY);
     };

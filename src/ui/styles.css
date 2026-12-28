@@ -33,6 +33,19 @@ button { font: inherit; }
 .menu h1 { font-size: clamp(48px, 7vw, 92px); }
 .menu p { margin: 0; max-width: 24em; font-size: 17px; line-height: 1.7; }
 
+.player-chip { display: flex; gap: 14px; align-items: baseline; font-size: 15px; }
+.player-chip b { font-size: 19px; }
+.menu-list { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: min(440px, 100%); }
+.menu-list .primary { grid-column: 1 / -1; }
+.collected { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 700; }
+.collected b { flex-basis: 100%; }
+.collected span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; rotate: 45deg; background: var(--el); }
+.locked-note { display: grid; gap: 8px; padding: 10px 12px; background: rgb(9 14 24 / 0.72); box-shadow: inset 3px 0 0 var(--gold); }
+.locked-note .btn { min-height: 40px; font-size: 15px; }
+.result-main { flex: 1; display: grid; gap: 12px; }
+.verdict { margin: 0; font-size: 17px; font-weight: 700; color: var(--gold); }
+.verdict[data-status='failed'] { color: #ff9a8f; }
+
 .choice { border: 0; margin: 0; padding: 0; }
 .choice legend { padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 700; }
 .choice .options { display: flex; gap: 4px; }

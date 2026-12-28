@@ -46,8 +46,10 @@ export class OnlineMode {
     if (load('sessionStorage', MATCH_KEY)) this.enter();
   }
 
-  enter() {
+  /** @param {'versus'|'rooms'} [mode] */
+  enter(mode = 'versus') {
     if (!this.game.state.change(G.ONLINE)) return;
+    this.game.ui.lobby.setMode(mode);
     this.active = true;
     this.#notice = '';
     const { lobby } = this.game.ui;
@@ -61,7 +63,7 @@ export class OnlineMode {
 
   #connect(url) {
     this.#searching = false;
-    if (url) this.client.connect(url, cleanName(this.game.ui.lobby.name.value));
+    if (url) this.client.connect(url, cleanName(this.game.ui.lobby.name.value), () => this.game.account.token);
     else {
       this.#status = 'closed';
       this.#notice = '這個網站還沒有設定對戰伺服器。請輸入伺服器位置，或先玩單人模式。';
@@ -79,6 +81,7 @@ export class OnlineMode {
     saveServer(url);
     this.#notice = '';
     this.game.ui.lobby.server.value = serverUrl();
+    this.game.account.start(); // 每台伺服器各有自己的玩家資料
     this.#connect(serverUrl());
   }
 
@@ -185,7 +188,7 @@ export class OnlineMode {
       game.openSelect('online');
     }
     game.ui.select.room.update(room, (id) => CHARACTER_DATABASE[id]?.name ?? '');
-    if (joined || !room.players[room.you].pick) this.pick(game.choice);
+    if ((joined || !room.players[room.you].pick) && game.account.owns(`${game.choice.element}_${game.choice.weapon}_${game.choice.gender}`)) this.pick(game.choice);
   }
 
   #backToLobby(notice) {

@@ -113,3 +113,23 @@ describe('存檔版本管理', () => {
     await openDatabase('mysql://user:secret@host/db').catch((e) => expect(e.message).not.toContain('secret'));
   });
 });
+
+describe('備份與還原', () => {
+  it('匯出後匯入另一個資料庫，玩家、憑證、解鎖與紀錄完全相同；不會蓋掉已有玩家的資料庫', async () => {
+    const { save, load } = await import('../../tools/backup.mjs');
+    const from = await PostgresStore.open('memory:');
+    await from.createPlayer({ id: 'P1', name: '甲「引號"', hash: 'h1', base: ['fire_sword_male'] });
+    await from.update('P1', { settings: { volume: 0.4 } });
+    await from.startAttempt({ id: 'a', playerId: 'P1', stage: 'fire_bow_male', difficulty: 'hard', character: 'fire_sword_male', seed: 5, version: 'v' });
+    await from.finishAttempt('a', { outcome: 'victory', steps: 777 });
+    await from.addBattle('P1', 'versus', 'defeat');
+    const backup = JSON.parse(JSON.stringify(await save(from.db)));
+    const to = await PostgresStore.open('memory:');
+    await load(to.db, backup);
+    expect(await to.load('P1')).toEqual(await from.load('P1'));
+    expect(await to.findPlayer('h1', 'device')).toBe('P1');
+    await expect(load(to.db, backup)).rejects.toThrow('已經有玩家');
+    await from.close();
+    await to.close();
+  }, 60_000);
+});

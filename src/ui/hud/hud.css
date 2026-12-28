@@ -10,11 +10,11 @@
 [data-element='water'] { --el: #4fb0ff; } [data-element='earth'] { --el: #e6a946; } [data-element='physical'] { --el: #8fb0ea; }
 
 /* 圖標的顏色角色：m 主體、e 元素色、d 挖空、s 線條、tx 元素底紋 */
-.hud svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.hud svg .m { fill: var(--text); } .hud svg .e { fill: var(--el); } .hud svg .d { fill: var(--panel-solid); } .hud svg .x { fill: none; }
-.hud svg .s { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.hud svg .m.s { stroke: var(--text); } .hud svg .e.s { stroke: var(--el); } .hud svg .d.s { stroke: var(--panel-solid); }
-.hud svg .tx { fill: var(--el); opacity: 0.26; } .hud svg .tx .s { stroke: var(--el); }
+:is(.hud, .pve) svg { display: block; width: 100%; height: 100%; overflow: visible; }
+:is(.hud, .pve) svg .m { fill: var(--text); } :is(.hud, .pve) svg .e { fill: var(--el); } :is(.hud, .pve) svg .d { fill: var(--panel-solid); } :is(.hud, .pve) svg .x { fill: none; }
+:is(.hud, .pve) svg .s { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:is(.hud, .pve) svg .m.s { stroke: var(--text); } :is(.hud, .pve) svg .e.s { stroke: var(--el); } :is(.hud, .pve) svg .d.s { stroke: var(--panel-solid); }
+:is(.hud, .pve) svg .tx { fill: var(--el); opacity: 0.26; } :is(.hud, .pve) svg .tx .s { stroke: var(--el); }
 
 /* 橫條 */
 .meter { position: relative; height: 10px; overflow: hidden; background: rgb(4 8 16 / 0.72); box-shadow: 0 0 0 1px var(--line); clip-path: none; }

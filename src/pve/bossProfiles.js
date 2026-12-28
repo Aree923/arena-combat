@@ -30,7 +30,7 @@ const WEAPON_STYLE = Object.freeze({
   bow: { name: '遠射牽制', tip: '保持距離射擊，被貼近就後撤。', strafeSpeed: 1.1, retreat: 1.4, escapeChance: 1.1 },
   pistol: { name: '走位射擊', tip: '邊繞圈邊開火，很少站在原地。', strafeSpeed: 1.3, rest: 0.8, retreat: 1.2 },
   daggers: { name: '高速突襲', tip: '閃避頻繁，閃過就立刻反擊。', rest: 0.7, dodgeChance: 1.1, punishChance: 1.15, strafeSpeed: 1.2, heavyChance: 0.5, keepDistance: -0.4 },
-  greatsword: { name: '伺機重擊', tip: '看準空檔才蓄力，別在牠面前收招。', heavyChance: 1.5, openingChance: 1.15 },
+  greatsword: { name: '伺機重擊', tip: '看準空檔才蓄力，小心出招後的破綻。', heavyChance: 1.5, openingChance: 1.15 },
   axe: { name: '強攻壓制', tip: '不退讓，被打中也會還手。', heavyChance: 1.3, counterChance: 1.1, retreat: 0.3, reaction: 0.8 },
 });
 const ELEMENT_TEMPER = Object.freeze({

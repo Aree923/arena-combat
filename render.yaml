@@ -6,4 +6,7 @@ services:
     plan: free
     region: singapore # 離台灣最近的機房；建立後不能更改
     healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL # Postgres 連線字串；沒有設定時進度只留在記憶體
+        sync: false # 不寫在這裡，只在 Render 後台輸入
     autoDeployTrigger: checksPass # GitHub 測試通過才更新，與網站同步

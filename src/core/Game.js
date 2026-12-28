@@ -3,11 +3,16 @@ import { OUTCOME } from '../combat/BattleSimulation.js';
 import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../characters/characterFactory.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { CameraController } from '../controllers/CameraController.js';
+import { AccountClient } from '../net/AccountClient.js';
 import { OnlineMode } from '../net/OnlineMode.js';
+import { bossProfile } from '../pve/bossProfiles.js';
+import { TrialMode } from '../pve/TrialMode.js';
+import { parseId } from '../pve/stages.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
 import { SceneManager } from '../scene/SceneManager.js';
 import { RANDOM } from '../ui/CharacterSelect.js';
+import { progressOf } from '../ui/CollectionScreen.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { UIManager } from '../ui/UIManager.js';
 import { BattleSession } from './BattleSession.js';
@@ -17,6 +22,9 @@ import { GAME_STATE as G, GameState } from './GameState.js';
 const RESULT_DELAY = 2.1; // 分出勝負到結算畫面的時間
 const FINISH_SLOWDOWN = { duration: 0.7, scale: 0.35 };
 const RESUME_GUARD = 250; // 毫秒；避免同一次 Esc 觸發暫停又立刻繼續
+const SENSITIVITY_KEY = 'arena-combat.sensitivity';
+const ENTRANCE = Object.freeze({ delay: 0.9, slot: 'skill1' }); // 解鎖演出：站定後施放自己的第一技能
+const toId = ({ element, weapon, gender }) => `${element}_${weapon}_${gender}`;
 const NO_LOOK = Object.freeze({ x: 0, y: 0 });
 
 /** 組合根：連接各系統並依 GameState 決定每幀要更新什麼。 */
@@ -25,6 +33,9 @@ export class Game {
   #finishTimer = 0;
   #menuTime = 0;
   #names = null; // 真人對戰的雙方名稱
+  #entrance = 0;
+  #usable = { ...DEFAULT_CHOICE }; // 最近一次選到的可用角色；看過未解鎖的角色後離開時退回這名
+  #settingsLoaded = '';
 
   constructor({ canvas, ui }) {
     this.state = new GameState();
@@ -38,9 +49,31 @@ export class Game {
     this.audio = new AudioManager();
     this.accumulator = new FixedStepAccumulator();
     this.loop = new GameLoop((delta) => this.#frame(delta));
+    this.account = new AccountClient();
+    this.trials = new TrialMode(this);
+    this.input.sensitivity = this.#loadSensitivity();
     this.ui = new UIManager(ui, {
       onSelect: () => this.openSelect(),
+      onTrials: () => this.openTrials(),
+      onBoss: (id) => this.#selectBoss(id),
+      onDifficulty: (id) => this.#setDifficulty(id),
+      onChallenge: () => this.startTrial(),
+      onChangeCharacter: () => this.openSelect('trial'),
+      onTrialCharacter: () => this.openTrials(this.trials.selection.stageId),
+      onRetryConnection: () => this.account.retry(),
+      onUnlockDone: () => this.#endUnlock(),
+      onCollection: () => this.openCollection(),
+      onInspect: (id) => this.#inspect(id),
+      onUse: (id) => { this.#useCharacter(parseId(id)); this.#updateScreens(); },
+      onGoToBoss: (id) => this.openTrials(id),
+      onProfile: () => this.state.change(G.PROFILE) && this.ui.profile.open(),
+      onSettings: () => this.state.change(G.SETTINGS),
+      onRename: (name) => this.account.save({ name }),
+      onCreateRecovery: () => this.#accountTask(async () => this.ui.profile.showCode(await this.account.createRecovery())),
+      onRecover: (code) => this.#accountTask(async () => { await this.account.recover(code); this.ui.profile.open(); this.ui.profile.setMessage('已找回進度。'); }),
+      onLogout: () => this.#accountTask(async () => { await this.account.logout(); this.ui.profile.open(); this.ui.profile.setMessage('已登出，現在是新的訪客。'); }),
       onOnline: () => this.online.enter(),
+      onRooms: () => this.online.enter('rooms'),
       onQuick: () => this.online.quick(),
       onCancelQuick: () => this.online.cancelQuick(),
       onCreateRoom: () => this.online.createRoom(),
@@ -56,22 +89,24 @@ export class Game {
       onCloseMenu: () => this.online.closeMenu(),
       onSurrender: () => this.online.surrender(),
       onLobby: () => this.online.returnToLobby(),
-      onBack: () => this.quitToMenu(),
+      onBack: () => (this.ui.select.mode === 'trial' ? this.openTrials(this.trials.selection.stageId) : this.quitToMenu()),
       onChoice: (choice) => this.#changeChoice(choice),
       onStart: ({ rival }) => {
         this.#drawRival(rival);
         this.startBattle();
       },
-      onRestart: () => this.startBattle(),
+      onRestart: () => (this.trials.current ? this.startTrial() : this.startBattle()),
       onResume: () => this.resume(),
-      onDifficulty: (id) => (this.difficulty = id),
       onQuit: () => this.quitToMenu(),
-      volume: this.audio.volume,
-      onVolume: (value) => {
-        this.audio.setVolume(value);
+      onVolume: (volume) => {
+        this.audio.setVolume(volume);
         this.audio.play('ui_click');
+        this.#saveSettings({ volume });
       },
-      onSensitivity: (value) => (this.input.sensitivity = value),
+      onSensitivity: (sensitivity) => {
+        this.input.sensitivity = sensitivity;
+        this.#saveSettings({ sensitivity });
+      },
       onMenu: () => this.#onPauseRequest(),
     }, this.touch);
     this.#watchInputMethod(ui);
@@ -82,7 +117,10 @@ export class Game {
       this.audio.unlock();
       this.audio.play('ui_click');
     }, { capture: true });
-    this.state.onChange((next) => {
+    this.account.onChange(() => this.#onAccount());
+    this.ui.syncSettings(this.#settings);
+    this.state.onChange((next, previous) => {
+      if (previous === G.CHARACTER_SELECT) this.choice = { ...this.#usable };
       this.input.setEnabled(next === G.BATTLE);
       if (next !== G.BATTLE) this.touch.reset();
       if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
@@ -122,6 +160,7 @@ export class Game {
     this.#createSession();
     this.ui.show(G.MENU);
     this.loop.start();
+    this.account.start();
     this.online.resumeIfNeeded();
   }
 
@@ -134,22 +173,184 @@ export class Game {
 
   #createSession(fighters = this.#soloFighters()) {
     this.session?.dispose();
+    this.trials.end();
     this.session = new BattleSession({ scene: this.scene.scene, input: this.input, camera: this.camera, difficulty: this.difficulty, ...fighters });
     this.accumulator.reset();
     this.#finishTimer = 0;
   }
 
-  /** @param {'solo'|'online'} [mode] */
+  // —— 玩家資料與設定 ——
+  get #settings() {
+    return { volume: this.audio.volume, sensitivity: this.input.sensitivity };
+  }
+
+  #loadSensitivity() {
+    try {
+      const value = Number(localStorage.getItem(SENSITIVITY_KEY) ?? 1);
+      return value >= 0.3 && value <= 2.5 ? value : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  #saveSettings(change) {
+    if (change.sensitivity) try { localStorage.setItem(SENSITIVITY_KEY, String(change.sensitivity)); } catch { /* 只在這次有效 */ }
+    this.account.save({ settings: change });
+    this.ui.syncSettings(this.#settings);
+  }
+
+  #onAccount() {
+    const { status, profile } = this.account;
+    // 每位玩家只在第一次收到資料時套用，之後以這個裝置上的操作為準
+    if (status === 'ready' && this.#settingsLoaded !== profile.id) {
+      this.#settingsLoaded = profile.id;
+      const { volume, sensitivity } = profile.settings;
+      if (volume !== undefined) this.audio.setVolume(volume);
+      if (sensitivity !== undefined) this.input.sensitivity = sensitivity;
+      this.ui.syncSettings(this.#settings);
+      if (profile.selectedCharacter && this.account.owns(profile.selectedCharacter)) this.#restoreCharacter(parseId(profile.selectedCharacter));
+    }
+    if (!this.account.owns(toId(this.#usable))) this.#restoreCharacter({ ...DEFAULT_CHOICE });
+    this.#updateScreens();
+  }
+
+  /** 換成存檔裡的出戰角色；正在選角或戰鬥時不打斷 */
+  #restoreCharacter(choice) {
+    this.#usable = { ...choice };
+    if (this.state.is(G.CHARACTER_SELECT)) return;
+    this.choice = { ...choice };
+    if (this.state.is(G.MENU) || this.state.is(G.PROFILE)) this.#createSession();
+  }
+
+  #useCharacter(choice) {
+    this.#usable = { ...choice };
+    this.choice = { ...choice };
+    this.account.save({ selectedCharacter: toId(choice) });
+  }
+
+  async #accountTask(work) {
+    this.ui.profile.setMessage('處理中…');
+    try {
+      await work();
+    } catch (error) {
+      this.ui.profile.setMessage(error.message);
+    }
+  }
+
+  #updateScreens() {
+    const { account, trials } = this;
+    this.ui.updateAccount(account);
+    if (this.state.is(G.TRIALS)) this.ui.trials.update({ account, character: toId(this.choice), message: this.trialMessage, ...trials.selection });
+    if (this.state.is(G.COLLECTION)) this.ui.collection.update({ account, character: this.inspected, using: toId(this.choice) });
+  }
+
+  /** 中間的 3D 角色：一次只有一名，切換時釋放上一名 */
+  #showcase(id) {
+    if (this.session.local.config.id !== id) this.#createSession({ playerConfig: createCharacterConfig(parseId(id)), enemyConfig: createCharacterConfig({ ...this.choice, rival: true }) });
+  }
+
+  // —— 試煉與收藏 ——
+  /** @param {string} [stageId] 直接打開這名 Boss */
+  openTrials(stageId) {
+    if (!this.state.change(G.TRIALS)) return;
+    this.trialMessage = '';
+    if (this.session.simulation.controllers.length) this.#createSession();
+    this.#updateScreens();
+    if (stageId) this.ui.trials.openRegion(parseId(stageId).element, stageId);
+    else if (this.trials.selection.stageId) this.ui.trials.openRegion(parseId(this.trials.selection.stageId).element, this.trials.selection.stageId);
+    else this.ui.trials.openMap();
+  }
+
+  #selectBoss(stageId) {
+    this.trials.selection.stageId = stageId;
+    this.trialMessage = '';
+    this.#showcase(stageId);
+    this.#updateScreens();
+  }
+
+  #setDifficulty(id) {
+    if (this.state.is(G.TRIALS)) {
+      this.trials.selection.difficulty = id;
+      this.#updateScreens();
+    } else this.difficulty = id;
+  }
+
+  openCollection() {
+    if (!this.state.change(G.COLLECTION)) return;
+    const mine = toId(this.choice);
+    this.ui.collection.open(this.choice.element, mine);
+  }
+
+  #inspect(id) {
+    this.inspected = id;
+    this.#showcase(id);
+    this.#updateScreens();
+  }
+
+  /** 向伺服器開始一場挑戰；拿到亂數種子後才進入戰鬥 */
+  async startTrial() {
+    if (!this.state.change(G.LOADING)) return;
+    this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
+    this.goLandscape();
+    const { selection } = this.trials;
+    try {
+      const { fighters, begin } = await this.trials.prepare(toId(this.choice));
+      if (!this.state.is(G.LOADING)) return;
+      this.#createSession({ ...fighters, difficulty: bossProfile(selection.stageId, selection.difficulty) });
+      begin(this.session);
+      this.#enterBattle();
+    } catch (error) {
+      if (!this.state.change(G.TRIALS)) throw error;
+      this.trialMessage = error.message;
+      this.#createSession();
+      this.ui.trials.openRegion(parseId(selection.stageId).element, selection.stageId);
+      this.trialMessage = error.message;
+      this.#updateScreens();
+      if (error.code === undefined) console.error(error);
+    }
+  }
+
+  /** 伺服器的裁定到了，可能在結算畫面之前或之後 */
+  onTrialVerdict(attempt) {
+    if (this.state.is(G.VICTORY) || this.state.is(G.DEFEAT)) {
+      this.ui.result.updateVerdict(attempt);
+      if (attempt.verdict?.unlocked) this.#playUnlock();
+    }
+  }
+
+  #playUnlock() {
+    const { stageId } = this.trials.current.options;
+    const { current } = this.trials;
+    if (!this.state.change(G.UNLOCK)) return;
+    this.trials.current = null; // 建立展示場景時不可關閉這一場
+    this.#createSession({ playerConfig: createCharacterConfig(parseId(stageId)), enemyConfig: createCharacterConfig({ ...this.choice, rival: true }) });
+    this.trials.current = current;
+    this.scene.prepare();
+    this.#entrance = ENTRANCE.delay;
+    this.ui.unlock.show(stageId, progressOf(this.account));
+    this.audio.bind(this.session.simulation);
+    this.audio.play('battle_start');
+  }
+
+  #endUnlock() {
+    this.state.change(G.VICTORY);
+  }
+
+  /** @param {'solo'|'online'|'trial'} [mode] */
   openSelect(mode = 'solo') {
     if (!this.state.change(G.CHARACTER_SELECT)) return;
     this.ui.select.setMode(mode);
+    this.ui.select.setAccess(this.account);
     this.#createSession();
     this.ui.select.setCharacter(this.session.local.config);
   }
 
   #changeChoice(choice) {
     this.choice = choice;
-    if (this.online.room) this.online.pick(choice);
+    if (this.account.owns(toId(choice))) {
+      this.#useCharacter(choice);
+      if (this.online.room) this.online.pick(choice);
+    }
     this.#createSession();
     this.ui.select.setCharacter(this.session.local.config);
   }
@@ -166,7 +367,8 @@ export class Game {
 
   /** 主選單與角色選擇共用的展示鏡頭 */
   get #isShowcase() {
-    return this.state.is(G.MENU) || this.state.is(G.CHARACTER_SELECT) || this.state.is(G.ONLINE);
+    const afterUnlock = this.state.is(G.VICTORY) && this.session.simulation.controllers.length === 0; // 看完解鎖演出回到結算
+    return afterUnlock || [G.MENU, G.CHARACTER_SELECT, G.ONLINE, G.TRIALS, G.COLLECTION, G.PROFILE, G.SETTINGS, G.UNLOCK].some((s) => this.state.is(s));
   }
 
   startBattle() {
@@ -189,6 +391,7 @@ export class Game {
 
   #enterBattle(names = null) {
     this.#names = names;
+    this.ui.pause.setTrial(!!this.trials.current);
     const { simulation, local, foe } = this.session;
     simulation.events.on('hit', ({ target, attack }) => {
       const heavy = attack.slot === 'ultimate' ? 2.5 : attack.reaction === 'knockback' ? 2 : 1;
@@ -243,7 +446,8 @@ export class Game {
     if (!paused) {
       const alpha = this.online.playback
         ? this.online.advance(dt, delta, this.camera.yaw)
-        : this.accumulator.advance(dt, (step) => session.simulation.step(step));
+        : this.accumulator.advance(dt, (step) => (this.trials.current?.simulation === session.simulation ? this.trials.current.step(this.input, this.camera.yaw) : session.simulation.step(step)));
+      this.#playEntrance(dt);
       session.updateViews(dt, alpha);
       this.#updateCamera(dt);
       session.vfx.update(dt, this.scene.camera, this.scene.renderer);
@@ -260,6 +464,16 @@ export class Game {
       this.ui.hud.update(dt, { ...session, camera: this.scene.camera });
     }
     this.scene.render(delta, session.views[0].position);
+  }
+
+  #playEntrance(dt) {
+    if (this.#entrance <= 0) return;
+    const { local } = this.session;
+    this.#entrance -= dt;
+    if (this.#entrance > 0 || !this.state.is(G.UNLOCK)) return;
+    local.command[ENTRANCE.slot] = true;
+    this.session.simulation.step(this.accumulator.step);
+    local.command[ENTRANCE.slot] = false;
   }
 
   #timeScale() {
@@ -290,7 +504,7 @@ export class Game {
     const wide = camera.aspect > 1.1;
     camera.position.set(focus.x + Math.sin(angle) * 3.3, 1.25, focus.z + Math.cos(angle) * 3.3);
     // 寬螢幕時讓角色偏右，避開左側選單
-    const shift = !wide ? 0 : this.state.is(G.CHARACTER_SELECT) ? -0.3 : -0.85;
+    const shift = !wide || this.state.is(G.UNLOCK) ? 0 : [G.CHARACTER_SELECT, G.TRIALS, G.COLLECTION].some((s) => this.state.is(s)) ? -0.3 : -0.85;
     camera.lookAt(focus.x + Math.cos(angle) * shift, 0.98, focus.z - Math.sin(angle) * shift);
   }
 
@@ -305,6 +519,12 @@ export class Game {
     if (this.#finishTimer < RESULT_DELAY) return;
     const { simulation: { elapsed, report }, local: player, foe: enemy } = this.session;
     const victory = outcome === OUTCOME.VICTORY;
+    const attempt = this.trials.current;
+    if (attempt) {
+      this.ui.result.showTrial({ victory, player: player.config, enemy: enemy.config, steps: attempt.recorder.steps, report, difficulty: this.session.difficulty, attempt });
+      if (this.state.change(victory ? G.VICTORY : G.DEFEAT) && attempt.verdict?.unlocked) this.#playUnlock();
+      return;
+    }
     this.ui.result.show({ victory, player: player.config, enemy: enemy.config, elapsed, report, difficulty: this.session.difficulty });
     this.state.change(victory ? G.VICTORY : G.DEFEAT);
   }

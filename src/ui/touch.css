@@ -15,7 +15,10 @@ kbd, .key-name { white-space: nowrap; flex: none; }
 @media (max-height: 520px) and (orientation: landscape) {
   .menu .panel { padding: 14px calc(28px + var(--safe-l)); gap: 12px; }
   .menu h1 { font-size: 42px; }
-  .menu p { font-size: 14px; line-height: 1.5; }
+  .menu .panel > p { display: none; }
+  .menu-list { grid-template-columns: repeat(3, 1fr); gap: 7px; width: min(560px, 74vw); }
+  .menu-list .btn { padding-inline: 14px; }
+  .collected { font-size: 12px; }
   .btn { min-height: 44px; font-size: 15px; padding: 8px 20px; }
   .btn.primary { min-height: 46px; font-size: 17px; }
   .select { overflow: hidden; flex-direction: row; background: linear-gradient(90deg, rgb(38 22 31 / 0.86) 0, rgb(38 22 31 / 0.7) 34%, transparent 52%, rgb(38 22 31 / 0.8) 72%); }

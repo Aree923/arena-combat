@@ -1,8 +1,12 @@
+import { formatTime, nameOf } from './characterInfo.js';
+import { SENSITIVITY, VOLUME, slider } from './ProfileScreen.js';
 import { button, el, keyList } from './dom.js';
 
-export function createMainMenu({ onSelect, onOnline }) {
+export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollection, onProfile, onSettings }) {
   const keys = el('div', { hidden: true }, keyList());
   const toggle = button('操作說明', () => (keys.hidden = !keys.hidden));
+  const who = el('b');
+  const progress = el('span');
   const root = el(
     'section',
     { class: 'screen menu' },
@@ -10,23 +14,23 @@ export function createMainMenu({ onSelect, onOnline }) {
       'div',
       { class: 'panel' },
       el('h1', {}, '雲上試煉'),
-      el('p', {}, '六種武器、六種元素，在浮空競技場與暮衛一對一。閃過對手的攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
-      el('div', { class: 'stack' }, button('選擇角色', onSelect, true), button('真人對戰', onOnline), toggle),
+      el('p', {}, '走進六大元素領域，擊敗 66 名 Boss，把他們變成你的夥伴。閃過攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
+      el('div', { class: 'player-chip' }, who, progress),
+      el('nav', { class: 'menu-list', 'aria-label': '主選單' }, button('PVE 試煉', onTrials, true), button('真人 1V1', onOnline), button('AI 練習', onSelect), button('私人房間', onRooms), button('角色收藏', onCollection), button('玩家資料', onProfile), button('遊戲設定', onSettings), toggle),
       keys,
     ),
   );
-  return { root };
+  return {
+    root,
+    update(account, { owned, total }) {
+      who.textContent = account.profile?.name ?? '訪客';
+      progress.textContent = account.status === 'none' ? '單機遊玩' : account.profile ? `角色 ${owned}／${total}` : '連線中…';
+    },
+  };
 }
 
-export function createPauseMenu({ onResume, onRestart, onQuit, onSensitivity, onVolume, volume }) {
-  const slider = el('input', {
-    type: 'range', id: 'sensitivity', min: '0.3', max: '2.5', step: '0.1', value: '1',
-    oninput: (e) => onSensitivity(Number(e.target.value)),
-  });
-  const volumeSlider = el('input', {
-    type: 'range', id: 'volume', min: '0', max: '1', step: '0.05', value: String(volume),
-    oninput: (e) => onVolume(Number(e.target.value)),
-  });
+export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensitivity, onVolume }) {
+  const bosses = button('返回試煉', onTrials);
   const root = el(
     'section',
     { class: 'screen dialog' },
@@ -39,21 +43,24 @@ export function createPauseMenu({ onResume, onRestart, onQuit, onSensitivity, on
         { class: 'stack' },
         button('繼續戰鬥', onResume, true),
         button('重新開始', onRestart),
+        bosses,
         button('返回主選單', onQuit),
-        el('label', {}, '音量', volumeSlider),
-        el('label', {}, '鏡頭靈敏度', slider),
+        el('label', {}, '音量', slider('volume', 'volume', VOLUME, onVolume)),
+        el('label', {}, '鏡頭靈敏度', slider('sensitivity', 'sensitivity', SENSITIVITY, onSensitivity)),
       ),
       keyList(),
     ),
   );
-  return { root };
+  /** 試煉中離開可以直接回到 Boss 清單 */
+  return { root, setTrial: (on) => { bosses.hidden = !on; } };
 }
 
-const formatTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-
-export function createResultScreen({ onRestart, onSelect, onQuit, onLobby }) {
+export function createResultScreen({ onRestart, onSelect, onQuit, onLobby, onTrials }) {
   const solo = el('div', { class: 'stack' }, button('再戰一場', onRestart, true), button('更換角色', onSelect), button('返回主選單', onQuit));
   const online = el('div', { class: 'stack', hidden: true }, button('返回大廳', onLobby, true), button('返回主選單', onQuit));
+  const trial = el('div', { class: 'stack', hidden: true }, button('再次挑戰', onRestart, true), button('選擇其他 Boss', onTrials), button('返回主選單', onQuit));
+  const show = (stack) => [solo, online, trial].forEach((s) => { s.hidden = s !== stack; });
+  const verdict = el('p', { class: 'verdict', role: 'status', hidden: true });
   const title = el('h2');
   const stats = el('dl', { class: 'stats' });
   const root = el(
@@ -63,9 +70,10 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby }) {
       'div',
       { class: 'panel' },
       title,
-      stats,
+      el('div', { class: 'result-main' }, verdict, stats),
       solo,
       online,
+      trial,
     ),
   );
   const TITLES = { victory: '勝利', defeat: '落敗', draw: '平手' };
@@ -74,8 +82,8 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby }) {
     root,
     /** 真人對戰的結果：誰贏、誰輸 */
     showOnline({ outcome, reason, names, player, enemy, elapsed, report }) {
-      solo.hidden = true;
-      online.hidden = false;
+      show(online);
+      verdict.hidden = true;
       root.dataset.outcome = outcome;
       title.replaceChildren(el('small', {}, { victory: 'Victory', defeat: 'Defeat', draw: 'Draw' }[outcome]), TITLES[outcome]);
       const me = `${names.local}（${player.name}）`;
@@ -87,9 +95,26 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby }) {
       ];
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
     },
+    /** Boss 挑戰的結果。伺服器的裁定可能晚一點到，到了再呼叫一次 updateVerdict */
+    showTrial({ victory, player, enemy, steps, report, difficulty, attempt }) {
+      show(trial);
+      root.dataset.outcome = victory ? 'victory' : 'defeat';
+      title.replaceChildren(el('small', {}, victory ? 'Victory' : 'Defeat'), victory ? '勝利' : '落敗');
+      const rows = [['使用角色', player.name], ['Boss', `${enemy.name}（${enemy.title}）`], ['難度', difficulty.name], ['挑戰時間', formatTime(steps / 60)], ['造成傷害', report.damageDealt], ['受到傷害', report.damageTaken], ['閃避成功', `${report.evades} 次`]];
+      stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
+      this.updateVerdict(attempt);
+    },
+    updateVerdict({ status, message, verdict: v, options }) {
+      verdict.hidden = false;
+      verdict.dataset.status = status;
+      if (status === 'failed') verdict.textContent = `這一場沒有計入：${message}。`;
+      else if (status === 'pending') verdict.textContent = message || '伺服器確認中…';
+      else if (v.outcome === 'defeat') verdict.textContent = root.dataset.outcome === 'victory' ? '伺服器重打的結果是落敗，以伺服器為準。' : '挑戰已記錄，隨時可以再來。';
+      else verdict.textContent = `伺服器已確認勝利。${v.unlocked ? `「${nameOf(options.stageId)}」加入了你的角色。` : ''}${v.best ? '刷新最佳時間！' : ''}`;
+    },
     show({ victory, player, enemy, elapsed, report, difficulty }) {
-      solo.hidden = false;
-      online.hidden = true;
+      show(solo);
+      verdict.hidden = true;
       root.dataset.outcome = victory ? 'victory' : 'defeat';
       title.replaceChildren(el('small', {}, victory ? 'Victory' : 'Defeat'), victory ? '勝利' : '落敗');
       const rows = [

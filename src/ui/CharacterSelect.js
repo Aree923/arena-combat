@@ -5,6 +5,9 @@ import { DEFAULT_CHOICE, GENDERS } from '../characters/characterFactory.js';
 import { ELEMENTS } from '../elements/elementDefinitions.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 import { WEAPONS } from '../weapons/weaponDefinitions.js';
+import { REGIONS } from '../pve/stages.js';
+import { progressOf } from './CollectionScreen.js';
+import { nameOf } from './characterInfo.js';
 import { RoomPanel } from './OnlineLobby.js';
 import { button, el, keyName } from './dom.js';
 
@@ -33,7 +36,7 @@ export class CharacterSelect {
   #choice = { ...DEFAULT_CHOICE };
   #rival = { element: RANDOM, weapon: RANDOM };
 
-  constructor({ onStart, onBack, onChoice, onDifficulty, onReady, onLeaveRoom }) {
+  constructor({ onStart, onBack, onChoice, onDifficulty, onReady, onLeaveRoom, onGoToBoss, onTrialCharacter }) {
     this.room = new RoomPanel({ onReady, onLeaveRoom });
     const update = (key) => (id) => {
       this.#choice[key] = id;
@@ -55,12 +58,16 @@ export class CharacterSelect {
       for (const [key, value] of Object.entries(this.#choice)) this.root.querySelector(`input[name="${key}"][value="${value}"]`).checked = true;
       onChoice({ ...this.#choice });
     } }, ...groups);
+    this.progress = el('p', { class: 'collected' });
+    this.lockText = el('p');
+    this.lock = el('div', { class: 'locked-note', hidden: true }, this.lockText, (this.toBoss = button('前往挑戰', () => onGoToBoss(this.config.id))));
     this.root = el(
       'section',
       { class: 'screen select' },
       el(
         'div',
         { class: 'panel' },
+        this.progress,
         el('label', { class: 'rival character' }, '角色', this.picker),
         radioGroup({ name: 'gender', legend: '性別', items: GENDERS, value: this.#choice.gender, onChange: update('gender') }),
         radioGroup({ name: 'element', legend: '元素', items: ELEMENTS, value: this.#choice.element, onChange: update('element') }),
@@ -86,25 +93,56 @@ export class CharacterSelect {
         this.room.root,
         this.name,
         this.tag,
+        this.lock,
         this.playstyle,
         this.skills,
-        (this.soloActions = el('div', { class: 'actions' }, button('開始對戰', () => onStart({ rival: { ...this.#rival } }), true), button('返回', onBack))),
+        (this.soloActions = el('div', { class: 'actions' }, (this.start = button('開始對戰', () => onStart({ rival: { ...this.#rival } }), true)), button('返回', onBack))),
+        (this.trialActions = el('div', { class: 'actions', hidden: true }, (this.useInTrial = button('使用這名角色', onTrialCharacter, true)), button('返回試煉', onBack))),
         this.room.actions,
       ),
     );
   }
 
-  /** 單人與真人對戰共用選角；真人對戰改顯示房間資訊與準備，沒有 AI 難度與對手設定 */
+  /** 三種用途共用選角：solo 練習、online 房間、trial 換出戰角色。後兩者沒有 AI 難度與對手設定 */
   setMode(mode) {
     const online = mode === 'online';
+    this.mode = mode;
     this.root.classList.toggle('online-room', online);
     this.room.root.hidden = this.room.actions.hidden = !online;
-    this.soloActions.hidden = online;
-    for (const node of [this.root.querySelector('.difficulty'), this.difficultyLine, this.root.querySelector('.rivals')]) node.hidden = online;
+    this.soloActions.hidden = mode !== 'solo';
+    this.trialActions.hidden = mode !== 'trial';
+    for (const node of [this.root.querySelector('.difficulty'), this.difficultyLine, this.root.querySelector('.rivals')]) node.hidden = mode !== 'solo';
+  }
+
+  /** 哪些角色可以使用；未解鎖的仍可查看資料，但不能出戰 */
+  setAccess(account) {
+    this.account = account;
+    const { owned, total, regions } = progressOf(account);
+    this.progress.replaceChildren(el('b', {}, `已解鎖 ${owned}／${total}`), ...regions.map((r) => { const tag = el('span', {}, `${r.name} ${r.owned}`); tag.dataset.element = r.id; return tag; }));
+    for (const option of this.picker.querySelectorAll('option')) {
+      option.dataset.label ??= option.textContent;
+      const text = account.owns(option.value) ? option.dataset.label : `${option.dataset.label}（未解鎖）`;
+      if (option.textContent !== text) option.textContent = text;
+    }
+    this.#updateLock();
+  }
+
+  #updateLock() {
+    if (!this.config || !this.account) return;
+    const { id, element } = this.config;
+    const owned = this.account.owns(id);
+    this.lock.hidden = owned;
+    this.lockText.textContent = owned ? '' : `未解鎖：在${REGIONS.find((r) => r.id === element).name}擊敗「${nameOf(id)}」就能使用。`;
+    this.toBoss.hidden = this.mode === 'online';
+    this.start.disabled = this.useInTrial.disabled = !owned;
+    this.room.setAllowed(owned);
   }
 
   /** 由 Game 在建立預覽後告知目前角色 */
   setCharacter(config) {
+    this.config = config;
+    this.#choice = { gender: config.gender, element: config.element, weapon: config.weapon };
+    for (const [key, value] of Object.entries(this.#choice)) this.root.querySelector(`input[name="${key}"][value="${value}"]`).checked = true;
     this.name.textContent = config.name;
     this.tag.textContent = `No.${String(config.number).padStart(2, '0')}・操作${config.difficulty}`;
     this.playstyle.replaceChildren(el('b', {}, config.role), ` ${config.playstyle}`);
@@ -112,6 +150,7 @@ export class CharacterSelect {
     const describe = ({ name, summary }) => (summary ? `${name}：${summary}` : name);
     const rows = [...[['Q', '技能1'], ['E', '技能2'], ['右鍵', '大招']].map((keys, i) => [keys, describe(SKILLS[config.skills[SKILL_SLOTS[i]]])]), [['閃避', '閃避'], config.dodge.name]];
     if (config.passive) rows.push([['被動', '被動'], `${config.passive.name}：${config.passive.description}`]);
+    this.#updateLock();
     this.skills.replaceChildren(...rows.map(([keys, text]) => el('li', {}, keyName(...keys), el('span', {}, text))));
   }
 }

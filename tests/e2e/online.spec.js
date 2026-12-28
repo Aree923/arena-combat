@@ -34,9 +34,9 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
   await page.goto(`/?debug&server=${server}`);
   const failed = page.locator('.screen.error');
-  await expect(page.getByRole('button', { name: '真人對戰' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
+  await expect(page.getByRole('button', { name: '真人 1V1' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
   if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);
-  await press(page, '真人對戰');
+  await press(page, '真人 1V1');
   await page.getByLabel('玩家名稱').fill(name);
   await expect(page.getByRole('button', { name: '公開配對' })).toBeEnabled({ timeout: limit });
   return page;
@@ -387,11 +387,11 @@ test('大廳與房間畫面在不同手機解析度都看得到、點得到，�
 
 test('沒有伺服器時誠實顯示原因，單人模式不受影響', async ({ page }) => {
   await page.goto('/?debug&server=ws://127.0.0.1:9/ws');
-  await press(page, '真人對戰');
+  await press(page, '真人 1V1');
   await expect(page.locator('.screen.online .online-message')).toContainText('連不上對戰伺服器');
   await expect(page.getByRole('button', { name: '公開配對' })).toBeDisabled();
   await press(page, '返回主選單');
-  await press(page, '選擇角色');
+  await press(page, 'AI 練習');
   await expect(page.getByLabel('對手元素')).toBeVisible();
   await press(page, '開始對戰');
   await flow(page, 'BATTLE');

@@ -5,3 +5,4 @@ playwright-report/
 *.log
 out/
 perf-results/
+data/

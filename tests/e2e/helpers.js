@@ -24,7 +24,7 @@ export function watchPage(test) {
     page.on('requestfailed', (r) => problems.push(`request: ${r.url()}`));
     page.on('response', (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
     await page.goto('/?debug');
-    await page.getByRole('button', { name: '選擇角色' }).click();
+    await page.getByRole('button', { name: 'AI 練習' }).click();
     await expect(page.getByRole('button', { name: '開始對戰' })).toBeVisible();
     // 固定對手，讓結果可重現
     await page.getByLabel('對手元素').selectOption('fire');

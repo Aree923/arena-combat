@@ -38,5 +38,12 @@ export default defineConfig({
       url: 'http://127.0.0.1:8787/health',
       reuseExistingServer: !ci,
     },
+    {
+      // 同一支伺服器，但有資料庫（嵌入式 Postgres）：角色需要解鎖、進度會保存
+      command: 'node server/index.js',
+      env: { PORT: '8788', DATABASE_URL: 'memory:' },
+      url: 'http://127.0.0.1:8788/health',
+      reuseExistingServer: !ci,
+    },
   ],
 });

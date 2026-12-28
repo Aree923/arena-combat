@@ -23,9 +23,9 @@ export function createLockOn(owner, getCandidates) {
  * 重新開始＝dispose 後建立新的 session，因此不可能殘留上一場的狀態。
  */
 export class BattleSession {
-  /** @param {{side?:'player'|'enemy'}} options side 為畫面這一側操作的角色；真人對戰的第二位玩家是 enemy */
+  /** @param {{side?:'player'|'enemy', difficulty?:string|object}} options difficulty 為練習難度，或 Boss 自己的設定；side 為畫面這一側操作的角色；真人對戰的第二位玩家是 enemy */
   constructor({ scene, input, camera, playerConfig, enemyConfig, difficulty, side = 'player' }) {
-    this.difficulty = getDifficulty(difficulty);
+    this.difficulty = typeof difficulty === 'object' ? difficulty : getDifficulty(difficulty);
     this.simulation = new BattleSimulation({ playerConfig, enemyConfig, viewpoint: side });
     const { events, player, enemy } = this.simulation;
     [this.local, this.foe] = side === 'player' ? [player, enemy] : [enemy, player];

@@ -1,4 +1,5 @@
 import { CODE_LENGTH, NAME_LIMIT } from '../net/protocol.js';
+import { VOLUME, slider } from './ProfileScreen.js';
 import { button, el } from './dom.js';
 
 /** 真人對戰大廳：公開配對、建立與加入私人房間。選角與準備在角色選擇畫面進行。 */
@@ -14,16 +15,27 @@ export class OnlineLobby {
     this.actions = el('div', { class: 'stack' }, this.quick, this.create, join);
     this.waiting = el('div', { class: 'stack', hidden: true }, el('p', { class: 'searching' }, '尋找對手中…'), button('取消配對', onCancelQuick, true));
     this.settings = el('details', { class: 'server' }, el('summary', {}, '對戰伺服器'), el('form', { class: 'join', onsubmit: (e) => { e.preventDefault(); onServer(this.server.value); } }, this.server, el('button', { type: 'submit', class: 'btn' }, '連線')));
+    this.title = el('h2');
+    this.about = el('p');
     this.root = el(
       'section',
       { class: 'screen online' },
       el('div', { class: 'panel' },
-        el('h2', {}, '真人對戰'),
-        el('p', {}, '一對一，先擊倒對方就獲勝。沒有時間限制，也沒有回合。'),
+        this.title,
+        this.about,
         el('label', { class: 'field' }, '玩家名稱', this.name),
         this.message, this.actions, this.waiting, this.settings,
         el('div', { class: 'stack' }, button('返回主選單', onLeaveOnline))),
     );
+  }
+
+  /** versus 公開配對與房間都有；rooms 只顯示私人房間 */
+  setMode(mode) {
+    const rooms = mode === 'rooms';
+    this.title.textContent = rooms ? '私人房間' : '真人 1V1';
+    this.about.textContent = rooms ? '建立房間後把代碼給朋友，或輸入朋友的代碼。' : '一對一，先擊倒對方就獲勝。沒有時間限制，也沒有回合。';
+    this.quick.hidden = rooms;
+    this.create.classList.toggle('primary', rooms);
   }
 
   /** @param {{status?:string, ready:boolean, searching?:boolean}} view */
@@ -50,6 +62,11 @@ export class RoomPanel {
     this.isReady = false;
   }
 
+  /** 正在看未解鎖的角色時不能準備 */
+  setAllowed(allowed) {
+    this.ready.disabled = !allowed;
+  }
+
   /** @param {(id:string)=>string} characterName */
   update({ code, private: isPrivate, you, players }, characterName) {
     this.codeRow.hidden = !isPrivate;
@@ -73,12 +90,11 @@ export class RoomPanel {
 }
 
 /** 真人對戰中的選單。對戰不會因此暫停。 */
-export function createOnlineMenu({ onCloseMenu, onSurrender, onVolume, volume }) {
-  const slider = el('input', { type: 'range', id: 'online-volume', min: '0', max: '1', step: '0.05', value: String(volume), oninput: (e) => onVolume(Number(e.target.value)) });
+export function createOnlineMenu({ onCloseMenu, onSurrender, onVolume }) {
   return {
     root: el('section', { class: 'screen dialog online-menu', hidden: true },
       el('div', { class: 'panel' },
         el('h2', {}, '選單'),
-        el('div', { class: 'stack' }, el('p', {}, '真人對戰不會暫停。'), button('繼續戰鬥', onCloseMenu, true), button('認輸並離開', onSurrender), el('label', {}, '音量', slider)))),
+        el('div', { class: 'stack' }, el('p', {}, '真人對戰不會暫停。'), button('繼續戰鬥', onCloseMenu, true), button('認輸並離開', onSurrender), el('label', {}, '音量', slider('volume', 'online-volume', VOLUME, onVolume))))),
   };
 }
