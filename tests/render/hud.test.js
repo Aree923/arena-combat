@@ -1,3 +1,4 @@
+import { wholeHp } from '../../src/ui/hud/meter.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -105,6 +106,10 @@ describe('鎖定目標', () => {
 
 describe('Safari 核心的當機防範', () => {
   const css = readFileSync(new URL('../../src/ui/hud/hud.css', import.meta.url), 'utf8');
+  it('HP 一律顯示整數：百分比回復的小數不外露，活著不會顯示 0', () => {
+    expect([4349.200000000001, 3142.0000000000014, 0.2, 0, 4500].map(wholeHp)).toEqual(['4350', '3142', '1', '0', '4500']);
+  });
+
   it('HUD 的動畫都不使用 filter：和其他轉場同時發生時，Safari 核心的頁面會當掉', () => {
     for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+) \{((?:[^{}]*\{[^{}]*\})*)/g)) expect(body, name).not.toContain('filter');
     for (const file of ['VitalsBar.js', 'Nameplates.js', 'ActionBar.js', 'LockMarker.js', '../HUD.js']) expect(readFileSync(new URL(`../../src/ui/hud/${file}`, import.meta.url), 'utf8'), file).not.toContain('filter:');

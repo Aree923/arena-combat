@@ -1,7 +1,7 @@
 import { ENERGY, POISE } from '../../config/balanceConfig.js';
 import { BURST_COST, RESOURCE_RULES } from '../../elements/elementDefinitions.js';
 import { el } from '../dom.js';
-import { createMeter, play, setText } from './meter.js';
+import { createMeter, play, setText, wholeHp } from './meter.js';
 
 const WARN = 0.5;
 const LOW = 0.25;
@@ -49,7 +49,7 @@ export class VitalsBar {
       const ratio = hp / maxHp;
       this.#hp = hp;
       this.meter.set(ratio);
-      setText(this.current, String(hp));
+      setText(this.current, wholeHp(hp));
       setText(this.max, ` / ${maxHp}`);
       this.root.classList.toggle('low', isAlive && ratio <= LOW);
       this.root.classList.toggle('warn', ratio > LOW && ratio <= WARN);

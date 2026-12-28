@@ -94,14 +94,14 @@ const watchHud = (page) => page.evaluate(() => {
   // 每一步的 HP 都記下來：慢的機器每秒只畫幾幀，兩邊很少剛好畫到同一步，所以拿對方的逐步紀錄來比
   const sim = g.session.simulation;
   const step = sim.step.bind(sim);
-  sim.step = (dt) => { step(dt); if (!g.online.playback?.isOver) window.__hud.steps[g.online.playback.tick + 1] = Object.fromEntries(sim.characters.map((c) => [c.id, c.hp])); };
+  sim.step = (dt) => { step(dt); if (!g.online.playback?.isOver) window.__hud.steps[g.online.playback.tick + 1] = Object.fromEntries(sim.characters.map((c) => [c.id, Math.ceil(c.hp - 1e-6)])); };
   hud.update = (...args) => {
     update(...args);
     const { local, foe } = g.session;
     const read = (s) => parseInt(document.querySelector(s).textContent, 10) || 0;
     const now = { [local.id]: read('.vitals-hp'), [foe.id]: read(`.plate[data-id="${foe.id}"] .plate-hp`) };
     window.__hud.frames += 1;
-    if (now[local.id] !== local.hp || now[foe.id] !== foe.hp) window.__hud.wrong.push([g.online.playback?.tick, now, local.hp, foe.hp]);
+    if (now[local.id] !== Math.ceil(local.hp - 1e-6) || now[foe.id] !== Math.ceil(foe.hp - 1e-6)) window.__hud.wrong.push([g.online.playback?.tick, now, local.hp, foe.hp]);
     if (g.online.playback && !g.online.playback.isOver) window.__hud.shown[g.online.playback.tick] = now;
   };
 });

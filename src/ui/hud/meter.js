@@ -31,6 +31,9 @@ export function createMeter(className = '') {
   };
 }
 
+/** 有些回復是最大 HP 的百分比，會有小數；顯示時進位成整數，還活著就不會顯示 0 */
+export const wholeHp = (hp) => String(Math.ceil(hp - 1e-6));
+
 /** 只在文字真的改變時寫入 */
 export const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 

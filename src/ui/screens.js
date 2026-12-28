@@ -91,7 +91,7 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby, onTri
       const rows = [
         ...(outcome === 'draw' ? [['平手', `${me}、${foe}`]] : [['勝利者', outcome === 'victory' ? me : foe], ['失敗者', outcome === 'victory' ? foe : me]]),
         ...(REASONS[reason] ? [['結束原因', REASONS[reason]]] : []),
-        ['戰鬥時間', formatTime(elapsed)], ['造成傷害', report.damageDealt], ['受到傷害', report.damageTaken], ['閃避成功', `${report.evades} 次`],
+        ['戰鬥時間', formatTime(elapsed)], ['造成傷害', Math.round(report.damageDealt)], ['受到傷害', Math.round(report.damageTaken)], ['閃避成功', `${report.evades} 次`],
       ];
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
     },
@@ -100,7 +100,7 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby, onTri
       show(trial);
       root.dataset.outcome = victory ? 'victory' : 'defeat';
       title.replaceChildren(el('small', {}, victory ? 'Victory' : 'Defeat'), victory ? '勝利' : '落敗');
-      const rows = [['使用角色', player.name], ['Boss', `${enemy.name}（${enemy.title}）`], ['難度', difficulty.name], ['挑戰時間', formatTime(steps / 60)], ['造成傷害', report.damageDealt], ['受到傷害', report.damageTaken], ['閃避成功', `${report.evades} 次`]];
+      const rows = [['使用角色', player.name], ['Boss', `${enemy.name}（${enemy.title}）`], ['難度', difficulty.name], ['挑戰時間', formatTime(steps / 60)], ['造成傷害', Math.round(report.damageDealt)], ['受到傷害', Math.round(report.damageTaken)], ['閃避成功', `${report.evades} 次`]];
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
       this.updateVerdict(attempt);
     },
@@ -122,8 +122,8 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby, onTri
         ['對手', `${enemy.name}（${enemy.title}）`],
         ['難度', difficulty.name],
         ['戰鬥時間', formatTime(elapsed)],
-        ['造成傷害', report.damageDealt],
-        ['受到傷害', report.damageTaken],
+        ['造成傷害', Math.round(report.damageDealt)],
+        ['受到傷害', Math.round(report.damageTaken)],
         ['閃避成功', `${report.evades} 次`],
       ];
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));

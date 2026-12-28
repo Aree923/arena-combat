@@ -53,8 +53,8 @@ test('1v1：普攻命中後，對手頭頂血條與玩家血條都等於模擬�
   const same = () => page.evaluate(() => {
     const { enemy, player } = window.__arena.session.simulation;
     const bar = (s) => new DOMMatrix(document.querySelector(`${s} .meter.hp .fill`).style.transform).a;
-    return document.querySelector('.plate[data-id="enemy"] .plate-hp').textContent === `${enemy.hp} / ${enemy.stats.maxHp}`
-      && document.querySelector('.vitals-hp').textContent === `${player.hp} / ${player.stats.maxHp}`
+    return document.querySelector('.plate[data-id="enemy"] .plate-hp').textContent === `${Math.ceil(enemy.hp - 1e-6)} / ${enemy.stats.maxHp}`
+      && document.querySelector('.vitals-hp').textContent === `${Math.ceil(player.hp - 1e-6)} / ${player.stats.maxHp}`
       && Math.abs(bar('.plate[data-id="enemy"]') - enemy.hp / enemy.stats.maxHp) < 0.002 && Math.abs(bar('.vitals') - player.hp / player.stats.maxHp) < 0.002;
   });
   await expect.poll(same).toBe(true);

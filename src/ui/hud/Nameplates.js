@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { POISE, STATUS_EFFECTS } from '../../config/balanceConfig.js';
 import { damp } from '../../core/math.js';
 import { el } from '../dom.js';
-import { createChips, createMeter, play, setText } from './meter.js';
+import { createChips, createMeter, play, setText, wholeHp } from './meter.js';
 import { edgePoint, layoutPlates, overlaps, rectOf, toScreen } from './plateLayout.js';
 
 const LOW = 0.25;
@@ -78,7 +78,7 @@ class Nameplate {
     const before = this.#hp;
     this.#hp = hp;
     this.meter.set(hp / maxHp);
-    setText(this.current, isAlive ? String(hp) : '已擊倒');
+    setText(this.current, isAlive ? wholeHp(hp) : '已擊倒');
     setText(this.max, isAlive ? ` / ${maxHp}` : '');
     this.root.classList.toggle('low', isAlive && hp / maxHp <= LOW);
     if (before === null) return;
