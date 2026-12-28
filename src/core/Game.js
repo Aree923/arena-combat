@@ -299,6 +299,7 @@ export class Game {
       this.#createSession({ ...fighters, difficulty: bossProfile(selection.stageId, selection.difficulty) });
       begin(this.session);
       this.#enterBattle();
+      this.ui.hud.showBriefing(this.trials.current.briefing);
     } catch (error) {
       if (!this.state.change(G.TRIALS)) throw error;
       this.trialMessage = error.message;

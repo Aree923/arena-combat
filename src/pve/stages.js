@@ -34,6 +34,10 @@ export const REGIONS = Object.freeze(REGION_INFO.map(([id, name, tagline]) => Ob
   stages: Object.freeze(Object.values(STAGES).filter((s) => s.region === id)),
 })));
 
+/** 打贏這些難度才會取得角色；普通難度只留下通關紀錄 */
+export const UNLOCK_DIFFICULTIES = Object.freeze(['hard', 'extreme']);
+export const grantsCharacter = (difficulty) => UNLOCK_DIFFICULTIES.includes(difficulty);
+
 export const getStage = (id) => (Object.hasOwn(STAGES, id) ? STAGES[id] : null);
 export const isCharacter = (id) => Object.hasOwn(CHARACTER_DATABASE, id);
 export const TOTAL_CHARACTERS = Object.keys(CHARACTER_DATABASE).length;

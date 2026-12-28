@@ -9,6 +9,8 @@ export class SkillManager {
   constructor(skillIds, cooldowns) {
     this.cooldowns = cooldowns;
     this.energy = 0;
+    /** 充能倍率，只有試煉的加成會改變 */
+    this.energyScale = 1;
     this.skills = Object.fromEntries(
       SKILL_SLOTS.map((slot) => {
         const def = SKILLS[skillIds[slot]];
@@ -40,6 +42,6 @@ export class SkillManager {
   }
 
   gainEnergy(amount) {
-    this.energy = Math.min(ENERGY.max, this.energy + amount);
+    this.energy = Math.min(ENERGY.max, this.energy + amount * this.energyScale);
   }
 }

@@ -104,13 +104,14 @@ export function createResultScreen({ onRestart, onSelect, onQuit, onLobby, onTri
       stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
       this.updateVerdict(attempt);
     },
-    updateVerdict({ status, message, verdict: v, options }) {
+    updateVerdict({ status, message, verdict: v, options, account }) {
+      const owned = account.collected(options.stageId);
       verdict.hidden = false;
       verdict.dataset.status = status;
       if (status === 'failed') verdict.textContent = `這一場沒有計入：${message}。`;
       else if (status === 'pending') verdict.textContent = message || '伺服器確認中…';
       else if (v.outcome === 'defeat') verdict.textContent = root.dataset.outcome === 'victory' ? '伺服器重打的結果是落敗，以伺服器為準。' : '挑戰已記錄，隨時可以再來。';
-      else verdict.textContent = `伺服器已確認勝利。${v.unlocked ? `「${nameOf(options.stageId)}」加入了你的角色。` : ''}${v.best ? '刷新最佳時間！' : ''}`;
+      else verdict.textContent = `伺服器已確認勝利。${v.unlocked ? `「${nameOf(options.stageId)}」加入了你的角色。` : owned ? '' : `打贏困難或極限，就能取得「${nameOf(options.stageId)}」。`}${v.best ? '刷新最佳時間！' : ''}`;
     },
     show({ victory, player, enemy, elapsed, report, difficulty }) {
       show(solo);

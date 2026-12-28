@@ -132,7 +132,7 @@ export class CharacterSelect {
     const { id, element } = this.config;
     const owned = this.account.owns(id);
     this.lock.hidden = owned;
-    this.lockText.textContent = owned ? '' : `未解鎖：在${REGIONS.find((r) => r.id === element).name}擊敗「${nameOf(id)}」就能使用。`;
+    this.lockText.textContent = owned ? '' : `未解鎖：在${REGIONS.find((r) => r.id === element).name}以困難或極限擊敗「${nameOf(id)}」就能使用。`;
     this.toBoss.hidden = this.mode === 'online';
     this.start.disabled = this.useInTrial.disabled = !owned;
     this.room.setAllowed(owned);

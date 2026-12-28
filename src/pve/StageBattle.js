@@ -4,7 +4,10 @@ import { AIController } from '../controllers/AIController.js';
 import { createRng } from '../core/math.js';
 import { attachPlayer } from '../net/playerStreams.js';
 import { INPUT_BYTES, createInput, readInput, writeInput } from '../net/protocol.js';
+import { Modifiers } from '../combat/Modifiers.js';
 import { bossProfile } from './bossProfiles.js';
+import { boostBossSkills, bossEffects } from './bossSkills.js';
+import { stageEffects } from './stageEffects.js';
 import { getStage, parseId } from './stages.js';
 
 /**
@@ -30,6 +33,12 @@ export class StageBattle {
   constructor(simulation, { stageId, difficulty, seed }) {
     const { player, enemy } = simulation;
     this.simulation = simulation;
+    const { buffs, debuffs } = stageEffects(stageId, difficulty);
+    /** 玩家與 Boss 各自的加成；戰鬥結算時只看出手與受擊那一方自己的 */
+    this.effects = { buffs, debuffs };
+    new Modifiers(player, [...buffs, ...debuffs]);
+    new Modifiers(enemy, bossEffects(stageId, difficulty));
+    boostBossSkills(simulation, difficulty);
     this.stream = attachPlayer(simulation, player, enemy);
     this.ai = new AIController({ character: enemy, target: player, profile: bossProfile(getStage(stageId).character, difficulty), hazards: simulation.combat.hazards, random: createRng(seed) });
     simulation.controllers.push(this.ai);

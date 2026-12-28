@@ -27,7 +27,8 @@ export class HazardSystem {
   }
 
   /** @param {number} [angle] 相對面向的偏角，用於扇形射擊 */
-  spawnProjectile(owner, def, angle = 0) {
+  spawnProjectile(owner, original, angle = 0) {
+    const def = owner.tune?.(original) ?? original;
     const yaw = owner.yaw + angle;
     const x = sin(yaw);
     const z = cos(yaw);
@@ -40,7 +41,8 @@ export class HazardSystem {
   }
 
   /** @param {{x:number,y:number,z:number}} center */
-  spawnZone(owner, def, center) {
+  spawnZone(owner, original, center) {
+    const def = owner.tune?.(original) ?? original;
     this.zones.push({
       id: this.#nextId++, owner, def, radius: def.zone.radius ?? def.radius, remaining: def.zone.duration,
       tick: def.zone.interval, position: { ...center, y: 0 },
@@ -48,7 +50,8 @@ export class HazardSystem {
   }
 
   /** @param {Set} [hitIds] 與同一次施放的其他打擊共用，避免重複命中 */
-  spawnStrike(owner, def, center, hitIds = new Set()) {
+  spawnStrike(owner, original, center, hitIds = new Set()) {
+    const def = owner.tune?.(original) ?? original;
     this.strikes.push({
       id: this.#nextId++, owner, def, radius: def.strike.radius, delay: def.strike.delay, remaining: def.strike.delay,
       position: { x: center.x, y: 0, z: center.z }, hitIds, evadedIds: new Set(),

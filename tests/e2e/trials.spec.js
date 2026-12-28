@@ -82,7 +82,7 @@ test('新玩家：自動建立訪客，只有六名基礎角色能用；未解�
   const locked = await page.locator('#character option').evaluateAll((list) => list.filter((o) => o.textContent.includes('未解鎖')).length);
   expect(locked).toBe(66);
   await page.locator('#character').selectOption('fire_daggers_male');
-  await expect(page.locator('.locked-note')).toContainText('在火之領域擊敗「燼影・卡洛」');
+  await expect(page.locator('.locked-note')).toContainText('在火之領域以困難或極限擊敗「燼影・卡洛」');
   await expect(button(page, '開始對戰')).toBeDisabled();
   await page.locator('#character').selectOption('thunder_bow_male');
   await expect(button(page, '開始對戰')).toBeEnabled();
@@ -99,34 +99,49 @@ test('完整循環：打贏 Boss → 伺服器確認 → 解鎖演出 → 立刻
   const page = await open(browser);
   await press(page, 'PVE 試煉');
   await expect(page.locator('.region')).toHaveCount(6);
-  await pick(page, '.region[data-element="fire"]');
+  await pick(page, '.region[data-element="wind"]');
   await expect(page.locator('.trials .card')).toHaveCount(11);
-  await pick(page, '.trials .card[data-id="fire_daggers_male"]');
-  await expect(page.locator('.trials .boss-info h3')).toHaveText('燼影・卡洛');
+  await pick(page, '.trials .card[data-id="wind_axe_male"]');
+  await expect(page.locator('.trials .boss-info h3')).toHaveText('天裂・格雷');
+  // 關卡效果：強度隨難度改變，換成對得上的角色後才適用
+  await expect(page.locator('.effects .boosts')).toHaveCount(0);
+  await expect(page.locator('.effects .buffs li').first()).toContainText('+15%');
+  await page.locator('.levels input[value="hard"]').check();
+  await expect(page.locator('.effects .buffs li').first()).toContainText('+20%');
+  await expect(page.locator('.effects .buffs li').first()).toContainText('焰心・阿爾不適用');
+  await expect(page.locator('.effects .debuffs li')).toHaveCount(2);
+  await expect(page.locator('.effects .boosts')).toContainText('餘威・迴風');
+  await press(page, '更換角色');
+  await page.locator('#character').selectOption('wind_daggers_female');
+  await press(page, '使用這名角色');
+  await expect(page.locator('.effects .buffs li').first()).not.toContainText('不適用');
   await press(page, '開始挑戰');
+  await expect(page.locator('.briefing')).toContainText('風之共振');
+  await expect(page.locator('.briefing')).toContainText('技能強化');
   const losses = await winFight(page);
+  await expect(page.locator('.briefing')).toBeHidden(); // 只在開場出現
   // 解鎖演出
-  await expect(page.locator('.unlock h2')).toHaveText('燼影・卡洛');
+  await expect(page.locator('.unlock h2')).toHaveText('天裂・格雷');
   await expect(page.locator('.unlock')).toContainText('角色收藏 7／72');
-  expect(await page.evaluate(() => window.__arena.session.local.config.id)).toBe('fire_daggers_male');
+  expect(await page.evaluate(() => window.__arena.session.local.config.id)).toBe('wind_axe_male');
   await press(page, '繼續');
   await expect(page.locator('.verdict')).toContainText('伺服器已確認勝利');
   await press(page, '選擇其他 Boss');
-  await expect(page.locator('.trials .card[data-id="fire_daggers_male"]')).toContainText('已擊敗');
+  await expect(page.locator('.trials .card[data-id="wind_axe_male"]')).toContainText('已解鎖');
   await expect(page.locator('.trials .hub-total').filter({ visible: true })).toHaveText('已擊敗 1／11');
   // 換成剛解鎖的角色
   await press(page, '更換角色');
-  await page.locator('#character').selectOption('fire_daggers_male');
+  await page.locator('#character').selectOption('wind_axe_male');
   await press(page, '使用這名角色');
-  await expect(page.locator('.mine')).toContainText('燼影・卡洛');
-  await expect.poll(async () => (await profile(page)).selectedCharacter).toBe('fire_daggers_male');
+  await expect(page.locator('.mine')).toContainText('天裂・格雷');
+  await expect.poll(async () => (await profile(page)).selectedCharacter).toBe('wind_axe_male');
   // 重新整理
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.__arena?.account.status), { timeout: 90_000 }).toBe('ready');
   const p = await profile(page);
-  expect(p.unlocked.map((u) => u.character)).toContain('fire_daggers_male');
-  expect(p.records[0]).toMatchObject({ stage: 'fire_daggers_male', attempts: losses + 1, clears: 1, firstCharacter: 'fire_sword_male' });
-  expect(await page.evaluate(() => window.__arena.choice)).toEqual({ element: 'fire', weapon: 'daggers', gender: 'male' });
+  expect(p.unlocked.map((u) => u.character)).toContain('wind_axe_male');
+  expect(p.records[0]).toMatchObject({ stage: 'wind_axe_male', difficulty: 'hard', attempts: losses + 1, clears: 1, firstCharacter: 'wind_daggers_female' });
+  expect(await page.evaluate(() => window.__arena.choice)).toEqual({ element: 'wind', weapon: 'axe', gender: 'male' });
   // 用恢復碼在另一個瀏覽器環境找回同一個玩家
   await press(page, '玩家資料');
   await press(page, '產生恢復碼');
@@ -202,6 +217,7 @@ for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）
       await press(page, 'PVE 試煉');
       await pick(page, '.region[data-element="wind"]');
       await pick(page, '.trials .card[data-id="wind_bow_male"]');
+      await page.locator('.levels input[value="extreme"]').check(); // 關卡加成與餘威也要逐步相同
       await press(page, '開始挑戰');
       await expect.poll(() => flow(page), { timeout: 90_000 }).toBe('BATTLE');
       await autoplay(page, true);

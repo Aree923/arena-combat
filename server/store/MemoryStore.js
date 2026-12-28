@@ -75,7 +75,7 @@ export class MemoryStore {
     return a ? { ...a } : null;
   }
 
-  async finishAttempt(id, { outcome, steps }) {
+  async finishAttempt(id, { outcome, steps, unlock = true }) {
     const a = this.#attempts.get(id);
     const none = { unlocked: false, firstClear: false, best: false };
     if (!a || a.outcome) return none;
@@ -88,7 +88,7 @@ export class MemoryStore {
     r.clears += 1;
     if (firstClear) Object.assign(r, { firstClearedAt: now, firstCharacter: a.character });
     if (best) Object.assign(r, { bestSteps: steps, bestCharacter: a.character, bestAt: now });
-    const unlocked = !(await this.owns(a.playerId, a.stage));
+    const unlocked = unlock && !(await this.owns(a.playerId, a.stage));
     if (unlocked) this.#players.get(a.playerId).unlocked.push({ character: a.stage, at: now });
     return { unlocked, firstClear, best };
   }

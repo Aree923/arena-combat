@@ -54,6 +54,7 @@
 .card-marks { justify-self: end; }
 .card[data-status='locked'] .crest { opacity: 0.45; }
 .card[data-status='locked'] .card-name { color: var(--dim); }
+.card[data-status='cleared'] .card-status { color: var(--text); font-weight: 700; }
 .card:is([data-status='owned'], [data-status='base']) .card-status { color: var(--el); font-weight: 700; }
 .card[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--el); }
 .card:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
@@ -85,6 +86,16 @@
 .levels input:checked + span { color: #0b1220; background: var(--el); }
 .levels input:focus-visible + span { outline: 3px solid #fff; }
 .level-text, .record-text { font-size: 13px; line-height: 1.5; color: var(--dim); }
+/* 關卡效果：綠色有利、紅色不利、金色是 Boss 自己的 */
+.effects { display: grid; gap: 6px; }
+.effects h4 { margin: 4px 0 0; font-size: 13px; }
+.effects ul { --mark: #6ee7a8; list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.effects .debuffs { --mark: #ff8d84; } .effects .boosts { --mark: var(--gold); }
+.effects li { display: grid; grid-template-columns: 26px 1fr auto; gap: 9px; align-items: center; padding: 6px 10px 6px 8px; background: var(--panel-solid); box-shadow: inset 3px 0 0 var(--mark); }
+.effect-icon { width: 26px; height: 26px; } .effects li svg .m { fill: var(--mark); } .effects li svg .m.s { fill: none; stroke: var(--mark); }
+.effects b { font-size: 14px; } .effects p { font-size: 12px; line-height: 1.4; color: var(--dim); }
+.effects em { font-style: normal; font-weight: 900; font-size: 15px; color: var(--mark); font-variant-numeric: tabular-nums; }
+.effects .off { opacity: 0.5; }
 .mine-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mine { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 12px; color: var(--dim); }
 .mine .crest { flex: none; width: 38px; height: 38px; }
@@ -151,6 +162,8 @@
   .hub-details { width: 35vw; gap: 8px; padding-block: 10px 6px; }
   .boss-info { font-size: 13px; line-height: 1.45; gap: 4px; } .boss-info h3 { font-size: 21px; }
   .skill-icon { width: 36px; height: 36px; }
+  .trials .boss-info .skills, .trials .boss-tip { display: none; } /* 螢幕矮，先讓難度與關卡效果露出來；技能在角色收藏查看 */
+  .effects li { padding: 4px 8px 4px 7px; gap: 7px; grid-template-columns: 20px 1fr auto; } .effect-icon { width: 20px; height: 20px; } .effects b, .effects em { font-size: 13px; } .effects p { font-size: 11px; }
   .levels span { min-height: 40px; font-size: 14px; }
   .hub-actions { bottom: -6px; padding: 6px 0; grid-auto-flow: row; }
   .collection .hub-actions { grid-template-columns: auto 1fr; } .collection .hub-actions > .btn { padding-inline: 12px 18px; }

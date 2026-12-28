@@ -1,6 +1,11 @@
 import { CHARACTER_DATABASE } from '../characters/characterDatabase.js';
 import { describeBoss } from '../pve/bossProfiles.js';
 import { REGIONS, STAGES, getStage } from '../pve/stages.js';
+import { effectIcon } from './effectIcons.js';
+import { describeBoost } from '../pve/bossSkills.js';
+import { formatValue, stageEffects } from '../pve/stageEffects.js';
+import { appliesTo } from '../combat/Modifiers.js';
+import { parseId } from '../pve/stages.js';
 import { DIFFICULTIES, characterCard, crest, describe, formatTime, nameOf, skillRow } from './characterInfo.js';
 import { button, el } from './dom.js';
 import { textureMarkup } from './hud/skillIcons.js';
@@ -28,6 +33,7 @@ export class TrialScreen {
       el('input', { type: 'radio', name: 'boss-difficulty', value: d.id, onchange: () => onDifficulty(d.id) }), el('span', {}, d.name))));
     this.levelText = el('p', { class: 'level-text' });
     this.recordText = el('p', { class: 'record-text' });
+    this.effects = el('div', { class: 'effects' });
     this.mine = el('div', { class: 'mine' });
     this.change = button('更換角色', onChangeCharacter);
     this.start = button('開始挑戰', onChallenge, true);
@@ -35,7 +41,7 @@ export class TrialScreen {
     this.reconnect = button('重新連線', onRetryConnection);
     this.bosses = el('div', { class: 'boss-view', hidden: true },
       el('div', { class: 'hub-list' }, el('header', { class: 'hub-head' }, button('所有區域', () => this.openMap()), this.regionName, this.regionProgress), this.list),
-      el('div', { class: 'hub-details' }, this.details, this.difficulty, this.levelText, this.recordText, el('div', { class: 'hub-actions' }, el('div', { class: 'mine-row' }, this.mine, this.change), this.message, this.reconnect, this.start)));
+      el('div', { class: 'hub-details' }, this.details, this.difficulty, this.levelText, this.effects, this.recordText, el('div', { class: 'hub-actions' }, el('div', { class: 'mine-row' }, this.mine, this.change), this.message, this.reconnect, this.start)));
     this.root = el('section', { class: 'screen pve trials', hidden: true }, this.map, this.bosses);
   }
 
@@ -87,7 +93,7 @@ export class TrialScreen {
     this.map.hidden = true;
     this.bosses.hidden = false;
     // 預設選第一名還沒擊敗的
-    this.handlers.onBoss(stageId ?? (region.stages.find((s) => !this.view.account.isCleared(s.id)) ?? region.stages[0]).id);
+    this.handlers.onBoss(stageId ?? (region.stages.find((s) => !this.view.account.collected(s.id)) ?? region.stages[0]).id);
   }
 
   #updateRegion() {
@@ -98,17 +104,19 @@ export class TrialScreen {
     this.regionProgress.textContent = `已擊敗 ${cleared}／${region.stages.length}`;
     for (const card of this.#cards) {
       const won = account.isCleared(card.id);
-      card.update({ state: won ? 'owned' : 'locked', text: won ? '已擊敗' : '未擊敗', records: account.records(card.id), selected: card.id === stageId });
+      const owned = account.collected(card.id);
+      card.update({ state: owned ? 'owned' : won ? 'cleared' : 'locked', text: owned ? '已解鎖' : won ? '普通通過' : '未擊敗', records: account.records(card.id), selected: card.id === stageId });
     }
     if (!stageId || getStage(stageId)?.region !== region.id) return;
     if (this.shown !== stageId) this.#showBoss(stageId);
-    this.owned.textContent = account.collected(stageId) ? '已解鎖這名角色，可以重複挑戰刷新紀錄。' : '擊敗任一難度，就能解鎖這名角色。';
+    this.owned.textContent = account.collected(stageId) ? '已解鎖這名角色，可以重複挑戰刷新紀錄。' : '打贏困難或極限，就能取得這名角色。';
 
     for (const input of this.difficulty.querySelectorAll('input')) {
       input.checked = input.value === difficulty;
       input.parentElement.classList.toggle('cleared', account.records(stageId).some((r) => r.difficulty === input.value && r.clears > 0));
     }
     this.levelText.textContent = DIFFICULTIES.find((d) => d.id === difficulty).summary;
+    this.#showEffects(stageId, difficulty, character);
     const record = account.records(stageId).find((r) => r.difficulty === difficulty);
     this.recordText.textContent = !record ? '這個難度還沒有挑戰過。'
       : `挑戰 ${record.attempts} 次、獲勝 ${record.clears} 次${record.bestSteps ? `。最佳 ${formatTime(record.bestSteps / 60)}（${nameOf(record.bestCharacter)}）` : ''}`;
@@ -119,6 +127,22 @@ export class TrialScreen {
     this.start.textContent = busy ? '準備中…' : '開始挑戰';
     this.reconnect.hidden = account.status !== 'offline';
     this.setMessage(online ? this.view.message ?? '' : account.status === 'none' ? '試煉需要連線伺服器才能確認勝利。' : account.saveStatus);
+  }
+
+  /** 關卡效果。對目前的出戰角色沒有作用的，會變暗並寫明原因 */
+  #showEffects(stageId, difficulty, character) {
+    const key = `${stageId}|${difficulty}|${character}`;
+    if (key === this.effectsKey) return;
+    this.effectsKey = key;
+    const { buffs, debuffs } = stageEffects(stageId, difficulty);
+    const boost = describeBoost(getStage(stageId).character, difficulty);
+    const group = (kind, title, rows) => (rows.length ? [el('h4', {}, title), el('ul', { class: kind }, ...rows)] : []);
+    const row = ({ icon, name, text }, value, active = true) => el('li', { class: active ? '' : 'off' }, el('span', { class: 'effect-icon', innerHTML: effectIcon(icon) }), el('div', {}, el('b', {}, name), el('p', {}, active ? text : `${text}（${nameOf(character)}不適用）`)), el('em', {}, value));
+    const config = parseId(character);
+    this.effects.replaceChildren(
+      ...group('buffs', '關卡增益', buffs.map((e) => row(e, formatValue(e), appliesTo(e, config)))),
+      ...group('debuffs', '關卡壓制', debuffs.map((e) => row(e, formatValue(e)))),
+      ...group('boosts', 'Boss 技能強化', boost.map((e) => row(e, e.value))));
   }
 
   #showBoss(id) {

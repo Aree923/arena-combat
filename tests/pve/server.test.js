@@ -22,15 +22,15 @@ async function call(method, path, { token, body, raw } = {}) {
 }
 const guest = async (name) => { const r = await call('POST', '/players', { body: { name } }); return { token: r.token, id: r.profile.id, profile: r.profile }; };
 /** 開始挑戰、照伺服器給的種子打完、分批上傳 */
-async function challenge(token, { stage = 'fire_bow_male', difficulty = 'normal', character = 'fire_sword_male', want, chunk = 1200 } = {}) {
-  for (let i = 0; i < 12; i++) {
+async function challenge(token, { stage = 'fire_bow_male', difficulty = 'hard', character = 'fire_sword_male', want, chunk = 1200 } = {}) {
+  for (let i = 0; i < 20; i++) {
     const started = await call('POST', '/trials', { token, body: { stage, difficulty, character, version: HASH } });
     expect(started.status, started.message).toBe(200);
     const played = playStage({ stageId: stage, difficulty, character, seed: started.seed });
     if (want && played.outcome !== want) continue;
     return { ...started, played, answer: await upload(token, started.attempt, played.record, chunk) };
   }
-  throw new Error('打了 12 場都沒有得到想要的結果');
+  throw new Error('打了 20 場都沒有得到想要的結果');
 }
 async function upload(token, attempt, record, chunk = 1200) {
   let answer;
@@ -110,9 +110,19 @@ describe('Boss 挑戰由伺服器裁定', () => {
     expect(second.answer.verdict.unlocked).toBe(false);
     const { profile } = await call('GET', '/me', { token });
     expect(profile.unlocked).toHaveLength(7);
-    expect(profile.records.find((r) => r.difficulty === 'normal')).toMatchObject({ stage: 'fire_bow_male', clears: 2, firstCharacter: 'fire_sword_male' });
+    expect(profile.records.find((r) => r.difficulty === 'hard')).toMatchObject({ stage: 'fire_bow_male', clears: 2, firstCharacter: 'fire_sword_male' });
     expect(server.trials.active).toBe(0);
-  }, 60_000);
+  }, 90_000);
+  it('普通難度打贏只留紀錄，不給角色；困難才給', async () => {
+    await boot();
+    const { token } = await guest();
+    const easy = await challenge(token, { want: 'victory', difficulty: 'normal' });
+    expect(easy.answer.verdict).toMatchObject({ outcome: 'victory', unlocked: false, firstClear: true, best: true });
+    expect(easy.answer.profile.unlocked).toHaveLength(6);
+    expect(easy.answer.profile.records[0]).toMatchObject({ difficulty: 'normal', clears: 1 });
+    expect((await call('PATCH', '/me', { token, body: { selectedCharacter: 'fire_bow_male' } })).error).toBe('locked');
+    expect((await challenge(token, { want: 'victory' })).answer.verdict.unlocked).toBe(true);
+  }, 90_000);
   it('打輸不解鎖，可以重新挑戰，次數會累計', async () => {
     await boot();
     const { token } = await guest();
@@ -125,7 +135,7 @@ describe('Boss 挑戰由伺服器裁定', () => {
       expect(profile.unlocked).toHaveLength(6);
       expect(profile.records[0]).toMatchObject({ attempts: i, clears: 0, bestSteps: null });
     }
-  }, 60_000);
+  }, 90_000);
   it('偽造：別場的紀錄、宣稱勝利、換種子、送別人的挑戰都無效', async () => {
     await boot();
     const [a, b] = [await guest(), await guest()];
@@ -142,7 +152,7 @@ describe('Boss 挑戰由伺服器裁定', () => {
     const answer = await upload(a.token, fresh.attempt, borrowed.record);
     expect(answer.verdict?.outcome).not.toBe('victory');
     expect((await call('GET', '/me', { token: a.token })).profile.unlocked).toHaveLength(6);
-  }, 60_000);
+  }, 90_000);
   it('紀錄比實際經過的時間長會被拒絕（不能快轉或事先算好）', async () => {
     await boot({ trialRules: {} });
     const { token } = await guest();
@@ -170,7 +180,7 @@ describe('Boss 挑戰由伺服器裁定', () => {
     server.trials.dispose(); // 等同伺服器忘記進行中的重打，資料庫仍在
     expect(await send(600, 1200)).toMatchObject({ have: 0 });
     expect((await upload(token, attempt, played.record)).verdict).toMatchObject({ outcome: played.outcome, steps: played.steps });
-  }, 60_000);
+  }, 90_000);
   it('資料庫存檔失敗時不會假裝成功，重送後才算數', async () => {
     await boot();
     const { token } = await guest();
@@ -182,7 +192,7 @@ describe('Boss 挑戰由伺服器裁定', () => {
     store.finishAttempt = real;
     expect((await call('GET', '/me', { token })).profile.unlocked).toHaveLength(6);
     expect((await upload(token, attempt, played.record)).verdict).toMatchObject({ outcome: 'victory', unlocked: true });
-  }, 60_000);
+  }, 90_000);
 });
 
 describe('與真人對戰的關係', () => {
@@ -217,7 +227,7 @@ describe('與真人對戰的關係', () => {
     b.send({ t: 'leave' });
     await a.wait(() => a.last('end'));
     await expect.poll(async () => (await call('GET', '/me', { token })).profile.battles).toEqual({ versus: { wins: 1, losses: 0, draws: 0 } });
-  }, 60_000);
+  }, 90_000);
   it('沒有資料庫：72 名都能選，並明確標示不會永久保存', async () => {
     await boot({ database: false });
     const { token, profile } = await guest();

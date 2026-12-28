@@ -70,7 +70,7 @@ export class CollectionScreen {
       this.details.replaceChildren(el('span', { class: 'boss-tag' }, `No.${String(number).padStart(2, '0')}・${elementName}・${weaponName}`), el('h3', {}, nameOf(character)), el('p', { class: 'boss-role' }, role), el('p', { class: 'boss-tip' }, playstyle), skillRow(character, true));
     }
     const collected = account.collected(character);
-    this.condition.textContent = isBase(character) ? '基礎角色，永久可以使用。' : collected ? '已經解鎖，可以用在試煉、AI 練習與真人對戰。' : `解鎖條件：在${this.#region.name}擊敗「${nameOf(character)}」，任何難度都可以。`;
+    this.condition.textContent = isBase(character) ? '基礎角色，永久可以使用。' : collected ? '已經解鎖，可以用在試煉、AI 練習與真人對戰。' : `解鎖條件：在${this.#region.name}以困難或極限擊敗「${nameOf(character)}」。`;
     this.challenge.hidden = isBase(character);
     this.use.disabled = !account.owns(character) || using === character;
     this.use.textContent = using === character ? '目前的出戰角色' : account.owns(character) ? '設為出戰角色' : '尚未解鎖';

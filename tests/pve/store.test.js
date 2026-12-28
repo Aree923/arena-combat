@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryStore } from '../../server/store/MemoryStore.js';
 import { PostgresStore } from '../../server/store/PostgresStore.js';
-import { openDatabase } from '../../server/store/database.js';
+import { cleanUrl, openDatabase } from '../../server/store/database.js';
 import { MIGRATIONS, migrate } from '../../server/store/migrations.js';
 
 /** 兩種保存方式要有一樣的行為。CI 另外用真正的 Postgres 伺服器跑（TEST_DATABASE_URL） */
@@ -64,6 +64,15 @@ describe.each(KINDS)('玩家資料保存：%s', (_, open) => {
     expect(p.records[0]).toMatchObject({ stage: 'fire_bow_male', difficulty: 'normal', attempts: 4, clears: 3, firstCharacter: 'fire_sword_male', bestSteps: 3000, bestCharacter: 'thunder_bow_male' });
     expect(p.records[0].firstClearedAt).toMatch(/^\d{4}-/);
   });
+  it('不給角色的難度：留下紀錄但不解鎖；原本已有的角色不受影響', async () => {
+    const id = await guest();
+    expect(await store.finishAttempt(await attempt(id), { outcome: 'victory', steps: 900, unlock: false })).toEqual({ unlocked: false, firstClear: true, best: true });
+    expect(await store.owns(id, 'fire_bow_male')).toBe(false);
+    expect((await store.load(id)).records[0]).toMatchObject({ clears: 1, bestSteps: 900 });
+    await store.finishAttempt(await attempt(id, { difficulty: 'hard' }), { outcome: 'victory', steps: 900 });
+    await store.finishAttempt(await attempt(id), { outcome: 'victory', steps: 800, unlock: false });
+    expect(await store.owns(id, 'fire_bow_male')).toBe(true);
+  });
   it('同時送出兩次結果，只有一次算數', async () => {
     const id = await guest();
     const a = await attempt(id);
@@ -109,8 +118,23 @@ describe('存檔版本管理', () => {
     }
   }, 60_000);
   it('連線字串格式錯誤會明確報錯，而且不洩漏內容', async () => {
-    await expect(openDatabase('mysql://user:secret@host/db')).rejects.toThrow(/postgres:\/\//);
+    await expect(openDatabase('mysql://user:secret@host/db')).rejects.toThrow(/postgresql:\/\//);
     await openDatabase('mysql://user:secret@host/db').catch((e) => expect(e.message).not.toContain('secret'));
+  });
+});
+
+describe('連線字串', () => {
+  const good = 'postgresql://neon:p%40w@ep-x-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
+  it.each([
+    ['正確', good], ['postgres:// 開頭', good.replace('postgresql', 'postgres')], ['psql 指令', `psql '${good}'`], ['引號', `"${good}"`], ['連變數名稱', `DATABASE_URL=${good}`],
+    ['前後空白與換行', `\n  ${good} \r\n`], ['零寬字元', `\u200b${good}\u200b`], ['BOM', `\ufeff${good}`], ['中間夾零寬字元', good.replace('//', '\u200b//')],
+    ['全形冒號', good.replace('://', '：//')], ['冒號後多空格', good.replace('://', ': //')], ['少一個斜線', good.replace('://', ':/')], ['大寫開頭', good.replace('p', 'P')],
+  ])('可以辨認：%s', (_, text) => expect(cleanUrl(text)).toBe(good));
+  it.each([['', '空白'], ['https://console.neon.tech/app/SECRET', '網址'], ['napi_SECRET', 'API 金鑰'], ['postgresql:', '不完整'], ['postgresql://SECRET', '不完整'], ['SECRET', '6 個字']])('說明貼錯了什麼，但不顯示內容：%s', (text, hint) => {
+    let message = '';
+    try { cleanUrl(text); } catch (e) { message = e.message; }
+    expect(message).toContain(hint);
+    expect(message).not.toContain('SECRET');
   });
 });
 

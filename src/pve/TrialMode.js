@@ -1,5 +1,7 @@
 import { TIME } from '../config/gameConfig.js';
 import { createInput } from '../net/protocol.js';
+import { describeBoost } from './bossSkills.js';
+import { formatValue } from './stageEffects.js';
 import { MAX_STEPS, StageBattle, StageRecorder, sampleInput, stageFighters } from './StageBattle.js';
 
 /* global __SIM_HASH__ */
@@ -39,6 +41,16 @@ class Attempt {
     if (this.simulation.outcome || this.#since >= UPLOAD_EVERY) this.upload();
   }
 
+  /** 開場提示：玩家身上真正生效的加成，以及 Boss 的技能強化 */
+  get briefing() {
+    const { player } = this.simulation;
+    const { debuffs } = this.recorder.battle.effects;
+    return [
+      ...player.modifiers.active.map((e) => ({ kind: debuffs.includes(e) ? 'debuff' : 'buff', icon: e.icon, name: e.name, value: formatValue(e) })),
+      ...(describeBoost(this.options.stageId, this.options.difficulty).length ? [{ kind: 'boss', icon: 'star', name: 'Boss', value: '技能強化' }] : []),
+    ];
+  }
+
   async upload() {
     if (this.#busy || this.status !== 'pending' || this.closed) return;
     this.#busy = true;
@@ -75,7 +87,8 @@ class Attempt {
 
   #finish({ verdict, profile }) {
     // 回應遺失而重送時，伺服器只說「已經裁定」；和上次看到的收藏比較，才不會漏掉解鎖演出
-    const unlocked = verdict.outcome === 'victory' && !this.account.profile.unlocked.some((u) => u.character === this.options.stageId);
+    const has = (p) => p.unlocked.some((u) => u.character === this.options.stageId);
+    const unlocked = has(profile) && !has(this.account.profile);
     this.verdict = { ...verdict, unlocked };
     this.status = 'done';
     this.account.update(profile);

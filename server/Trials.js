@@ -3,7 +3,7 @@ import { BattleSimulation, OUTCOME } from '../src/combat/BattleSimulation.js';
 import { INPUT_BYTES } from '../src/net/protocol.js';
 import { BOSS_DIFFICULTY } from '../src/pve/bossProfiles.js';
 import { MAX_STEPS, StageBattle, stageFighters } from '../src/pve/StageBattle.js';
-import { getStage } from '../src/pve/stages.js';
+import { getStage, grantsCharacter } from '../src/pve/stages.js';
 import { ApiError } from './Accounts.js';
 
 export const TRIAL_RULES = Object.freeze({
@@ -123,7 +123,7 @@ export class Trials {
     const outcome = simulation.outcome === OUTCOME.VICTORY ? 'victory' : 'defeat';
     const { steps } = battle;
     try {
-      const gain = await this.store.finishAttempt(attempt.id, { outcome, steps });
+      const gain = await this.store.finishAttempt(attempt.id, { outcome, steps, unlock: grantsCharacter(attempt.difficulty) });
       if (gain.unlocked) this.accounts.announceUnlock(attempt.playerId, attempt.stage);
       const verdict = { outcome, steps, ...gain };
       for (const w of run.waiting.splice(0)) w.resolve({ have: steps, verdict });

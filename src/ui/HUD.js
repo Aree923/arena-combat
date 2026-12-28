@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { el } from './dom.js';
+import { effectIcon } from './effectIcons.js';
 import { ActionBar } from './hud/ActionBar.js';
 import { DamageNumbers } from './hud/DamageNumbers.js';
 import { LockMarker } from './hud/LockMarker.js';
@@ -10,6 +11,7 @@ import { SelfPanel } from './hud/SelfPanel.js';
 import { VitalsBar } from './hud/VitalsBar.js';
 
 const HINT_DURATION = 14;
+const BRIEFING_SECONDS = 5;
 const STATUS_HOLD = 1.1; // 失衡、脫身等短暫狀態在狀態列停留的秒數
 const MEASURE_EVERY = 0.4; // 重新量測固定元件位置的間隔（秒）；只用來讓名牌避開它們
 
@@ -19,6 +21,7 @@ const MEASURE_EVERY = 0.4; // 重新量測固定元件位置的間隔（秒）�
  */
 export class HUD {
   #hintTimer = 0;
+  #briefingTimer = 0;
   #statusTimer = 0;
   #measureTimer = 0;
   #layout = null;
@@ -38,9 +41,11 @@ export class HUD {
     this.status = el('div', { class: 'status', role: 'status' });
     this.menuButton = el('button', { type: 'button', class: 'menu-button', tabIndex: -1, 'aria-label': '選單' }, '選單');
     this.notice = el('div', { class: 'notice', role: 'status' });
+    /** 試煉開場的效果提示：幾秒後消失，戰鬥中不佔畫面 */
+    this.briefing = el('div', { class: 'briefing', role: 'status', hidden: true });
     this.hint = el('div', { class: 'hint' }, ...[['WASD', '移動'], ['Tab', '鎖定'], ['長按左鍵', '重攻擊'], ['Esc', '暫停']].map(([key, text]) => el('span', {}, el('kbd', {}, key), text)));
     this.safe = el('div', { class: 'hud-safe' });
-    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.vitals.root, this.status, this.menuButton, this.notice, this.hint, touch.root, this.actions.root);
+    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.vitals.root, this.status, this.menuButton, this.notice, this.briefing, this.hint, touch.root, this.actions.root);
     const remeasure = () => (this.#measureTimer = 0);
     window.addEventListener('resize', remeasure);
     new ResizeObserver(remeasure).observe(this.self.root); // 狀態標籤出現時面板會變高
@@ -67,8 +72,17 @@ export class HUD {
     this.#measureTimer = 0;
     this.#hintTimer = HINT_DURATION;
     this.hint.hidden = false;
+    this.#briefingTimer = 0;
+    this.briefing.hidden = true;
     this.notice.classList.remove('show');
     this.#listen(events, me.character);
+  }
+
+  /** @param {{kind:'buff'|'debuff'|'boss', icon:string, name:string, value:string}[]} effects 只列出對這名角色有作用的 */
+  showBriefing(effects) {
+    this.briefing.replaceChildren(...effects.map(({ kind, icon, name, value }) => el('span', { class: kind }, el('i', { innerHTML: effectIcon(icon) }), name, el('b', {}, value))));
+    this.briefing.hidden = effects.length === 0;
+    this.#briefingTimer = BRIEFING_SECONDS;
   }
 
   #listen(events, player) {
@@ -157,6 +171,10 @@ export class HUD {
     this.marker.update(target, camera, width, height);
     this.numbers.update(dt, camera, width, height);
     this.#updateStatus(dt);
+    if (this.#briefingTimer > 0) {
+      this.#briefingTimer -= dt;
+      if (this.#briefingTimer <= 0) this.briefing.hidden = true;
+    }
     if (this.#hintTimer > 0) {
       this.#hintTimer -= dt;
       if (this.#hintTimer <= 0) this.hint.hidden = true;

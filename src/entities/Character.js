@@ -59,6 +59,11 @@ export class Character {
     this.counterTimer = 0;
     /** 被動給予的命中加成，每步由 PassiveSystem 更新 */
     this.bonus = { damage: 1, poise: 1 };
+    /** 試煉的關卡加成（見 Modifiers）；其他模式一律是 null */
+    this.modifiers = null;
+    this.healScale = 1;
+    /** 放出招式前改寫範圍；只有試煉的 Boss 技能強化會設定 */
+    this.tune = null;
     /** 下一次攻擊是連段的第幾段 */
     this.comboIndex = 0;
     this.comboTimer = 0;
@@ -149,6 +154,7 @@ export class Character {
     this.cooldowns.tick(dt);
     this.protection = Math.max(0, this.protection - dt);
     this.counterTimer = Math.max(0, this.counterTimer - dt);
+    this.modifiers?.tick(dt);
     this.dashTimer = Math.max(0, this.dashTimer - dt);
     if (!this.attack) {
       this.comboTimer = Math.max(0, this.comboTimer - dt);
@@ -378,7 +384,7 @@ export class Character {
   /** @returns {number} 實際回復量 */
   heal(amount) {
     const before = this.hp;
-    this.hp = Math.min(this.stats.maxHp, this.hp + amount);
+    this.hp = Math.min(this.stats.maxHp, this.hp + amount * this.healScale);
     return this.hp - before;
   }
 

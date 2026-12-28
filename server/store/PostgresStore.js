@@ -93,10 +93,11 @@ export class PostgresStore {
   }
 
   /**
+   * unlock 為這個難度是否給角色（由 Trials 依關卡規則決定）。
    * 結果、紀錄與解鎖在同一個交易內完成，不會只寫一半；同一次挑戰重送也只算一次。
    * @returns {Promise<{unlocked:boolean, firstClear:boolean, best:boolean}>}
    */
-  finishAttempt(id, { outcome, steps }) {
+  finishAttempt(id, { outcome, steps, unlock = true }) {
     return this.db.transaction(async (tx) => {
       const { rows: [a] } = await tx.query('UPDATE attempts SET outcome = $2, steps = $3, finished_at = now() WHERE id = $1 AND outcome IS NULL RETURNING *', [id, outcome, steps]);
       if (!a || outcome !== 'victory') return { unlocked: false, firstClear: false, best: false };
@@ -105,6 +106,7 @@ export class PostgresStore {
       const best = before.best_steps === null || steps < before.best_steps;
       await tx.query('UPDATE stage_records SET clears = clears + 1, first_cleared_at = coalesce(first_cleared_at, now()), first_character = coalesce(first_character, $4) WHERE player_id = $1 AND stage_id = $2 AND difficulty = $3', [...key, a.character_id]);
       if (best) await tx.query('UPDATE stage_records SET best_steps = $4, best_character = $5, best_at = now() WHERE player_id = $1 AND stage_id = $2 AND difficulty = $3', [...key, steps, a.character_id]);
+      if (!unlock) return { unlocked: false, firstClear: before.clears === 0, best };
       const { rows } = await tx.query("INSERT INTO unlocks (player_id, character_id, source) VALUES ($1, $2, 'boss') ON CONFLICT DO NOTHING RETURNING character_id", [a.player_id, a.stage_id]);
       return { unlocked: rows.length > 0, firstClear: before.clears === 0, best };
     });

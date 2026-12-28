@@ -66,7 +66,7 @@ export class CombatSystem {
       (zone, ticked) => this.#updateZone(zone, ticked, characters),
       (strike) => {
         this.events.emit('strikeLanded', { strike });
-        if (strike.def.strike.zone) this.hazards.spawnZone(strike.owner, SKILLS[strike.def.strike.zone], strike.position);
+        if (strike.def.strike.zone) this.hazards.spawnZone(strike.owner, typeof strike.def.strike.zone === 'string' ? SKILLS[strike.def.strike.zone] : strike.def.strike.zone, strike.position);
         for (const target of characters) {
           const inside = circleHits(strike.position, strike.radius, strike.def.height, target.position, target.body);
           if (inside && this.#connects(strike.owner, target, strike)) {
@@ -146,6 +146,7 @@ export class CombatSystem {
         target.counterTimer = target.dodge.counterWindow ?? COUNTER.window;
         target.resource.gain(target.dodge.evadeResource ?? 0);
         target.skills.gainEnergy(ENERGY.onEvade);
+        target.modifiers?.evaded();
         this.events.emit('evaded', { attacker, target });
       }
       return false;
@@ -171,12 +172,12 @@ export class CombatSystem {
       target.hp,
       computeDamage({
         attack: attacker.stats.attack,
-        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1) * attacker.bonus.damage,
+        multiplier: def.multiplier * (counter ? COUNTER.multiplier : 1) * (basic ? attacker.status.basicDamageScale : 1) * attacker.bonus.damage * this.#modified(attacker, target, def),
       }),
     );
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
-      damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise,
+      damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise * (target.modifiers?.poiseTaken ?? 1),
     });
     const status = def.status ?? (basic ? attacker.status.basicStatus : null);
     if (status && target.isAlive) target.status.apply(status, attacker);
@@ -184,8 +185,19 @@ export class CombatSystem {
     target.skills.gainEnergy(ENERGY.onHurt);
     this.events.emit('hit', { attacker, target, damage, direction, attack: def.base && !def.burst && !def.heavy ? def.base : def, staggered, counter });
     if (staggered) this.events.emit('staggered', { attacker, target });
+    this.#afterDamage(attacker, target);
     if (def.blast) this.#detonate(attacker, target, def);
     this.#checkDefeated(target, attacker);
+  }
+
+  /** 關卡加成；沒有加成的模式一律是 1 */
+  #modified(attacker, target, def) {
+    return (attacker.modifiers?.damage(def) ?? 1) * (target.modifiers?.taken ?? 1);
+  }
+
+  #afterDamage(attacker, target) {
+    const healed = attacker.modifiers?.dealt(target) ?? 0;
+    if (healed > 0) this.events.emit('healed', { target: attacker, amount: healed });
   }
 
   /** 命中引爆：爆炸威力隨原本的蓄力與資源加成一起放大 */
@@ -219,7 +231,7 @@ export class CombatSystem {
       if (pull) this.#pull(target, zone.position, pull);
       if (!ticked) continue;
       if (zone.def.zone.status) target.status.apply(zone.def.zone.status, zone.owner);
-      if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone');
+      if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone', zone.def);
     }
   }
 
@@ -254,12 +266,14 @@ export class CombatSystem {
   }
 
   /** 持續傷害：不造成硬直 */
-  #damageOverTime(target, amount, attacker, source) {
+  #damageOverTime(target, amount, attacker, source, def = null) {
     if (!target.isAlive) return;
-    const damage = Math.min(target.hp, amount);
+    const scale = this.#modified(attacker, target, def);
+    const damage = Math.min(target.hp, scale === 1 ? amount : Math.max(1, Math.round(amount * scale)));
     if (damage <= 0) return;
     target.receiveTick(damage);
     this.events.emit('tick', { attacker, target, damage, source });
+    this.#afterDamage(attacker, target);
     this.#checkDefeated(target, attacker);
   }
 
