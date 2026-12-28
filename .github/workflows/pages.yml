@@ -5,7 +5,7 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { variant: [noFilter1, noFilter2, noShadow1, noShadow2, noTransition1, noTransition2, noInfinite1, noInfinite2] } }
+    strategy: { fail-fast: false, matrix: { variant: [fixed1, fixed2, fixed3, fixed4, fixed5, fixed6, fixed7, fixed8] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

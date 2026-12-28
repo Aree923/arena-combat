@@ -115,7 +115,7 @@ test('結算出現時還在連按空白鍵與左鍵，不會誤觸按鈕', async
     }));
   });
   await fightUntilResult(page); // 直到結算都還在連點
-  expect(await page.evaluate(() => window.__guard)).toEqual({ inert: true, hit: false, focused: false });
+  await expect.poll(() => page.evaluate(() => window.__guard)).toEqual({ inert: true, hit: false, focused: false });
   expect((await read(page)).flow).toBe('VICTORY');
   await expect(page.getByRole('button', { name: '再戰一場' })).toBeFocused(); // 稍後仍可用鍵盤操作
 });
