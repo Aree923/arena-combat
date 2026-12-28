@@ -106,6 +106,7 @@ export class AIDecisionSystem {
   /** 連段打中後要不要接技能 */
   comboSkill(distance) {
     const { skills } = this.character;
+    if (this.profile.comboUltimate && skills.isReady('ultimate') && this.#inRange('ultimate', distance)) return 'ultimate';
     if (!this.chance(this.profile.comboSkillChance)) return null;
     const options = ['skill1', 'skill2'].filter((slot) => {
       const { kind, ai } = skills.skills[slot];

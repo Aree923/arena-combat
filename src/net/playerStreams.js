@@ -30,19 +30,22 @@ class StreamInput {
   }
 }
 
+/** 讓一名角色由操作紀錄控制 */
+export function attachPlayer(simulation, character, foe) {
+  const input = new StreamInput();
+  const lockOn = new LockOnSystem(character, () => [foe]);
+  lockOn.acquireNearest();
+  simulation.controllers.push(new PlayerController({ character, input, lockOn, getCameraYaw: () => input.yaw }));
+  return { input, lockOn };
+}
+
 /**
  * 讓模擬中的兩名角色都由操作紀錄控制。伺服器與雙方瀏覽器都用這一份，
  * 相同的紀錄會得到相同的戰鬥；用的是單人模式同一個 PlayerController，所以操作規則也相同。
  */
 export function attachStreams(simulation) {
   const { player, enemy } = simulation;
-  const streams = [[player, enemy], [enemy, player]].map(([character, foe]) => {
-    const input = new StreamInput();
-    const lockOn = new LockOnSystem(character, () => [foe]);
-    lockOn.acquireNearest();
-    simulation.controllers.push(new PlayerController({ character, input, lockOn, getCameraYaw: () => input.yaw }));
-    return { input, lockOn };
-  });
+  const streams = [[player, enemy], [enemy, player]].map(([character, foe]) => attachPlayer(simulation, character, foe));
   return {
     lockOns: streams.map((s) => s.lockOn),
     feed: (inputs) => streams.forEach((s, i) => s.input.feed(inputs[i])),

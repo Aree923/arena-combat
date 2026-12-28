@@ -1,7 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { CHARACTER_DATABASE } from '../src/characters/characterDatabase.js';
 import { CODE_ALPHABET, CODE_LENGTH, INPUT_BYTES, INPUT_MESSAGE, PROTOCOL_VERSION, SIDES, cleanName, readInput } from '../src/net/protocol.js';
+import { BASE_CHARACTERS } from '../src/pve/stages.js';
 import { Match } from './Match.js';
+
+const IDENTIFY_LIMIT = 5000; // 毫秒；免費資料庫剛醒來時會慢一點
 
 export const DEFAULT_RULES = Object.freeze({
   reconnectSeconds: 30, // 對戰中斷線可以等多久
@@ -28,6 +31,9 @@ class Session {
     this.lostAt = null;
     this.lastResult = null;
     this.tries = [];
+    /** 帳號與可用角色；owned 為 null 代表不限制 */
+    this.playerId = null;
+    this.owned = null;
   }
 
   get connected() {
@@ -79,6 +85,7 @@ class Room {
     const seat = this.seats[this.indexOf(session)];
     if (this.phase !== PHASE.SELECT) return;
     if (!Object.hasOwn(CHARACTER_DATABASE, id)) return void session.error('bad_pick', '沒有這名角色');
+    if (session.owned && !session.owned.has(id)) return void session.error('locked', '還沒有解鎖這名角色');
     seat.pick = id;
     seat.ready = false; // 換角色就要重新確認
     this.broadcast();
@@ -206,17 +213,22 @@ class Room {
       session.send(result);
       session.room = null;
     });
+    if (reason !== 'abandoned') this.lobby.recordResult(this.seats.map((s) => s.session), winner);
     this.lobby.close(this);
   }
 }
 
 /** 所有連線、配對與房間。不直接碰網路函式庫，方便測試。 */
 export class Lobby {
-  constructor({ rules = {}, hash = '', now = () => performance.now() / 1000, log = () => {} } = {}) {
+  constructor({ rules = {}, hash = '', now = () => performance.now() / 1000, log = () => {}, accounts = null } = {}) {
     this.rules = { ...DEFAULT_RULES, ...rules };
     this.hash = hash;
     this.now = now;
     this.log = log;
+    this.accounts = accounts;
+    accounts?.onUnlock((playerId, character) => {
+      for (const s of this.sessions.values()) if (s.playerId === playerId) s.owned?.add(character);
+    });
     this.sessions = new Map(); // token → Session
     this.rooms = new Map(); // code → Room
     this.queue = [];
@@ -261,18 +273,36 @@ export class Lobby {
     else if (link.session) this.#command(link.session, message);
   }
 
-  #hello(socket, link, { v, hash, name, token }) {
+  /** 查出帳號與可用角色。沒有資料庫就不限制；資料庫暫時有問題時也不擋真人對戰 */
+  async #identify(session, account) {
+    if (!this.accounts) return;
+    try {
+      const lookup = (async () => {
+        const id = await this.accounts.identify(account);
+        return { id, owned: this.accounts.locks ? new Set(id ? (await this.accounts.profile(id)).unlocked.map((u) => u.character) : BASE_CHARACTERS) : null };
+      })();
+      const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('查詢逾時')), IDENTIFY_LIMIT).unref?.(); });
+      const { id, owned } = await Promise.race([lookup, timeout]);
+      session.playerId = id;
+      session.owned = owned;
+    } catch (error) {
+      this.log(`無法查詢帳號，這次不限制角色：${error.message}`);
+    }
+  }
+
+  #hello(socket, link, { v, hash, name, token, account }) {
     const reject = (code, text) => {
       socket.send(JSON.stringify({ t: 'error', code, message: text, fatal: true }));
       socket.close(1008, code);
     };
     if (v !== PROTOCOL_VERSION || (this.hash && hash !== this.hash)) return reject('version', '遊戲版本和伺服器不同，請重新整理頁面');
-    if (link.session) return undefined;
+    if (link.session || link.greeting) return undefined;
     let session = typeof token === 'string' ? this.sessions.get(token) : undefined;
     if (!session) {
       if (this.online >= this.rules.maxPlayers) return reject('full', '伺服器人數已滿，請稍後再試');
       session = new Session(cleanName(name));
       this.sessions.set(session.token, session);
+      session.lostAt = this.now();
     } else if (session.connected) {
       // 同一人重複連線（例如複製分頁）：只保留最新的，不會同時佔兩個位置
       const old = session.socket;
@@ -281,6 +311,15 @@ export class Lobby {
       old.close(4001, 'replaced');
       if (session.room) session.room.disconnected(session);
     }
+    // 先知道這個人有哪些角色，才進大廳；對戰中重新連線不必再等
+    link.greeting = true;
+    session.greeter = link; // 等待期間又連了一次時，以最新的為準
+    if (session.room || !this.accounts) this.#welcome(socket, link, session, name);
+    else this.#identify(session, account).then(() => socket.readyState === 1 && session.greeter === link && this.#welcome(socket, link, session, name));
+    return undefined;
+  }
+
+  #welcome(socket, link, session, name) {
     session.socket = socket;
     session.lostAt = null;
     link.session = session;
@@ -288,7 +327,6 @@ export class Lobby {
     session.send({ t: 'welcome', token: session.token, name: session.name, online: this.online, inRoom: !!session.room });
     if (session.room) session.room.reconnected(session);
     else if (session.lastResult) session.send(session.lastResult);
-    return undefined;
   }
 
   #command(session, m) {
@@ -372,6 +410,14 @@ export class Lobby {
       this.stats.matches += 1;
       this.closing.add(room.match);
     }
+  }
+
+  /** 戰績由伺服器裁定的結果記錄；自己和自己打不算 */
+  recordResult(sessions, winner) {
+    if (!this.accounts || (sessions[0].playerId && sessions[0].playerId === sessions[1].playerId)) return;
+    sessions.forEach(({ playerId }, i) => {
+      if (playerId) this.accounts.store.addBattle(playerId, 'versus', winner === null ? 'draw' : winner === i ? 'victory' : 'defeat').catch((error) => this.log(`無法記錄戰績：${error.message}`));
+    });
   }
 
   #drop(session) {

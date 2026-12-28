@@ -15,6 +15,7 @@
  * comboSkillChance 連段命中後取消後搖、接上技能的機率
  * skillInterval    每隔多久考慮一次技能；skillChance 為每次施放的機率
  * savesUltimate    是否保留大招，等玩家失衡或露出空檔才放
+ * comboUltimate    連段命中後直接接大招（只有 Boss 的極限難度使用）
  * heavyChance      進攻時改用重攻擊的機率（對手失衡時大幅提高）
  * resourceSense    懂得等屬性資源累積後才用消耗型技能、並蓄滿觸發爆發的機率
  * counterChance    受擊後立刻反擊的機率，否則先拉開距離

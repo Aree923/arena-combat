@@ -4,6 +4,7 @@ import { ThreatSensor } from '../ai/ThreatSensor.js';
 import { createCommand } from '../entities/Character.js';
 import { ATTACK_PHASE } from '../combat/AttackAction.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
+import * as exact from '../core/exactMath.js';
 import { clamp, horizontalDistance, yawOf } from '../core/math.js';
 
 /**
@@ -195,8 +196,8 @@ export class AIController {
 
   /** @param {number} radial 朝向目標為正 @param {number} side 繞行方向 */
   #move(radial, side) {
-    const sin = Math.sin(this.yaw);
-    const cos = Math.cos(this.yaw);
+    const sin = exact.sin(this.yaw);
+    const cos = exact.cos(this.yaw);
     this.character.command.moveX = sin * radial + cos * side;
     this.character.command.moveZ = cos * radial - sin * side;
   }
@@ -250,7 +251,7 @@ export class AIController {
     const { position, command } = this.character;
     const dx = position.x - zone.position.x;
     const dz = position.z - zone.position.z;
-    const length = Math.hypot(dx, dz) || 1;
+    const length = exact.hypot(dx, dz) || 1;
     command.moveX = dx / length;
     command.moveZ = dz / length;
   }

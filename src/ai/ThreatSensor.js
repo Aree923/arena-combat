@@ -1,3 +1,4 @@
+import { hypot } from '../core/exactMath.js';
 import { horizontalDistance, lerp } from '../core/math.js';
 import { HIT_KIND } from '../skills/skillDefinitions.js';
 
@@ -58,7 +59,7 @@ export class ThreatSensor {
       const dx = this.character.position.x - p.position.x;
       const dz = this.character.position.z - p.position.z;
       const approaching = dx * p.direction.x + dz * p.direction.z > 0;
-      if (approaching && Math.hypot(dx, dz) < Math.max(2.4, p.def.projectile.speed * PROJECTILE_REACT_TIME)) {
+      if (approaching && hypot(dx, dz) < Math.max(2.4, p.def.projectile.speed * PROJECTILE_REACT_TIME)) {
         // 普通射擊頻率高，降低反應機率以免遠程武器被完全剋制
         this.#notice(p, p.def.slot ? this.profile.dodgeSkillChance : this.profile.dodgeChance * 0.5, 0.03);
       }
