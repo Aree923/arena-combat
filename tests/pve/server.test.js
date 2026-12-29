@@ -23,14 +23,15 @@ async function call(method, path, { token, body, raw } = {}) {
 const guest = async (name) => { const r = await call('POST', '/players', { body: { name } }); return { token: r.token, id: r.profile.id, profile: r.profile }; };
 /** 開始挑戰、照伺服器給的種子打完、分批上傳 */
 async function challenge(token, { stage = 'fire_bow_male', difficulty = 'hard', character = 'fire_sword_male', want, chunk = 1200 } = {}) {
-  for (let i = 0; i < 20; i++) {
+  // 這個程式玩家在困難難度約每 8 場贏 1 場（實測 7／60）；次數給太少會偶爾全輸而誤報失敗
+  for (let i = 0; i < 150; i++) {
     const started = await call('POST', '/trials', { token, body: { stage, difficulty, character, version: HASH } });
     expect(started.status, started.message).toBe(200);
     const played = playStage({ stageId: stage, difficulty, character, seed: started.seed });
     if (want && played.outcome !== want) continue;
     return { ...started, played, answer: await upload(token, started.attempt, played.record, chunk) };
   }
-  throw new Error('打了 20 場都沒有得到想要的結果');
+  throw new Error('打了 150 場都沒有得到想要的結果');
 }
 async function upload(token, attempt, record, chunk = 1200) {
   let answer;
