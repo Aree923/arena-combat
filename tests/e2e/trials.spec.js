@@ -106,7 +106,11 @@ test('完整循環：打贏 Boss → 伺服器確認 → 解鎖演出 → 立刻
   // 關卡效果：強度隨難度改變，換成對得上的角色後才適用
   await expect(page.locator('.effects .boosts')).toHaveCount(0);
   await expect(page.locator('.effects .buffs li').first()).toContainText('+15%');
+  await expect(page.locator('.level-text')).toContainText('風元素角色的傷害 +15%');
+  await expect(page.locator('.level-text')).not.toContainText('Boss 強化');
   await page.locator('.levels input[value="hard"]').check();
+  // 難度說明直接寫出這一關在這個難度的效果
+  for (const text of ['風元素角色的傷害 +20%（不適用）', '使用戰斧的傷害 +20%', '移動速度 −12%', '受到的傷害 +5%', 'Boss 強化']) await expect(page.locator('.level-text')).toContainText(text);
   await expect(page.locator('.effects .buffs li').first()).toContainText('+20%');
   await expect(page.locator('.effects .buffs li').first()).toContainText('焰心・阿爾不適用');
   await expect(page.locator('.effects .debuffs li')).toHaveCount(2);
@@ -115,6 +119,7 @@ test('完整循環：打贏 Boss → 伺服器確認 → 解鎖演出 → 立刻
   await page.locator('#character').selectOption('wind_daggers_female');
   await press(page, '使用這名角色');
   await expect(page.locator('.effects .buffs li').first()).not.toContainText('不適用');
+  await expect(page.locator('.level-text')).not.toContainText('風元素角色的傷害 +20%（不適用）');
   await press(page, '開始挑戰');
   await expect(page.locator('.briefing')).toContainText('風之共振');
   await expect(page.locator('.briefing')).toContainText('技能強化');

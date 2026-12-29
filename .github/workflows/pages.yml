@@ -61,7 +61,7 @@ jobs:
     name: 瀏覽器測試 ${{ matrix.shard }}/8
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false # 一片失敗時其他片照跑，才能一次看到所有失敗項目
       matrix:
@@ -92,7 +92,7 @@ jobs:
     name: 不同瀏覽器對戰（Firefox、WebKit）
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       E2E_USE_DIST: 1
       E2E_ENGINES: 1

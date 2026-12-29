@@ -31,7 +31,7 @@ export class TrialScreen {
     this.details = el('div', { class: 'boss-info' });
     this.difficulty = el('fieldset', { class: 'levels' }, el('legend', {}, '難度'), ...DIFFICULTIES.map((d) => el('label', {},
       el('input', { type: 'radio', name: 'boss-difficulty', value: d.id, onchange: () => onDifficulty(d.id) }), el('span', {}, d.name))));
-    this.levelText = el('p', { class: 'level-text' });
+    this.levelText = el('div', { class: 'level-text' });
     this.recordText = el('p', { class: 'record-text' });
     this.effects = el('div', { class: 'effects' });
     this.mine = el('div', { class: 'mine' });
@@ -115,7 +115,6 @@ export class TrialScreen {
       input.checked = input.value === difficulty;
       input.parentElement.classList.toggle('cleared', account.records(stageId).some((r) => r.difficulty === input.value && r.clears > 0));
     }
-    this.levelText.textContent = DIFFICULTIES.find((d) => d.id === difficulty).summary;
     this.#showEffects(stageId, difficulty, character);
     const record = account.records(stageId).find((r) => r.difficulty === difficulty);
     this.recordText.textContent = !record ? '這個難度還沒有挑戰過。'
@@ -139,6 +138,14 @@ export class TrialScreen {
     const group = (kind, title, rows) => (rows.length ? [el('h4', {}, title), el('ul', { class: kind }, ...rows)] : []);
     const row = ({ icon, name, text }, value, active = true) => el('li', { class: active ? '' : 'off' }, el('span', { class: 'effect-icon', innerHTML: effectIcon(icon) }), el('div', {}, el('b', {}, name), el('p', {}, active ? text : `${text}（${nameOf(character)}不適用）`)), el('em', {}, value));
     const config = parseId(character);
+    // 難度說明：AI 的打法，加上這一關在這個難度的全部效果；下方清單是同一份資料的逐項說明
+    const sentence = (kind, label, parts) => (parts.length ? [el('p', { class: kind }, el('b', {}, label), ...parts.flatMap((part, i) => (i ? ['、', part] : [part])))] : []);
+    const phrase = (e, active = true) => el('span', { class: active ? '' : 'off' }, `${e.text} ${formatValue(e)}${active ? '' : '（不適用）'}`);
+    this.levelText.replaceChildren(
+      el('p', {}, DIFFICULTIES.find((d) => d.id === difficulty).summary),
+      ...sentence('buffs', '增益', buffs.map((e) => phrase(e, appliesTo(e, config)))),
+      ...sentence('debuffs', '壓制', debuffs.map((e) => phrase(e))),
+      ...sentence('boosts', 'Boss 強化', boost.map((e) => el('span', {}, e.value === '追加' ? e.text : `${e.text} ${e.value}`))));
     this.effects.replaceChildren(
       ...group('buffs', '關卡增益', buffs.map((e) => row(e, formatValue(e), appliesTo(e, config)))),
       ...group('debuffs', '關卡壓制', debuffs.map((e) => row(e, formatValue(e)))),

@@ -85,6 +85,10 @@
 .levels .cleared span::after { content: ''; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; rotate: 45deg; background: var(--gold); }
 .levels input:checked + span { color: #0b1220; background: var(--el); }
 .levels input:focus-visible + span { outline: 3px solid #fff; }
+.level-text { display: grid; gap: 5px; }
+.level-text b { margin-right: 7px; color: var(--mark); } .level-text .off { opacity: 0.55; }
+.level-text .buffs { --mark: #6ee7a8; } .level-text .debuffs { --mark: #ff8d84; } .level-text .boosts { --mark: var(--gold); }
+.level-text :is(.buffs, .debuffs, .boosts) { color: var(--text); }
 .level-text, .record-text { font-size: 13px; line-height: 1.5; color: var(--dim); }
 /* 關卡效果：綠色有利、紅色不利、金色是 Boss 自己的 */
 .effects { display: grid; gap: 6px; }
