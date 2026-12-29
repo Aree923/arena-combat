@@ -1,3 +1,5 @@
+import { RANGED_REACH } from '../config/balanceConfig.js';
+
 /** 命中方式。每一種在 CombatSystem 有各自的判定。 */
 export const HIT_KIND = Object.freeze({
   MELEE: 'melee', // 身前扇形
@@ -43,4 +45,5 @@ export const skill = (slot, o) => Object.freeze({
   ...o,
 });
 export const wave = (o) => Object.freeze({ style: 'wave', thickness: 0.5, range: 20, spawnDistance: 0.9, ...o });
-export const arrow = (o) => Object.freeze({ style: 'arrow', thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.2, speed: 32, range: 20, ...o });
+/** 箭與子彈：射程依武器縮短，和普攻相同（見 RANGED_REACH） */
+export const arrow = ({ range = 20, ...o }) => Object.freeze({ style: 'arrow', thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.2, speed: 32, ...o, range: range * RANGED_REACH[o.style === 'bullet' ? 'pistol' : 'bow'] });

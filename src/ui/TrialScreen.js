@@ -3,7 +3,8 @@ import { describeBoss } from '../pve/bossProfiles.js';
 import { REGIONS, STAGES, getStage } from '../pve/stages.js';
 import { effectIcon } from './effectIcons.js';
 import { describeBoost } from '../pve/bossSkills.js';
-import { formatValue, stageEffects } from '../pve/stageEffects.js';
+import { formatValue, stageEffects, wardOf } from '../pve/stageEffects.js';
+import { WEAPONS } from '../weapons/weaponDefinitions.js';
 import { appliesTo } from '../combat/Modifiers.js';
 import { parseId } from '../pve/stages.js';
 import { DIFFICULTIES, characterCard, crest, describe, formatTime, nameOf, skillRow } from './characterInfo.js';
@@ -85,7 +86,7 @@ export class TrialScreen {
     const region = REGIONS.find((r) => r.id === id);
     if (this.#region !== region) {
       this.#region = region;
-      this.#cards = region.stages.map((s) => characterCard(s.id, { onSelect: (boss) => this.handlers.onBoss(boss) }));
+      this.#cards = region.stages.map((s) => characterCard(s.id, { onSelect: (boss) => this.handlers.onBoss(boss), note: wardOf(s.id) && `抗${WEAPONS[wardOf(s.id)].name}` }));
       this.list.replaceChildren(...this.#cards.map((c) => c.root));
       this.list.scrollTop = 0;
     }
@@ -125,7 +126,15 @@ export class TrialScreen {
     this.start.disabled = !online || busy;
     this.start.textContent = busy ? '準備中…' : '開始挑戰';
     this.reconnect.hidden = account.status !== 'offline';
-    this.setMessage(online ? this.view.message ?? '' : account.status === 'none' ? '試煉需要連線伺服器才能確認勝利。' : account.saveStatus);
+    this.setMessage(online ? this.view.message || this.#wardWarning(stageId, difficulty, character) : account.status === 'none' ? '試煉需要連線伺服器才能確認勝利。' : account.saveStatus);
+  }
+
+  /** 出戰角色的武器剛好被這一關減免時，開打前就提醒 */
+  #wardWarning(stageId, difficulty, character) {
+    const { weapon } = parseId(character);
+    if (wardOf(stageId) !== weapon) return '';
+    const ward = stageEffects(stageId, difficulty).debuffs.find((e) => e.weapon === weapon);
+    return `這名 Boss 會抵擋${WEAPONS[weapon].name}，傷害 ${formatValue(ward)}。建議換其他武器的角色。`;
   }
 
   /** 關卡效果。對目前的出戰角色沒有作用的，會變暗並寫明原因 */
@@ -144,11 +153,11 @@ export class TrialScreen {
     this.levelText.replaceChildren(
       el('p', {}, DIFFICULTIES.find((d) => d.id === difficulty).summary),
       ...sentence('buffs', '增益', buffs.map((e) => phrase(e, appliesTo(e, config)))),
-      ...sentence('debuffs', '壓制', debuffs.map((e) => phrase(e))),
+      ...sentence('debuffs', '壓制', debuffs.map((e) => phrase(e, appliesTo(e, config)))),
       ...sentence('boosts', 'Boss 強化', boost.map((e) => el('span', {}, e.value === '追加' ? e.text : `${e.text} ${e.value}`))));
     this.effects.replaceChildren(
       ...group('buffs', '關卡增益', buffs.map((e) => row(e, formatValue(e), appliesTo(e, config)))),
-      ...group('debuffs', '關卡壓制', debuffs.map((e) => row(e, formatValue(e)))),
+      ...group('debuffs', '關卡壓制', debuffs.map((e) => row(e, formatValue(e), appliesTo(e, config)))),
       ...group('boosts', 'Boss 技能強化', boost.map((e) => row(e, e.value))));
   }
 

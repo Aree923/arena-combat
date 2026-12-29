@@ -7,6 +7,10 @@ import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import * as exact from '../core/exactMath.js';
 import { clamp, horizontalDistance, yawOf } from '../core/math.js';
 
+const CHASE_THINK = 0.4; // 追擊時每隔多久考慮一次往前閃避
+const CROWDED = 3; // 遠程角色覺得被貼身的距離
+const INTERCEPT = 0.45; // 追擊時預判對手移動多久之後的位置（秒）
+
 /**
  * 對戰 AI 的狀態流程：觀察 → 接近 → 出手或技能 → 走位／後撤；看見攻擊時嘗試閃避並反擊。
  * 要做什麼由 AIDecisionSystem 決定，威脅判斷由 ThreatSensor 負責。
@@ -23,6 +27,7 @@ export class AIController {
     this.skillSlot = null;
     this.strafeSign = 1;
     this.timer = 0;
+    this.chaseTimer = 0;
     this.machine = new AIStateMachine(this.#createStates(), A.IDLE);
   }
 
@@ -48,12 +53,13 @@ export class AIController {
 
   /** 攻擊或受擊告一段落後的去向 */
   #regroup() {
-    return this.decide.shouldRetreat() ? A.RETREAT : A.MAINTAIN;
+    return this.decide.shouldRetreat(this.#outranged) ? A.RETREAT : A.MAINTAIN;
   }
 
   #createStates() {
     const { profile, character } = this;
-    const { preferredRange: attackRange, keepDistance = profile.keepDistance } = character.weapon;
+    const { preferredRange: attackRange, keepDistance = profile.keepDistance, pursuit = 0 } = character.weapon;
+    const strikeRange = attackRange + pursuit * 0.6; // 普攻會往前追一步，不必走到貼身才出手
     return {
       [A.IDLE]: {
         update: () => (this.target.isAlive && this.machine.time >= profile.openingDelay ? A.APPROACH : undefined),
@@ -65,8 +71,11 @@ export class AIController {
         update: (dt) => {
           const next = this.#seekAttack(dt);
           if (next) return next;
-          if (this.distance > attackRange) {
-            this.#move(1, 0);
+          if (this.#breakAway(dt)) return A.DODGE;
+          if (character.weapon.keepDistance) this.#kite();
+          if (this.distance > strikeRange) {
+            if (this.#rushIn(dt)) return A.DODGE;
+            this.#close();
             return undefined;
           }
           this.timer -= dt;
@@ -98,20 +107,22 @@ export class AIController {
           this.comboSkill = undefined;
           this.comboGoal = this.decide.comboLength();
         },
-        update: () => {
+        update: (dt) => {
           if (character.attack) {
             this.didAttack = true;
             if (this.#cancelIntoSkill()) return A.SKILL;
+            if (this.#breakAway(dt)) return A.DODGE;
+            if (character.weapon.keepDistance) this.#kite();
             // comboIndex 為下一段的索引；0 代表已打完最後一段
             const { comboIndex } = character;
-            character.command.attack = comboIndex > 0 && comboIndex < this.comboGoal && this.distance < attackRange * 1.6;
+            character.command.attack = comboIndex > 0 && comboIndex < this.comboGoal && this.distance < attackRange * 1.6 + pursuit * 0.6;
             return undefined;
           }
           if (this.didAttack) {
             this.didAttack = false;
             return this.#regroup();
           }
-          if (this.distance > attackRange * 1.4) return A.APPROACH;
+          if (this.distance > attackRange * 1.4 + pursuit * 0.6) return A.APPROACH;
           character.command.attack = true;
           return undefined;
         },
@@ -160,7 +171,8 @@ export class AIController {
       [A.DODGE]: {
         update: () => {
           if (character.state.is(C.DODGING)) return undefined;
-          return this.distance < attackRange * 1.8 && this.random() < profile.punishChance ? A.ATTACK : A.MAINTAIN;
+          if (this.distance < attackRange * 1.8 && this.random() < profile.punishChance) return A.ATTACK;
+          return this.#outranged ? A.APPROACH : A.MAINTAIN;
         },
       },
       [A.HIT]: {
@@ -243,6 +255,49 @@ export class AIController {
   get #outranged() {
     const { character, target } = this;
     return !character.weapon.keepDistance && !!target.weapon.keepDistance && this.distance > character.weapon.preferredRange * 1.4;
+  }
+
+  /** 追擊時往對手移動的前方走，繞著場邊跑的人才追得上 */
+  #close() {
+    if (!this.#outranged) { this.#move(1, 0); return; }
+    const { character, target } = this;
+    const lead = INTERCEPT * this.profile.pressure;
+    const x = target.position.x + target.velocity.x * lead - character.position.x;
+    const z = target.position.z + target.velocity.z * lead - character.position.z;
+    const length = exact.hypot(x, z) || 1;
+    character.command.moveX = x / length;
+    character.command.moveZ = z / length;
+  }
+
+  /** 用閃避拉近距離。和玩家一樣要付出閃避冷卻，之後短時間內躲不掉攻擊 */
+  #rushIn(dt) {
+    this.chaseTimer -= dt;
+    if (!this.#outranged || this.distance < this.character.weapon.preferredRange + 2.2 || this.chaseTimer > 0) return false;
+    this.chaseTimer = CHASE_THINK;
+    if (!this.character.canDodge || this.random() >= this.profile.chase) return false;
+    this.#close();
+    this.character.command.dodge = true;
+    return true;
+  }
+
+  /** 遠程角色邊退邊打：太近就後退，同時橫向移動；射擊中的移動速度由招式決定 */
+  #kite() {
+    const { keepDistance } = this.character.weapon;
+    const back = clamp((this.distance - keepDistance) / 2, -1, 0);
+    this.#move(back, this.strafeSign * this.profile.strafeSpeed);
+  }
+
+  /** 遠程角色被近戰貼身時，主動閃開拉出距離 */
+  #breakAway(dt) {
+    const { character, target } = this;
+    if (!character.weapon.keepDistance || target.weapon.keepDistance || this.distance > CROWDED) return false;
+    this.chaseTimer -= dt;
+    if (this.chaseTimer > 0) return false;
+    this.chaseTimer = CHASE_THINK;
+    if (!character.canDodge || this.random() >= this.profile.spacing) return false;
+    this.#move(-1, this.strafeSign * 0.7);
+    character.command.dodge = true;
+    return true;
   }
 
   /** 往側面閃避並稍微後退；被遠程拉開時改往斜前方，一邊躲一邊逼近 */

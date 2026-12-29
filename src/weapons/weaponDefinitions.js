@@ -1,3 +1,5 @@
+import { RANGED_REACH } from '../config/balanceConfig.js';
+
 const degrees = (d) => (d * Math.PI) / 180;
 
 /** 揮砍方向：決定判定展開的順序、動畫與刀光 */
@@ -37,10 +39,11 @@ const melee = (o) => Object.freeze({
   dodgeable: true, ...o,
 });
 
+const weaponOf = ({ style }) => (style === 'arrow' ? 'bow' : 'pistol');
 const shot = ({ projectile, ...o }) => Object.freeze({
   kind: 'projectile', chainAfter: 0.05, height: 1.8, range: projectile.range, reaction: 'flinch', knockback: 2, poise: 8,
-  lunge: 0, moveScale: 0.45, dodgeable: true, ...o,
-  projectile: Object.freeze({ thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.12, ...projectile }),
+  lunge: 0, moveScale: 0.45, dodgeable: true, ...o, range: projectile.range * RANGED_REACH[weaponOf(projectile)],
+  projectile: Object.freeze({ thickness: 0.3, spawnDistance: 0.7, halfWidth: 0.12, ...projectile, range: projectile.range * RANGED_REACH[weaponOf(projectile)] }),
 });
 
 /** 重攻擊：可按住蓄力；滿蓄力且資源足夠時觸發屬性爆發 */
@@ -54,6 +57,7 @@ const { RIGHT_TO_LEFT, LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
 /**
  * 每種武器：
  *   preferredRange  AI 出手距離；keepDistance 為走位距離（未填則依難度設定）
+ *   pursuit         普攻前搖期間，為了追上稍微超出範圍的對手最多再往前踏幾公尺
  *   comboWindow     一段結束後，仍可接續連段的時間
  *   moveSpeed       移動速度倍率
  *   attacks / heavy / dash  普攻連段、重攻擊、衝刺攻擊
@@ -61,7 +65,7 @@ const { RIGHT_TO_LEFT, LEFT_TO_RIGHT, OVERHEAD, THRUST } = SWING;
 export const WEAPONS = Object.freeze({
   sword: Object.freeze({
     id: 'sword', name: '單手劍', role: '平衡', summary: '四段連擊，節奏流暢，沒有明顯弱點。',
-    preferredRange: 1.9, comboWindow: 0.3, moveSpeed: 1,
+    preferredRange: 1.9, pursuit: 1, comboWindow: 0.3, moveSpeed: 1,
     heavy: heavyAttack({ id: 'sword_heavy', animation: 'attack3', swing: OVERHEAD, multiplier: 1.5, windup: 0.4, active: 0.12, recovery: 0.5, range: 2.7, arc: degrees(80), height: 2.2, lunge: 1.1, poise: 50 }),
     dash: dashAttack({ id: 'sword_dash', animation: 'lunge', multiplier: 1.05, range: 2.5 }),
     attacks: Object.freeze([
@@ -73,7 +77,7 @@ export const WEAPONS = Object.freeze({
   }),
   greatsword: Object.freeze({
     id: 'greatsword', name: '大劍', role: '重擊', summary: '出手慢但範圍大、單擊極重，削韌快。',
-    preferredRange: 2.3, comboWindow: 0.4, moveSpeed: 1,
+    preferredRange: 2.3, pursuit: 0.9, comboWindow: 0.4, moveSpeed: 1,
     heavy: heavyAttack({ id: 'greatsword_heavy', animation: 'attack1', multiplier: 2.4, windup: 0.56, active: 0.18, recovery: 0.66, range: 3.4, arc: degrees(200), lunge: 1.2, poise: 80, armor: true }),
     dash: dashAttack({ id: 'greatsword_dash', animation: 'attack3', swing: OVERHEAD, multiplier: 1.6, windup: 0.26, range: 3.1, poise: 45 }),
     attacks: Object.freeze([
@@ -97,7 +101,7 @@ export const WEAPONS = Object.freeze({
   }),
   axe: Object.freeze({
     id: 'axe', name: '戰斧', role: '範圍', summary: '大角度橫掃，終結技震裂地面打擊四周。',
-    preferredRange: 2.0, comboWindow: 0.35, moveSpeed: 0.98,
+    preferredRange: 2.0, pursuit: 0.5, comboWindow: 0.35, moveSpeed: 0.98,
     heavy: heavyAttack({ id: 'axe_heavy', animation: 'attack3', kind: 'area', multiplier: 2.1, windup: 0.54, active: 0.12, recovery: 0.64, radius: 3.2, height: 0.9, lunge: 0.8, poise: 90, armor: true }),
     dash: dashAttack({ id: 'axe_dash', animation: 'attack1', swing: RIGHT_TO_LEFT, multiplier: 1.35, windup: 0.2, active: 0.14, range: 2.7, arc: degrees(180), poise: 40 }),
     attacks: Object.freeze([
@@ -108,7 +112,7 @@ export const WEAPONS = Object.freeze({
   }),
   bow: Object.freeze({
     id: 'bow', name: '弓', role: '遠距', summary: '射程最遠，第三箭蓄力貫射；被貼身時吃虧。',
-    preferredRange: 8.5, keepDistance: 6, comboWindow: 0.35, moveSpeed: 0.88,
+    preferredRange: 7.5, keepDistance: 6, comboWindow: 0.35, moveSpeed: 0.88,
     heavy: heavyShot({ id: 'bow_heavy', animation: 'bow1', multiplier: 1.35, windup: 0.5, active: 0.06, recovery: 0.5, poise: 36, projectile: { style: 'arrow', speed: 38, range: 24, halfWidth: 0.26, pierce: true } }),
     dash: shot({ id: 'bow_dash', animation: 'bow1', multiplier: 0.6, windup: 0.14, active: 0.05, recovery: 0.3, projectile: { style: 'arrow', speed: 30, range: 16 } }),
     attacks: Object.freeze([
@@ -119,7 +123,7 @@ export const WEAPONS = Object.freeze({
   }),
   pistol: Object.freeze({
     id: 'pistol', name: '手槍', role: '中距', summary: '四連射，子彈極快；單發輕，射程中等。',
-    preferredRange: 6, keepDistance: 4.8, comboWindow: 0.3, moveSpeed: 0.92,
+    preferredRange: 5.6, keepDistance: 4.6, comboWindow: 0.3, moveSpeed: 0.92,
     heavy: heavyShot({ id: 'pistol_heavy', animation: 'pistol1', multiplier: 1.01, windup: 0.42, active: 0.05, recovery: 0.46, poise: 34, projectile: { style: 'bullet', speed: 40, range: 14, halfWidth: 0.3 } }),
     dash: shot({ id: 'pistol_dash', animation: 'pistol1', multiplier: 0.44, windup: 0.08, active: 0.05, recovery: 0.24, projectile: { style: 'bullet', speed: 38, range: 11 } }),
     attacks: Object.freeze([

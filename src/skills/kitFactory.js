@@ -1,3 +1,4 @@
+import { RANGED_REACH } from '../config/balanceConfig.js';
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { HIT_KIND, arrow, skill, wave } from './skillFactory.js';
 
@@ -36,7 +37,8 @@ const DERIVED = { derived: true, windup: 0, active: 0, recovery: 0, ai: [0, 0] }
 /** 大招落在目標附近的打擊：跟著對手的去路，恰好閃過一次也躲不掉全部 */
 export const CHASE = Object.freeze({ place: 'target', follow: 4, radius: 5.4, duration: 3.4, interval: 0.45, height: 2.4, hidden: true });
 
-const freezeProjectile = ({ style, ...o }) => (style === 'arrow' || style === 'bullet' ? arrow({ style, ...o }) : wave({ style, ...o }));
+/** 遠程角色的其他投射物也跟著縮短射程 */
+const freezeProjectile = (weapon, { style, range = 20, ...o }) => (style === 'arrow' || style === 'bullet' ? arrow({ style, range, ...o }) : wave({ style, range: range * (RANGED_REACH[weapon] ?? 1), ...o }));
 
 /**
  * @param {string} id 角色代號
@@ -53,7 +55,7 @@ export function kit(id, family, weapon, build) {
       ...(blast && { blast: own(blast) }),
       ...(strike && { strike: { ...strike, ...(strike.skill && { skill: own(strike.skill) }), ...(strike.zone && { zone: own(strike.zone) }) } }),
       ...(zone && { zone: { ...zone, ...(zone.eruption && { eruption: own(zone.eruption) }), ...(zone.finale && { finale: own(zone.finale) }) } }),
-      ...(projectile && { projectile: freezeProjectile({ ...projectile, ...(projectile.trail && { trail: { ...projectile.trail, skill: own(projectile.trail.skill) } }) }) }),
+      ...(projectile && { projectile: freezeProjectile(weapon, { ...projectile, ...(projectile.trail && { trail: { ...projectile.trail, skill: own(projectile.trail.skill) } }) }) }),
     };
   };
   const make = (slot, key, name, o) => {

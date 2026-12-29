@@ -5,7 +5,7 @@ import { BattleSimulation } from '../../src/combat/BattleSimulation.js';
 import { Modifiers, appliesTo, attackType } from '../../src/combat/Modifiers.js';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { AFTERMATH, BOSS_BOOST, bossEffects, describeBoost } from '../../src/pve/bossSkills.js';
-import { STRENGTH, formatValue, stageEffects } from '../../src/pve/stageEffects.js';
+import { STRENGTH, formatValue, stageEffects, wardOf } from '../../src/pve/stageEffects.js';
 import { BASE_CHARACTERS, REGIONS, STAGES, grantsCharacter, parseId } from '../../src/pve/stages.js';
 import { StageBattle, stageFighters } from '../../src/pve/StageBattle.js';
 import { SKILLS } from '../../src/skills/skillDefinitions.js';
@@ -40,8 +40,7 @@ describe('驗收：Buff 只對符合的角色與攻擊生效', () => {
   it('火屬性角色得到火屬性加成；非火屬性完全沒有', () => {
     const fire = buff('fire_axe_male', 'element');
     expect(fire[0]).toMatchObject({ stat: 'damage', element: 'fire', value: 0.2 });
-    const base = plain('fire_sword_male');
-    expect(strike({ attacker: 'fire_sword_male', mine: fire })).toBe(Math.round(base * 1.2));
+    expect(strike({ attacker: 'fire_sword_male', mine: fire })).toBe(Math.round(config('fire_sword_male').stats.attack * 1.2));
     for (const other of ['water_sword_male', 'physical_axe_female', 'thunder_bow_male']) expect(strike({ attacker: other, mine: fire }), other).toBe(plain(other));
   });
   it('大劍角色得到大劍加成；其他武器沒有', () => {
@@ -56,7 +55,7 @@ describe('驗收：Buff 只對符合的角色與攻擊生效', () => {
     const [normal, skill, ultimate] = [{ multiplier: 1 }, { multiplier: 1, slot: 'skill1' }, { multiplier: 1, slot: 'ultimate' }];
     const base = plain('fire_sword_male');
     for (const [attack, hit] of [['normal', normal], ['skill', skill], ['ultimate', ultimate]]) for (const def of [normal, skill, ultimate]) {
-      expect(strike({ attacker: 'fire_sword_male', def, mine: only(attack) })).toBe(def === hit ? Math.round(base * 1.5) : base);
+      expect(strike({ attacker: 'fire_sword_male', def, mine: only(attack) })).toBe(def === hit ? Math.round(config('fire_sword_male').stats.attack * 1.5) : base);
     }
   });
   it('多個 Buff 先相加再乘一次；同一個 Buff 重複給也只算一次', () => {
@@ -97,7 +96,7 @@ describe('其他增益與壓制真的有作用', () => {
     expect(player.skills.energy).toBeCloseTo(13);
     player.hp = 1000;
     expect(player.heal(100)).toBeCloseTo(50);
-    expect(strike({ attacker: 'fire_sword_male', theirs: [{ id: 't', stat: 'taken', value: 0.1 }] })).toBe(Math.round(plain('fire_sword_male') * 1.1));
+    expect(strike({ attacker: 'fire_sword_male', theirs: [{ id: 't', stat: 'taken', value: 0.1 }] })).toBe(Math.round(config('fire_sword_male').stats.attack * 1.1));
     let poise;
     strike({ attacker: 'fire_sword_male', def: { multiplier: 1, poise: 20 }, theirs: [{ id: 'p', stat: 'poiseTaken', value: 0.5 }], prepare: (s) => s.events.on('hit', ({ target }) => { poise = target.poise; }) });
     expect(poise).toBeCloseTo(140 - 30);
@@ -130,7 +129,8 @@ describe('關卡資料', () => {
       normal.buffs.forEach((b, i) => { expect(hard.buffs[i].value).toBeGreaterThan(b.value); expect(extreme.buffs[i].value).toBeGreaterThan(hard.buffs[i].value); });
       expect(Math.abs(hard.debuffs[0].value)).toBeGreaterThan(Math.abs(normal.debuffs[0].value));
       expect(Math.abs(extreme.debuffs[0].value)).toBeGreaterThan(Math.abs(hard.debuffs[0].value));
-      expect([normal, hard, extreme].map((e) => e.debuffs.length)).toEqual([1, 2, 2]);
+      const ward = wardOf(id) ? 1 : 0; // 有武器抗性的關卡多一項
+      expect([normal, hard, extreme].map((e) => e.debuffs.length)).toEqual([1 + ward, 2 + ward, 2 + ward]);
     }
     expect(STRENGTH.hard.match).toBe(0.2);
   });
@@ -156,6 +156,17 @@ describe('關卡資料', () => {
         expect(b.stat, `${id} ${d}：${b.name} 與 ${debuff.name}`).not.toBe(debuff.stat);
         expect(CANCELS[debuff.stat]?.(b) ?? false, `${id} ${d}：${b.name} 被 ${debuff.name} 抵銷`).toBe(false);
       }
+    }
+  });
+  it('武器抗性不會被增益抵銷：就算元素與戰鬥增益全部對上，被抵擋的武器仍明顯較弱', () => {
+    for (const id of IDS.filter(wardOf)) for (const d of ['normal', 'hard', 'extreme']) {
+      const { element } = parseId(id);
+      const { buffs, debuffs } = stageEffects(id, d);
+      expect(buffs.some((b) => b.weapon === wardOf(id)), id).toBe(false);
+      const sim = new BattleSimulation({ playerConfig: config(`${element}_${wardOf(id)}_male`), enemyConfig: config(id) });
+      new Modifiers(sim.player, [...buffs, ...debuffs]);
+      for (const slot of [undefined, 'skill1', 'ultimate']) expect(sim.player.modifiers.damage({ slot }), `${id} ${d}`).toBeLessThan(0.95);
+      sim.dispose();
     }
   });
   it('同一區相鄰的兩關，戰鬥增益不同', () => {

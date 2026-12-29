@@ -5,7 +5,7 @@ import { createChips } from './meter.js';
 import { SHARDS } from './pictograms.js';
 import { crestIcon } from './skillIcons.js';
 
-/** 左上角：徽記、名稱、元素與狀態。HP 與能量在下方中央的 VitalsBar */
+/** 徽記、名稱、元素與增減益。電腦版在生命值左側，手機版在左上角；HP 與能量在 VitalsBar */
 export class SelfPanel {
   constructor() {
     this.emblem = el('div', { class: 'self-emblem' });
@@ -17,7 +17,7 @@ export class SelfPanel {
     this.escape = el('span', { class: 'self-escape', title: '受擊時按閃避可脫身' }, '脫身');
     this.chips = createChips(STATUS_EFFECTS);
     this.root = el('div', { class: 'self' }, this.emblem,
-      el('div', { class: 'self-main' }, el('div', { class: 'self-row' }, this.name, this.tag), el('div', { class: 'self-state' }, this.element, this.escape, this.chips.root)));
+      el('div', { class: 'self-main' }, el('div', { class: 'self-row' }, this.name, this.tag), el('div', { class: 'self-state' }, this.element, this.escape)), this.chips.root);
   }
 
   bind({ id, character: { config }, label, tag }) {

@@ -51,7 +51,7 @@ function createTuner({ area, width, speed }) {
     if (cache.has(def)) return cache.get(def);
     const grow = (o, ...keys) => ({ ...o, ...Object.fromEntries(keys.filter((k) => o[k]).map((k) => [k, o[k] * area])) });
     const tuned = {
-      ...(def.kind === HIT_KIND.PROJECTILE ? def : grow(def, 'radius', 'range')), boosted: true,
+      ...(def.kind === HIT_KIND.PROJECTILE ? def : { ...grow(def, 'radius', 'range'), ai: [def.ai[0], def.ai[1] * area] }), boosted: true, // 範圍變大，AI 也知道可以從更遠的地方放
       ...(def.strike && { strike: grow(def.strike, 'radius', 'growth') }),
       ...(def.zone && { zone: grow(def.zone, 'radius') }),
       ...(def.projectile && { projectile: { ...def.projectile, halfWidth: def.projectile.halfWidth * width, speed: def.projectile.speed * speed } }),

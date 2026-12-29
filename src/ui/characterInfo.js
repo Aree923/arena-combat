@@ -23,11 +23,12 @@ export function stars(records) {
 }
 
 /** 清單中的一名角色 */
-export function characterCard(id, { onSelect }) {
+/** note：附加在武器後面的短註記，例如試煉的武器抗性 */
+export function characterCard(id, { onSelect, note = null }) {
   const { element, weaponName } = describe(id);
   const status = el('span', { class: 'card-status' });
   const marks = el('span', { class: 'card-marks' });
-  const root = el('button', { type: 'button', class: 'card', 'data-id': id, onclick: () => onSelect(id) }, crest(id), el('span', { class: 'card-name' }, nameOf(id)), el('span', { class: 'card-weapon' }, weaponName), status, marks);
+  const root = el('button', { type: 'button', class: 'card', 'data-id': id, onclick: () => onSelect(id) }, crest(id), el('span', { class: 'card-name' }, nameOf(id)), el('span', { class: 'card-weapon' }, weaponName, ...(note ? [el('em', { class: 'card-note' }, note)] : [])), status, marks);
   root.dataset.element = element;
   return {
     id, root,

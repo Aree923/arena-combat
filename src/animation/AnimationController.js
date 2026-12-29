@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { POISE } from '../config/balanceConfig.js';
 import { COMBAT_STATE as C } from '../combat/CombatState.js';
 import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
 
+const DAZE = { from: 0.22, to: 0.8 }; // 失衡動畫中，暈眩重複的那一段
 const LOOPING = new Set(['idle', 'walk', 'run']);
 const RUN_THRESHOLD = 3.6;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -51,12 +53,20 @@ export class AnimationController {
       case C.HIT:
         return { name: `hit_${this.character.reaction}`, time: state.time, fade: 45 };
       case C.STUNNED:
-        return { name: 'stunned', time: state.time, fade: 30 };
+        return { name: 'stunned', time: this.#dazed(state.time), fade: 30 };
       case C.DEFEATED:
         return { name: 'defeated', time: state.time, fade: 20 };
       default:
         return this.#selectGrounded(Math.hypot(velocity.x, velocity.z));
     }
+  }
+
+  /** 失衡比動畫長（Boss）時，中間的暈眩重複播放，最後才站穩 */
+  #dazed(time) {
+    const extra = this.character.poiseRule.staggerDuration - POISE.staggerDuration;
+    if (extra <= 0 || time < DAZE.from) return time;
+    if (time > DAZE.to + extra) return time - extra;
+    return DAZE.from + ((time - DAZE.from) % (DAZE.to - DAZE.from));
   }
 
   #selectGrounded(speed) {

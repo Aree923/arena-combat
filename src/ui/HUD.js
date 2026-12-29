@@ -140,7 +140,7 @@ export class HUD {
     this.#layout = {
       width: window.innerWidth, height: window.innerHeight, vitals: rect(this.vitals.root),
       bounds: { l: l + 8, t: t + 8, r: r - 8, b: b - 60 },
-      obstacles: [this.self.root, this.vitals.root, this.status, this.menuButton, ...Object.values(this.actions.items).map((i) => i.root), this.touch.base].map(rect).filter((o) => o.r > o.l),
+      obstacles: [this.self.root, this.self.chips.root, this.vitals.root, this.status, this.menuButton, ...Object.values(this.actions.items).map((i) => i.root), this.touch.base].map(rect).filter((o) => o.r > o.l),
     };
     return this.#layout;
   }

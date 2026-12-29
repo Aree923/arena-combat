@@ -20,8 +20,9 @@ export class ThreatSensor {
   }
 
   #reach(def) {
-    if (def.kind === HIT_KIND.AREA) return def.radius + (def.lunge ?? 0) + 0.8;
-    return def.range + (def.lunge ?? 0) + (def.dash ?? 0) + 0.4;
+    const chase = def.slot || def.heavy ? 0 : this.target.weapon.pursuit ?? 0;
+    if (def.kind === HIT_KIND.AREA) return def.radius + (def.lunge ?? 0) + chase + 0.8;
+    return def.range + (def.lunge ?? 0) + (def.dash ?? 0) + chase + 0.4;
   }
 
   /** @returns {boolean} 本步是否應該閃避 */

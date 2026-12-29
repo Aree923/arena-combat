@@ -48,8 +48,9 @@
   background: linear-gradient(100deg, color-mix(in srgb, var(--el) 20%, var(--panel-solid)), var(--panel-solid) 70%); box-shadow: inset 0 0 0 1px var(--line);
 }
 .card .crest { grid-row: 1 / 3; width: 40px; height: 40px; }
+.card-note { padding: 1px 6px; font-size: 0.85em; font-style: normal; white-space: nowrap; color: #ffb3ac; box-shadow: inset 0 0 0 1px rgb(255 141 132 / 0.6); }
 .card-name { font-size: 14px; font-weight: 700; line-height: 1.3; }
-.card-weapon { font-size: 12px; color: var(--dim); }
+.card-weapon { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: 12px; color: var(--dim); }
 .card-status { grid-column: 1 / 2; font-size: 11px; white-space: nowrap; color: var(--dim); }
 .card-marks { justify-self: end; }
 .card[data-status='locked'] .crest { opacity: 0.45; }

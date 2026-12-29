@@ -5,7 +5,7 @@ export const WIND_CHARACTERS = {
   wind_sword_male: entry('wind_sword_male', 'kyle', 1, '嵐刃・凱爾', {
     personality: '跑得比風快，道歉也比誰都快的熱血青年。', description: '銀綠髮、長圍巾、輕型戰鬥服。', role: '追擊連段', difficulty: '簡單',
     playstyle: '用嵐牙突進穿過對手，風刃會在他轉身時引爆；連續命中三次就會加速，追著打最強。',
-    stats: { maxHp: 4400, attack: 81.6, moveSpeed: 5.4 },
+    stats: { maxHp: 4750, attack: 75, moveSpeed: 5.4 },
     combo: melee('kyle', 'sword', [['attack1', 0.6, 0.14, 0.1, 0.26, 2.3, 130], ['attack2', 0.62, 0.12, 0.1, 0.26, 2.3, 130], ['lunge', 0.66, 0.15, 0.1, 0.27, 2.7, 60, { lunge: 1.3 }], ['attack1', 0.38, 0.16, 0.24, 0.28, 2.4, 260, { multiHit: { count: 2, interval: 0.12 }, energyGain: 3, poise: 10 }], ['attack3', 1.2, 0.28, 0.1, 0.46, 2.7, 70]]),
     dodge: { name: '嵐步', distance: 5.6, duration: 0.42, invulnerableTo: 0.3, cooldown: 0.86 },
     passive: { id: 'kyle_chase', name: '追風', description: '連續命中三次後加速 3.5 秒，加速期間傷害提高 10%。' },
@@ -14,7 +14,7 @@ export const WIND_CHARACTERS = {
   wind_bow_male: entry('wind_bow_male', 'ivan', 2, '蒼羽・艾文', {
     personality: '講話慢條斯理，從不在風停之前鬆弦。', description: '淺綠髮、羽毛披肩、輕盈長衣。', role: '定點狙擊', difficulty: '中等',
     playstyle: '站穩腳步就會蓄風，讓終結箭一次放出；先用風阱把人困住，再補上穿嵐箭。',
-    stats: { maxHp: 4610, attack: 89.6 },
+    stats: { maxHp: 3780, attack: 112.2 },
     combo: volley('ivan', 'bow', [[0.34, 0.32, 0.05, 0.3, 30, 20], [0.34, 0.28, 0.05, 0.3, 30, 20], [0.4, 0.3, 0.05, 0.32, 32, 21], [0.92, 0.54, 0.06, 0.5, 38, 25, { projectile: { pierce: true } }]]),
     dodge: { name: '乘羽', distance: 5.2, duration: 0.48, invulnerableTo: 0.34, cooldown: 1.02 },
     passive: { id: 'ivan_still', name: '聽風', description: '沒有全速移動時每 0.75 秒蓄風一層（最多四層），終結箭或重攻擊命中時逐層爆發。' },
@@ -23,7 +23,7 @@ export const WIND_CHARACTERS = {
   wind_greatsword_male: entry('wind_greatsword_male', 'rock', 3, '裂風・洛克', {
     personality: '嗓門大，心更大，喜歡站在風口上。', description: '深綠短髮、厚重肩甲、風紋披風。', role: '大範圍壓制', difficulty: '簡單',
     playstyle: '嵐吼把人吸到劍前，接裂風扇；重的攻擊會壓縮風壓，滿了之後終結技再推出一道。',
-    stats: { maxHp: 5300, attack: 90.5, moveSpeed: 4.9 },
+    stats: { maxHp: 5940, attack: 69.6, moveSpeed: 4.9 },
     combo: melee('rock', 'greatsword', [['attack1', 1.75, 0.32, 0.18, 0.42, 3.2, 190], ['attack2', 1.85, 0.3, 0.18, 0.44, 3.2, 190], ['attack1', 2.4, 0.46, 0.2, 0.6, 3.4, 280, { knockback: 12 }]]),
     dodge: { name: '踏風', distance: 4.4, duration: 0.42, invulnerableTo: 0.31, cooldown: 1 },
     passive: { id: 'rock_press', name: '壓風', description: '沉重的攻擊累積風壓；兩層以上時，終結技或重攻擊命中會再推出一道風壓。' },
@@ -32,7 +32,7 @@ export const WIND_CHARACTERS = {
   wind_daggers_male: entry('wind_daggers_male', 'sean', 4, '疾影・席恩', {
     personality: '嫌世界太慢，連話都懶得說完。', description: '青綠髮、短版外套、風之殘影。', role: '近身壓制', difficulty: '困難',
     playstyle: '一直打就越來越痛；逆風換位會重置閃避，用來繞背並維持連影層數。',
-    stats: { maxHp: 3810, attack: 69.9 },
+    stats: { maxHp: 4110, attack: 77.1 },
     combo: melee('sean', 'daggers', [['attack1', 0.5, 0.09, 0.07, 0.17, 1.9, 120], ['dagger2', 0.5, 0.08, 0.07, 0.17, 1.9, 120], ['attack2', 0.52, 0.08, 0.07, 0.17, 1.9, 120], ['lunge', 0.36, 0.1, 0.16, 0.19, 2.1, 70, { multiHit: { count: 2, interval: 0.08 }, energyGain: 3 }], ['dagger4', 0.56, 0.09, 0.07, 0.18, 1.9, 140], ['dagger5', 1.3, 0.16, 0.1, 0.34, 2.2, 90]]),
     dodge: { name: '殘風步', distance: 5, duration: 0.29, invulnerableTo: 0.22, cooldown: 0.72 },
     passive: { id: 'sean_flow', name: '連影', description: '每次命中傷害提高 2.5%，最多八層；2.6 秒沒命中或被擊退就會歸零。' },
@@ -41,7 +41,7 @@ export const WIND_CHARACTERS = {
   wind_pistol_male: entry('wind_pistol_male', 'noah', 5, '浮空・諾亞', {
     personality: '飄飄然的樂天派，覺得走路是浪費時間。', description: '白綠髮、短風衣、浮空裝飾。', role: '移動輸出', difficulty: '中等',
     playstyle: '邊走邊打累積浮能，五次命中放出追蹤彈；被貼近就往後滑翔，順手撒一片彈幕。',
-    stats: { maxHp: 4580, attack: 96.2, moveSpeed: 5.5 },
+    stats: { maxHp: 3760, attack: 102.2, moveSpeed: 5.5 },
     combo: volley('noah', 'pistol', [[0.19, 0.15, 0.05, 0.24, 38, 12, { moveScale: 0.75 }], [0.19, 0.09, 0.05, 0.24, 38, 12, { moveScale: 0.75 }], [0.17, 0.1, 0.1, 0.24, 38, 12, { moveScale: 0.75, waves: { count: 2, interval: 0.07 } }], [0.62, 0.28, 0.05, 0.46, 40, 14]]),
     dodge: { name: '浮步', distance: 5.8, duration: 0.5, invulnerableTo: 0.33, cooldown: 1 },
     passive: { id: 'noah_drift', name: '浮能', description: '移動中以普攻命中累積浮能，滿五層放出三顆追蹤風彈。' },
@@ -50,7 +50,7 @@ export const WIND_CHARACTERS = {
   wind_axe_male: entry('wind_axe_male', 'gray', 6, '天裂・格雷', {
     personality: '像暴風雨前的安靜，開口就是雷雨。', description: '墨綠髮、厚實裝甲、風暴紋路。', role: '破韌控場', difficulty: '簡單',
     playstyle: '每次重擊都把風壓壓進斧刃，第四次會自動洩壓把人彈開；壓風輪的削韌能直接打出失衡。',
-    stats: { maxHp: 4990, attack: 87.9, moveSpeed: 4.8 },
+    stats: { maxHp: 5490, attack: 82.3, moveSpeed: 4.8 },
     combo: melee('gray', 'axe', [['attack2', 1.4, 0.26, 0.14, 0.35, 2.7, 200], ['attack1', 1.45, 0.24, 0.14, 0.35, 2.7, 200], ['slam', 2.2, 0.42, 0.1, 0.56, 3, 0]]),
     dodge: { name: '壓步', distance: 3.9, duration: 0.37, invulnerableTo: 0.29, cooldown: 0.94 },
     passive: { id: 'gray_core', name: '風壓核心', description: '沉重的攻擊命中累積風壓，第四次以自身為中心洩壓，把對手彈開。' },
@@ -59,7 +59,7 @@ export const WIND_CHARACTERS = {
   wind_sword_female: entry('wind_sword_female', 'aria', 37, '風鈴・艾莉亞', {
     personality: '走到哪裡鈴聲就到哪裡，偷襲永遠不成功。', description: '薄荷綠長髮、白色短披風、透明風鈴飾品。', role: '持續貼近', difficulty: '簡單',
     playstyle: '風鈴繞身時主動貼近，鈴斬會自己補刀；連擊不斷，風壓就回得越快，每六下還有共鳴。',
-    stats: { maxHp: 4890, attack: 97 },
+    stats: { maxHp: 5280, attack: 90.7 },
     combo: melee('aria', 'sword', [['attack2', 0.56, 0.14, 0.1, 0.25, 2.3, 140], ['attack1', 0.56, 0.13, 0.1, 0.25, 2.3, 140], ['attack2', 0.34, 0.15, 0.24, 0.27, 2.4, 300, { multiHit: { count: 2, interval: 0.12 }, energyGain: 3, poise: 9 }], ['lunge', 0.66, 0.16, 0.1, 0.28, 2.7, 60], ['attack1', 1.15, 0.26, 0.14, 0.46, 2.6, 300, { knockback: 8 }]]),
     dodge: { name: '鈴舞步', distance: 5, duration: 0.44, invulnerableTo: 0.31, cooldown: 0.88 },
     passive: { id: 'aria_bell', name: '鈴音', description: '連續命中越多次，每擊獲得的風壓越高；每第六次命中引發共鳴，在對手身上再響一擊。' },
@@ -68,7 +68,7 @@ export const WIND_CHARACTERS = {
   wind_bow_female: entry('wind_bow_female', 'fina', 38, '翠羽・菲娜', {
     personality: '有禮貌的貴族千金，私下是賭命的跳傘愛好者。', description: '翡翠綠長髮、羽翼肩飾、白金服裝。', role: '蓄力穿透', difficulty: '中等',
     playstyle: '長按蓄滿再放，會多出四枚追蹤翠羽；被靠近時振翅後躍，拉開距離並加速。',
-    stats: { maxHp: 4490, attack: 91.6 },
+    stats: { maxHp: 3680, attack: 116.8 },
     combo: volley('fina', 'bow', [[0.32, 0.27, 0.05, 0.28, 31, 19], [0.32, 0.24, 0.05, 0.28, 31, 19], [0.17, 0.32, 0.08, 0.32, 29, 14, { waves: { count: 3, interval: 0.02 }, projectile: { spread: [-0.12, 0, 0.12] } }], [0.86, 0.5, 0.06, 0.48, 36, 23]]),
     dodge: { name: '振翅', distance: 5.6, duration: 0.45, invulnerableTo: 0.32, cooldown: 1 },
     passive: { id: 'fina_feathers', name: '蓄風之羽', description: '放開重攻擊時額外射出追蹤翠羽，蓄力越滿越多（一到四枚）。' },
@@ -77,7 +77,7 @@ export const WIND_CHARACTERS = {
   wind_greatsword_female: entry('wind_greatsword_female', 'vera', 39, '風暴・薇拉', {
     personality: '嚴謹的軍人，唯一的嗜好是收集緞帶。', description: '青綠短髮、白銀重甲、飄動長緞帶。', role: '強化續航', difficulty: '中等',
     playstyle: '終結技開啟風暴強化，再用重攻擊延長它；強化期間移動更快、削韌更強，一口氣壓上去。',
-    stats: { maxHp: 5040, attack: 83, moveSpeed: 5 },
+    stats: { maxHp: 5640, attack: 74, moveSpeed: 5 },
     combo: melee('vera', 'greatsword', [['attack2', 1.55, 0.28, 0.16, 0.38, 3.1, 180], ['attack1', 1.0, 0.28, 0.34, 0.4, 3.1, 280, { multiHit: { count: 2, interval: 0.17 }, energyGain: 3, poise: 22, knockback: 1.4 }], ['attack3', 2.5, 0.44, 0.12, 0.58, 3.3, 80]]),
     dodge: { name: '緞帶步', distance: 4.5, duration: 0.4, invulnerableTo: 0.3, cooldown: 0.98 },
     passive: { id: 'vera_storm', name: '風暴續航', description: '終結技或重攻擊命中後進入風暴強化五秒（重攻擊多三秒）：移動加快、普攻增傷 15%、削韌提高 15%。' },
@@ -86,7 +86,7 @@ export const WIND_CHARACTERS = {
   wind_pistol_female: entry('wind_pistol_female', 'nova', 41, '浮羽・諾薇', {
     personality: '反應慢半拍的天文迷，抬頭看天比看路多。', description: '白綠髮、輕盈科技服、漂浮羽飾。', role: '空中壓制', difficulty: '中等',
     playstyle: '腳步不要停，移動時傷害更高；浮空掃射預判對手去路，羽落步撤退時留下延遲爆開的浮羽。',
-    stats: { maxHp: 3800, attack: 77.5, moveSpeed: 5.4 },
+    stats: { maxHp: 3120, attack: 95.1, moveSpeed: 5.4 },
     combo: volley('nova', 'pistol', [[0.12, 0.15, 0.1, 0.24, 40, 12, { moveScale: 0.8, waves: { count: 2, interval: 0.06 } }], [0.12, 0.1, 0.1, 0.24, 40, 12, { moveScale: 0.8, waves: { count: 2, interval: 0.06 } }], [0.12, 0.1, 0.15, 0.25, 40, 12, { moveScale: 0.8, waves: { count: 3, interval: 0.055 } }], [0.6, 0.27, 0.05, 0.45, 42, 14, { projectile: { pierce: true } }]]),
     dodge: { name: '羽落', distance: 5.5, duration: 0.42, invulnerableTo: 0.3, cooldown: 0.96 },
     passive: { id: 'nova_light', name: '輕羽', description: '移動時傷害提高 12%；移動中以普攻命中額外獲得風壓。' },
@@ -95,7 +95,7 @@ export const WIND_CHARACTERS = {
   wind_axe_female: entry('wind_axe_female', 'rena', 42, '颶風・蕾娜', {
     personality: '海盜頭子出身，說一不二，笑聲比風還大。', description: '深綠長髮、黑金重裝、風暴肩飾。', role: '聚集重擊', difficulty: '簡單',
     playstyle: '牽引旋風拖住腳步，重攻擊和終結技再疊上小旋風，讓對手離不開你的斧頭範圍。',
-    stats: { maxHp: 4770, attack: 83.3 },
+    stats: { maxHp: 5250, attack: 84.8 },
     combo: melee('rena', 'axe', [['attack1', 1.3, 0.23, 0.14, 0.34, 2.7, 210], ['attack2', 1.35, 0.21, 0.14, 0.34, 2.7, 210], ['attack1', 0.95, 0.3, 0.32, 0.44, 2.8, 320, { reaction: 'heavy', knockback: 1.2, poise: 24, multiHit: { count: 2, interval: 0.17 } }]]),
     dodge: { name: '颶風步', distance: 4.3, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.92 },
     passive: { id: 'rena_eye', name: '風眼', description: '重攻擊與終結技命中時，在對手腳下留下一道短暫牽引的小旋風。' },

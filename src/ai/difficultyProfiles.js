@@ -21,6 +21,8 @@
  * counterChance    受擊後立刻反擊的機率，否則先拉開距離
  * retreat          HP 或韌性偏低且脫身未就緒時，後撤的機率
  * pressure         近戰被遠程拉開時，往前閃避並持續逼近的機率
+ * chase            追擊遠程時，主動用閃避拉近距離的機率（每 0.4 秒考慮一次）
+ * spacing          遠程被近戰貼身時，主動閃開的機率（每 0.4 秒考慮一次）
  * keepDistance     走位時想維持的距離；strafeSpeed 為相對全速的比例
  */
 export const DIFFICULTY = Object.freeze({
@@ -31,7 +33,7 @@ export const DIFFICULTY = Object.freeze({
     openingChance: 0, openingReaction: [0.3, 0.5], comboSkillChance: 0,
     skillInterval: 0.9, skillChance: 0.16, savesUltimate: false,
     heavyChance: 0.12, resourceSense: 0,
-    counterChance: 0.3, retreat: 0, pressure: 0.1, keepDistance: 3.4, strafeSpeed: 0.4,
+    counterChance: 0.3, retreat: 0, pressure: 0.1, chase: 0, spacing: 0.05, keepDistance: 3.4, strafeSpeed: 0.4,
   }),
   normal: Object.freeze({
     id: 'normal', name: '普通', summary: '會閃避、脫身與反擊，亂打會吃虧。',
@@ -40,7 +42,7 @@ export const DIFFICULTY = Object.freeze({
     openingChance: 0.35, openingReaction: [0.12, 0.25], comboSkillChance: 0.2,
     skillInterval: 0.45, skillChance: 0.35, savesUltimate: false,
     heavyChance: 0.22, resourceSense: 0.6,
-    counterChance: 0.75, retreat: 0.35, pressure: 0.3, keepDistance: 3.2, strafeSpeed: 0.55,
+    counterChance: 0.75, retreat: 0.35, pressure: 0.3, chase: 0.05, spacing: 0.25, keepDistance: 3.2, strafeSpeed: 0.55,
   }),
   hard: Object.freeze({
     id: 'hard', name: '困難', summary: '專抓出招後的空檔，會用連段接技能，大招留到關鍵時刻。',
@@ -49,7 +51,7 @@ export const DIFFICULTY = Object.freeze({
     openingChance: 0.95, openingReaction: [0.05, 0.12], comboSkillChance: 0.6,
     skillInterval: 0.3, skillChance: 0.6, savesUltimate: true,
     heavyChance: 0.28, resourceSense: 1,
-    counterChance: 0.92, retreat: 0.6, pressure: 0.55, keepDistance: 3.6, strafeSpeed: 0.75,
+    counterChance: 0.92, retreat: 0.6, pressure: 0.6, chase: 0.2, spacing: 0.5, keepDistance: 3.6, strafeSpeed: 0.75,
   }),
 });
 

@@ -41,7 +41,7 @@
 .self-element i { width: 11px; height: 13px; }
 .self-escape { padding: 1px 5px; font-size: 10px; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); opacity: 0.5; }
 .self-escape.ready { color: #b9f4ff; opacity: 1; box-shadow: inset 0 0 0 1px #7fe3f5; }
-.self .chips { margin: 0; font-size: 10px; }
+.self .chips { position: absolute; left: 0; top: calc(100% + 4px); width: max-content; max-width: 34vw; margin: 0; font-size: 10px; }
 .self.dead { --el: #aab3c2; opacity: 0.6; }
 
 /* 玩家生命值：下方中央的細長條。寬度會讓開右下角的按鈕 */
@@ -125,7 +125,7 @@
 .briefing i { width: 18px; height: 18px; } .briefing b { color: var(--mark); font-variant-numeric: tabular-nums; }
 .briefing .debuff { --mark: #ff8d84; } .briefing .boss { --mark: var(--warn); }
 @keyframes briefing-in { from { opacity: 0; transform: translateX(-12px); } }
-[data-input='touch'] .briefing { left: calc(12px + var(--safe-l)); top: calc(56px + var(--safe-t)); gap: 3px; font-size: 11px; } [data-input='touch'] .briefing span { padding-block: 2px; } [data-input='touch'] .briefing i { width: 14px; height: 14px; }
+[data-input='touch'] .briefing { left: calc(12px + var(--safe-l)); top: calc(72px + var(--safe-t)); gap: 3px; font-size: 11px; } [data-input='touch'] .briefing span { padding-block: 2px; } [data-input='touch'] .briefing i { width: 14px; height: 14px; }
 .hint { position: absolute; left: calc(18px + var(--safe-l)); bottom: calc(20px + var(--safe-b)); display: flex; gap: 14px; font-size: 13px; text-shadow: 0 0 4px #0b1220, 0 1px 2px #0b1220; }
 .hint span { display: flex; align-items: center; gap: 5px; }
 .number { position: absolute; left: 0; top: 0; font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; -webkit-text-stroke: 5px #0b1220; paint-order: stroke fill; }
@@ -170,6 +170,35 @@
 .act-tip strong { font-size: 15px; } .act-tip em { font-style: normal; font-size: 12px; color: var(--el); }
 /* 暫停時圖標浮在選單上方，滑鼠可移上去看說明（戰鬥中滑鼠被鎖定，移不過去） */
 [data-state='PAUSED'] .action-bar { z-index: 3; }
+[data-state='PAUSED'] :is(.self, .vitals, .plates, .lock, .hint, .briefing) { visibility: hidden; } /* 暫停時只留技能說明，其餘不要透到選單底下 */
+
+/*
+ * —— 電腦版面：集中在畫面中央 ——
+ * 角色與增益、生命值、技能排成一組，固定在下方正中央。位置都由中線往兩側量，
+ * 不貼著螢幕邊緣，所以超寬螢幕或縮小網頁時也不會散開。
+ *   [增益]
+ *   [名稱 徽記]  [生命值]  [普攻 閃避 Q E 大招]
+ */
+:not([data-input='touch']) > .hud { --half: 200px; --gap: 30px; --act: 1; --zoom: 1; --side: calc(var(--half) * var(--zoom) + var(--gap)); }
+@media (min-width: 1600px) and (min-height: 860px) { :not([data-input='touch']) > .hud { --gap: 36px; --act: 1.18; --zoom: 1.2; } }
+@media (max-width: 1290px) { :not([data-input='touch']) > .hud { --half: 170px; --gap: 24px; --act: 0.88; } }
+@media (max-width: 1090px) { :not([data-input='touch']) > .hud { --half: 135px; --gap: 18px; --act: 0.74; } }
+:not([data-input='touch']) > .hud { background: radial-gradient(ellipse 700px 180px at 50% 100%, rgb(9 14 24 / 0.7) 30%, rgb(9 14 24 / 0.4) 65%, transparent) no-repeat; }
+@media (max-width: 920px) { :not([data-input='touch']) > .hud { --half: 112px; --gap: 14px; --act: 0.6; } }
+:not([data-input='touch']) > .hud .vitals { width: calc(var(--half) * 2); bottom: calc(38px + var(--safe-b)); scale: var(--zoom); transform-origin: 50% 100%; }
+:not([data-input='touch']) > .hud .action-bar { right: auto; left: calc(50% + var(--side)); bottom: calc(36px + var(--safe-b)); gap: calc(13px * var(--act)); }
+:not([data-input='touch']) > .hud .act { --size: calc(64px * var(--act)); }
+:not([data-input='touch']) > .hud .act-attack { --size: calc(70px * var(--act)); } :not([data-input='touch']) > .hud .act-dodge { --size: calc(56px * var(--act)); } :not([data-input='touch']) > .hud .act-ultimate { --size: calc(82px * var(--act)); }
+:not([data-input='touch']) > .hud .self { left: auto; top: auto; right: calc(50% + var(--side)); bottom: calc(36px + var(--safe-b)); flex-direction: row-reverse; align-items: center; scale: var(--zoom); transform-origin: 100% 100%; max-width: min(330px, 50vw - var(--side) - 12px); }
+:not([data-input='touch']) > .hud .self-emblem { width: 54px; height: 54px; }
+:not([data-input='touch']) > .hud .self-main { padding: 5px 11px 6px 16px; border-left: 0; border-right: 2px solid var(--el); background: linear-gradient(270deg, var(--panel) 62%, rgb(9 14 24 / 0.28)); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+:not([data-input='touch']) > .hud .self-row { justify-content: flex-end; font-size: 15px; } :not([data-input='touch']) > .hud .self-state { justify-content: flex-end; font-size: 12px; }
+/* 增益與減益獨立一列放在角色上方，往左、往上長，不會推動其他東西 */
+:not([data-input='touch']) > .hud .self .chips { left: auto; right: 0; top: auto; bottom: calc(100% + 8px); max-width: 340px; justify-content: flex-end; flex-wrap: wrap-reverse; gap: 5px; font-size: 13px; }
+:not([data-input='touch']) > .hud .self .chips span { padding: 5px 9px; background: rgb(9 14 24 / 0.82); }
+:not([data-input='touch']) > .hud .hint { left: 50%; bottom: auto; top: calc(16px + var(--safe-t)); translate: -50% 0; white-space: nowrap; }
+:not([data-input='touch']) > .hud .notice { top: calc(84px + var(--safe-t)); } :not([data-input='touch']) > .hud.versus .hint { top: calc(52px + var(--safe-t)); }
+:not([data-input='touch']) > .hud .briefing { left: auto; right: calc(50% + var(--side) + 40px); top: 36vh; }
 
 /* —— 觸控版面 —— */
 [data-input='touch'] .hint, [data-input='touch'] .act-key { display: none; }
@@ -230,11 +259,6 @@
   }
 /* 高度不足時，提示暫時蓋在戰況列上：上方有名牌、下方有生命值，都不能擋 */
 @media (max-height: 400px) { [data-input='touch'] .notice { top: calc(10px + var(--safe-t)); z-index: 2; padding: 4px 16px; font-size: 14px; background: var(--panel-solid); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%); -webkit-text-stroke: 0; } }
-/* 大螢幕：生命值與左上資訊等比放大 */
-@media (min-width: 1600px) and (min-height: 860px) { [data-input='mouse'] .vitals { scale: 1.25; transform-origin: 50% 100%; } [data-input='mouse'] .self { scale: 1.2; transform-origin: 0 0; } }
-/* 較小的電腦視窗：按鈕縮小，把中央讓給生命值 */
+/* 較小的電腦視窗：省去按鍵提示 */
 @media (max-width: 1240px), (max-height: 600px) { [data-input='mouse'] .hint { display: none; } }
-@media (max-width: 1240px) { [data-input='mouse'] .action-bar { scale: 0.86; transform-origin: 100% 100%; } [data-input='mouse'] .vitals { width: min(400px, 100vw - 764px); } }
-@media (max-width: 1100px) { [data-input='mouse'] .action-bar { scale: 0.72; } [data-input='mouse'] .act-key { font-size: 14px; } [data-input='mouse'] .vitals { width: min(360px, 100vw - 654px); bottom: calc(18px + var(--safe-b)); } }
-@media (max-width: 860px) { [data-input='mouse'] .vitals { left: calc(20px + var(--safe-l)); translate: none; width: min(300px, 100vw - 360px); } }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } .vitals.low .vitals-frame::after, .plate.low .meter.hp, .act-ultimate.ready::before { animation: none; } }

@@ -9,10 +9,10 @@ import { parseId } from './stages.js';
  */
 const { easy: _practiceOnly, ...PRACTICE } = DIFFICULTY;
 
-// 困難與極限的躲子彈、逼近機率刻意低於 AI 練習：反應已經很快，三者疊在一起會讓遠程角色毫無勝算
+// 困難與極限會主動衝上去追遠程角色；躲子彈的機率則低於 AI 練習，留給射擊一點效果
 export const BOSS_DIFFICULTY = Object.freeze({
   normal: Object.freeze({ id: 'normal', name: '普通', summary: '會閃避、脫身與反擊，留給你足夠的空檔。', profile: PRACTICE.normal }),
-  hard: Object.freeze({ id: 'hard', name: '困難', summary: '反應更快，專抓出招後的空檔，大招留到你露出破綻。', profile: Object.freeze({ ...PRACTICE.hard, dodgeShotChance: 0.5, pressure: 0.35 }) }),
+  hard: Object.freeze({ id: 'hard', name: '困難', summary: '反應更快，專抓出招後的空檔，大招留到你露出破綻。', profile: Object.freeze({ ...PRACTICE.hard, dodgeShotChance: 0.45, pressure: 0.6, chase: 0.18 }) }),
   extreme: Object.freeze({
     id: 'extreme', name: '極限', summary: '幾乎不停手，能把大招接在連段後面，每個失誤都會付出代價。',
     profile: Object.freeze({
@@ -21,7 +21,7 @@ export const BOSS_DIFFICULTY = Object.freeze({
       dodgeReaction: [0.03, 0.09], dodgeChance: 0.93, dodgeSkillChance: 0.94, escapeChance: 0.98, punishChance: 0.98,
       openingChance: 0.98, openingReaction: [0.03, 0.08], comboSkillChance: 0.85,
       skillInterval: 0.2, skillChance: 0.75, comboUltimate: true, heavyChance: 0.3, counterChance: 0.95, retreat: 0.7,
-      dodgeShotChance: 0.45, pressure: 0.3,
+      dodgeShotChance: 0.45, pressure: 0.6, chase: 0.25, spacing: 0.7,
     }),
   }),
 });

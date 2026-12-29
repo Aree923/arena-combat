@@ -163,7 +163,7 @@ test('電腦對電腦：私人房間 → 選角準備 → 對戰 → 雙方結�
   await expect(b.locator('.hud .self')).toContainText('小乙');
   await expect(b.locator('.hud .plate[data-faction="enemy"]')).toContainText('小甲');
   await Promise.all([record(a), record(b), watchHud(a), watchHud(b)]);
-  expect(await a.evaluate(() => getComputedStyle(document.querySelector('.hud')).backgroundImage)).toBe('none'); // 大廳的暗色背景不能留在戰鬥畫面上
+  expect(await a.evaluate(() => getComputedStyle(document.querySelector('.hud')).backgroundImage)).toMatch(/^radial-gradient\(700px 180px at 50% 100%, (?!.*gradient)/); // 只有下方中央的襯底；大廳的暗色背景不能留在戰鬥畫面上
   await b.screenshot({ path: 'test-results/online-pc.png', timeout: 60_000 });
   await Promise.all([hunt(a), flow(b, 'DEFEAT', FIGHT)]);
   await flow(a, 'VICTORY');

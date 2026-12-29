@@ -1,4 +1,4 @@
-import { ENERGY, POISE } from '../../config/balanceConfig.js';
+import { ENERGY } from '../../config/balanceConfig.js';
 import { BURST_COST, RESOURCE_RULES } from '../../elements/elementDefinitions.js';
 import { el } from '../dom.js';
 import { createMeter, play, setText, wholeHp } from './meter.js';
@@ -60,7 +60,7 @@ export class VitalsBar {
       if (before !== null && hp > before) play(this.meter.root, [{ boxShadow: '0 0 12px 2px #7dffb0' }, { boxShadow: 'none' }], { duration: 420 });
     }
     this.root.classList.toggle('dead', !isAlive);
-    this.poise.set(Math.round((character.poise / POISE.max) * 50) / 50);
+    this.poise.set(Math.round((character.poise / character.poiseRule.max) * 50) / 50);
     this.resource.set(Math.round(resource.ratio * 100) / 100);
     this.resource.root.classList.toggle('full', resource.canSpend(BURST_COST));
     this.energy.set(Math.round((skills.energy / ENERGY.max) * 100) / 100);

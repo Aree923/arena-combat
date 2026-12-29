@@ -107,8 +107,22 @@ test('玩家 HP 在下方中央：左上角不再顯示 HP，延遲扣血會先�
   expect((await bars()).text).toBe(`${await page.evaluate(() => window.__arena.session.simulation.player.hp)} / ${max}`);
 });
 
-for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 720], [1100, 700], [960, 540], [800, 600]]) {
-  test(`電腦視窗 ${w}×${h}：生命值不碰按鈕與左上資訊；角色走到後面時變淡`, async ({ page }) => {
+test('超寬與高解析度螢幕：角色、增益、生命值與技能集中在中央，不會散到四角', async ({ page }) => {
+  await start(page);
+  await alone(page);
+  await page.evaluate(() => { const u = window.__arena.session.simulation.player; setInterval(() => { for (const id of ['resolve', 'haste', 'burn']) u.status.apply(id, u); }, 100); });
+  await expect.poll(() => page.locator('.self .chips > *').filter({ visible: true }).count()).toBeGreaterThanOrEqual(3);
+  for (const [w, h] of [[2560, 1080], [3440, 1440], [2560, 1440], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const spread = await page.evaluate(() => [...document.querySelectorAll('.self, .self .chips > *, .vitals, .act')].map((n) => n.getBoundingClientRect()).filter((b) => b.width).map((b) => ({ side: Math.max(innerWidth / 2 - b.left, b.right - innerWidth / 2), top: b.top / innerHeight })));
+    expect(spread.length).toBeGreaterThanOrEqual(8);
+    expect(Math.max(...spread.map((s) => s.side)), `${w}×${h} 離中線最遠的介面`).toBeLessThan(900);
+    expect(Math.min(...spread.map((s) => s.top)), `${w}×${h} 都在畫面下方`).toBeGreaterThan(0.7);
+  }
+});
+
+for (const [w, h] of [[2560, 1080], [1920, 1080], [1366, 768], [1280, 720], [1100, 700], [960, 540], [800, 600]]) {
+  test(`電腦視窗 ${w}×${h}：生命值不碰按鈕與角色資訊；角色走到後面時變淡`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await start(page);
     await alone(page);

@@ -1,6 +1,6 @@
 import { ELEMENTS } from '../elements/elementDefinitions.js';
 import { WEAPONS } from '../weapons/weaponDefinitions.js';
-import { getStage, parseId } from './stages.js';
+import { REGIONS, getStage, parseId } from './stages.js';
 
 /**
  * 關卡效果的資料。戰鬥程式只認得 Modifiers 的 stat，不知道是哪一關；要調整數值或新增關卡設定只改這個檔案。
@@ -11,9 +11,9 @@ import { getStage, parseId } from './stages.js';
 
 /** 各難度的強度，單位為比例。所有關卡的預設值都由這裡來 */
 export const STRENGTH = Object.freeze({
-  normal: Object.freeze({ match: 0.15, combat: 0.1, region: 0.08, pressure: 0 }),
-  hard: Object.freeze({ match: 0.2, combat: 0.2, region: 0.15, pressure: 0.05 }),
-  extreme: Object.freeze({ match: 0.3, combat: 0.3, region: 0.25, pressure: 0.1 }),
+  normal: Object.freeze({ match: 0.15, combat: 0.1, region: 0.08, pressure: 0, ward: 0.3 }),
+  hard: Object.freeze({ match: 0.2, combat: 0.2, region: 0.15, pressure: 0.05, ward: 0.5 }),
+  extreme: Object.freeze({ match: 0.3, combat: 0.3, region: 0.25, pressure: 0.1, ward: 0.6 }),
 });
 
 /** 戰鬥增益：六種輪流分配，同一區的相鄰關卡不會相同。value 收到的是 combat 強度 */
@@ -39,6 +39,32 @@ const REGION_DEBUFFS = Object.freeze({
   earth: { icon: 'crack', name: '重壓', text: '受到的削韌', make: (v) => ({ stat: 'poiseTaken', value: v }) },
   physical: { icon: 'charge', name: '肅殺', text: '大招充能速度', instead: { energy: 'normal', ultimate: 'milestone' }, make: (v) => ({ stat: 'energy', value: -v }) },
 });
+/**
+ * 武器抗性：部分關卡會大幅減免某一種武器造成的傷害，要換別種武器才好打。
+ * 每個領域安排六關（第 1、3、5、7、9、11 關），六種武器各一次；各領域的起點錯開。
+ * 不會減免和 Boss 相同的武器，因為那正是該關給予加成的武器。
+ */
+const WARDS = Object.freeze(Object.fromEntries(REGIONS.flatMap(({ stages }, r) => {
+  const weapons = Object.keys(WEAPONS);
+  const order = weapons.map((_, i) => weapons[(i * 5 + r) % weapons.length]);
+  return assign(stages.filter((s) => s.order % 2 === 1), order);
+})));
+
+/** 依序分配；遇到和 Boss 武器相同時往後找第一個可以交換的 */
+function assign(stages, weapons) {
+  const own = (i) => parseId(stages[i].character).weapon;
+  const order = [...weapons];
+  for (let i = 0; i < order.length; i++) {
+    if (order[i] !== own(i)) continue;
+    const j = order.findIndex((w, k) => k !== i && w !== own(i) && order[i] !== own(k));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return stages.map((s, i) => [s.id, order[i]]);
+}
+
+/** 這一關減免哪一種武器的傷害；沒有則為 null */
+export const wardOf = (stageId) => WARDS[stageId] ?? null;
+
 const PRESSURE = { icon: 'crack', name: '威壓', text: '受到的傷害', make: (v) => ({ stat: 'taken', value: v }) };
 
 /**
@@ -58,6 +84,7 @@ export function stageEffects(stageId, difficulty) {
   const regionIndex = Object.keys(REGION_DEBUFFS).indexOf(stage.region);
   const turn = COMBAT_BUFFS[(stage.order - 1 + regionIndex) % COMBAT_BUFFS.length];
   const swap = REGION_DEBUFFS[stage.region].instead?.[turn.key];
+  const ward = wardOf(stageId);
   const combat = swap ? COMBAT_BUFFS.find((b) => b.key === swap) : turn;
   const defaults = {
     buffs: [
@@ -67,6 +94,7 @@ export function stageEffects(stageId, difficulty) {
     ],
     debuffs: [
       effect(stageId, REGION_DEBUFFS[stage.region], 'region', strength.region),
+      ...(ward ? [effect(stageId, { icon: ward, name: `${WEAPONS[ward].name}抗性`, text: `使用${WEAPONS[ward].name}造成的傷害`, make: (v) => ({ stat: 'resisted', weapon: ward, value: -v }) }, 'ward', strength.ward)] : []),
       ...(strength.pressure ? [effect(stageId, PRESSURE, 'pressure', strength.pressure)] : []),
     ],
   };

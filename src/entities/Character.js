@@ -70,6 +70,8 @@ export class Character {
     /** 目前的受擊反應名稱 */
     this.reaction = 'light';
     this.protection = 0;
+    /** 韌性規則；試煉的 Boss 會換成 BOSS_POISE */
+    this.poiseRule = POISE;
     this.poise = POISE.max;
     this.poiseDelay = 0;
     /** 連續被控的時間，以及最近一次脫離後自由活動的時間（見 RESOLVE） */
@@ -80,6 +82,12 @@ export class Character {
 
   get isAlive() {
     return !this.state.is(C.DEFEATED);
+  }
+
+  /** 換成另一套韌性規則，並補滿 */
+  usePoise(rule) {
+    this.poiseRule = rule;
+    this.poise = rule.max;
   }
 
   get dodgeCooldown() {
@@ -165,7 +173,7 @@ export class Character {
       if (this.comboTimer === 0) this.comboIndex = 0;
     }
     this.poiseDelay = Math.max(0, this.poiseDelay - dt);
-    if (this.poiseDelay === 0) this.poise = Math.min(POISE.max, this.poise + POISE.regenPerSecond * dt);
+    if (this.poiseDelay === 0) this.poise = Math.min(this.poiseRule.max, this.poise + this.poiseRule.regenPerSecond * dt);
   }
 
   #trackControl(dt) {
@@ -223,6 +231,7 @@ export class Character {
     const isDash = this.dashTimer > 0;
     this.dashTimer = 0;
     this.attack = new AttackAction(isDash ? dash : attacks[this.comboIndex], this.stats.attackSpeed);
+    if (!isDash) this.attack.pursuit = this.weapon.pursuit ?? 0;
     // 衝刺攻擊視為連段的第一段
     this.comboIndex = isDash ? 1 : (this.comboIndex + 1) % attacks.length;
     this.comboTimer = comboWindow;
@@ -279,8 +288,8 @@ export class Character {
       this.protection = HIT_REACTIONS[this.reaction].protection;
       state.change(C.IDLE);
       if (this.controlTime >= RESOLVE.limit) this.#resolve();
-    } else if (state.is(C.STUNNED) && state.time >= POISE.staggerDuration) {
-      this.protection = POISE.protection;
+    } else if (state.is(C.STUNNED) && state.time >= this.poiseRule.staggerDuration) {
+      this.protection = this.poiseRule.protection;
       state.change(C.IDLE);
       if (this.controlTime >= RESOLVE.limit) this.#resolve();
     }
@@ -334,7 +343,7 @@ export class Character {
       const { lunge, windup, active, dash = 0 } = this.attack.def;
       const { phase } = this.attack;
       let speed = 0;
-      if (phase === ATTACK_PHASE.WINDUP) speed = (lunge / windup) * this.attack.speed;
+      if (phase === ATTACK_PHASE.WINDUP) speed = (lunge / windup) * this.attack.speed + this.attack.surge;
       else if (phase === ATTACK_PHASE.ACTIVE) speed = (dash / active) * this.attack.speed;
       const forward = this.forward;
       velocity.x = forward.x * speed;
@@ -384,7 +393,7 @@ export class Character {
     }
     // 普通射擊打不斷正在出的招，但韌性照扣，扣光一樣失衡
     if (reaction === 'flinch' && this.attack && this.hp > 0 && this.poise > poise) {
-      this.poiseDelay = POISE.regenDelay;
+      this.poiseDelay = this.poiseRule.regenDelay;
       this.poise -= poise;
       return false;
     }
@@ -401,16 +410,16 @@ export class Character {
     }
     if (this.state.is(C.STUNNED)) {
       // 硬直中不再累計削韌，也不會被輕攻擊提早解除；只有擊退能結束硬直
-      if (reaction === 'knockback') this.state.change(C.HIT);
+      if (reaction === 'knockback' && !this.poiseRule.steadfast) this.state.change(C.HIT);
       return false;
     }
-    this.poiseDelay = POISE.regenDelay;
+    this.poiseDelay = this.poiseRule.regenDelay;
     this.poise = Math.max(0, this.poise - poise);
     if (this.poise > 0) {
       this.state.change(C.HIT);
       return false;
     }
-    this.poise = POISE.max;
+    this.poise = this.poiseRule.max;
     this.state.change(C.STUNNED);
     return true;
   }

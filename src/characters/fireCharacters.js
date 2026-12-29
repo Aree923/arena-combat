@@ -11,7 +11,7 @@ export const FIRE_CHARACTERS = {
     description: '橘紅髮、火鳥羽飾、紅金長衣。',
     role: '蓄力範圍輸出', difficulty: '中等',
     playstyle: '用箭雨封住去路，再以蓄滿的重攻擊引爆；閃避後的第一箭必定爆炸，火鳥去回各打一次。',
-    stats: { maxHp: 4210, attack: 76.2 },
+    stats: { maxHp: 3450, attack: 97.4 },
     // 節奏：沉、沉、三箭齊射、爆頭一箭
     combo: [
       arrow({ id: 'thorne_1', multiplier: 0.32, windup: 0.32, active: 0.05, recovery: 0.3, projectile: { speed: 31, range: 20 } }),
@@ -31,7 +31,7 @@ export const FIRE_CHARACTERS = {
     description: '深紅髮、熔岩紋重甲、橘色發光裂紋。',
     role: '重擊佔地', difficulty: '簡單',
     playstyle: '一路把地面變成熔岩，逼對手換位；累積三層熔核後打完整套連段，核心迸裂能直接打出失衡。',
-    stats: { maxHp: 4850, attack: 77, moveSpeed: 4.7 },
+    stats: { maxHp: 5430, attack: 60.8, moveSpeed: 4.7 },
     // 節奏：沉重的反掃、下劈、砸出熔池
     combo: [
       slash({ id: 'delo_1', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 1.72, windup: 0.36, active: 0.18, recovery: 0.44, chainAfter: 0.12, range: 3.1, arc: deg(170), reaction: 'heavy', knockback: 3, poise: 38, lunge: 1 }),
@@ -50,7 +50,7 @@ export const FIRE_CHARACTERS = {
     description: '黑紅髮、暗色短衣、橘色火焰紋路。',
     role: '疊層引爆', difficulty: '困難',
     playstyle: '用快刀把燼痕疊到五層，再以引燼一次炸開；留影能換到背後，原地的殘影會替你收尾。',
-    stats: { maxHp: 3630, attack: 62.3 },
+    stats: { maxHp: 3920, attack: 67.3 },
     // 節奏：快、快、雙連刺、反手、交叉穿心
     combo: [
       slash({ id: 'calo_1', animation: 'dagger2', swing: LEFT_TO_RIGHT, multiplier: 0.55, windup: 0.1, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(120), knockback: 1.4, poise: 9 }),
@@ -71,7 +71,7 @@ export const FIRE_CHARACTERS = {
     description: '金橘髮、白金外套、太陽圖騰。',
     role: '熱能壓制', difficulty: '中等',
     playstyle: '貼近持續開火，把熱能撐在六成以上就會過熱增傷；跑動會散熱，要在走位和火力之間取捨。',
-    stats: { maxHp: 4000, attack: 74.7, moveSpeed: 5.4 },
+    stats: { maxHp: 3280, attack: 100, moveSpeed: 5.4 },
     // 節奏：雙點、雙點、貫穿重彈
     combo: [
       bullet({ id: 'rein_1', multiplier: 0.2, windup: 0.16, active: 0.05, recovery: 0.24, projectile: { speed: 38, range: 11 } }),
@@ -91,7 +91,7 @@ export const FIRE_CHARACTERS = {
     description: '暗橘髮、黑金裝甲、火山裂紋。',
     role: '拘束灼燒', difficulty: '簡單',
     playstyle: '用熾鏈把對手拖到面前，以重擊烙印；燃燒和烙印會同時跳動，拉長戰鬥對你有利。',
-    stats: { maxHp: 4950, attack: 88.7, moveSpeed: 4.7 },
+    stats: { maxHp: 5440, attack: 79.5, moveSpeed: 4.7 },
     // 節奏：下劈、橫掃、雙旋重掃
     combo: [
       slash({ id: 'bruk_1', animation: 'attack3', swing: OVERHEAD, multiplier: 1.45, windup: 0.28, active: 0.12, recovery: 0.36, chainAfter: 0.1, range: 2.7, arc: deg(80), height: 2.3, reaction: 'heavy', knockback: 2, poise: 32, lunge: 0.9 }),
@@ -110,7 +110,7 @@ export const FIRE_CHARACTERS = {
     description: '赤紅長髮、黑金短披風、火焰髮飾。',
     role: '突刺連擊', difficulty: '中等',
     playstyle: '先用焰紋強化，再以刺擊快速打完五次普攻；熱能達四成時，整套連段會多一道火柱收尾。',
-    stats: { maxHp: 3790, attack: 69 },
+    stats: { maxHp: 4090, attack: 64.9 },
     // 節奏：刺、刺、回斬、三連刺、上挑劈落
     combo: [
       slash({ id: 'aina_1', animation: 'lunge', swing: THRUST, multiplier: 0.54, windup: 0.15, active: 0.09, recovery: 0.26, chainAfter: 0.05, range: 2.6, arc: deg(56), knockback: 1.2, poise: 12, lunge: 0.9 }),
@@ -131,7 +131,7 @@ export const FIRE_CHARACTERS = {
     description: '橘紅長髮、紅金羽衣、鳳凰頭飾。',
     role: '追蹤續戰', difficulty: '簡單',
     playstyle: '火羽會自己找人，專心走位就好；被貼近時用浴火彈開並回復，瀕死時還能重生一次。',
-    stats: { maxHp: 3860, attack: 66.3 },
+    stats: { maxHp: 3170, attack: 93.2 },
     // 節奏：雙羽、雙羽、追羽、鳳鳴一箭
     combo: [
       arrow({ id: 'phil_1', multiplier: 0.18, windup: 0.24, active: 0.12, recovery: 0.28, energyGain: 3, waves: { count: 2, interval: 0.09 }, projectile: { speed: 26, range: 17 } }),
@@ -151,7 +151,7 @@ export const FIRE_CHARACTERS = {
     description: '橘金短髮、紅黑重甲、太陽紋路。',
     role: '近身壓迫', difficulty: '中等',
     playstyle: '重擊命中或閃避成功會點亮日輪，貼著對手就能持續灼傷；躍斬與火浪負責追人和削韌。',
-    stats: { maxHp: 4250, attack: 61.6, moveSpeed: 4.9 },
+    stats: { maxHp: 4760, attack: 54.9, moveSpeed: 4.9 },
     // 節奏：橫掃、雙旋斬、躍劈
     combo: [
       slash({ id: 'vayne_1', animation: 'attack1', multiplier: 1.6, windup: 0.3, active: 0.16, recovery: 0.4, chainAfter: 0.12, range: 3, arc: deg(170), reaction: 'heavy', knockback: 3, poise: 36, lunge: 1 }),
@@ -170,7 +170,7 @@ export const FIRE_CHARACTERS = {
     description: '橘紅短髮、黑紅服裝、火焰緞帶。',
     role: '節奏連舞', difficulty: '中等',
     playstyle: '一直打、一直命中就會越跳越快；旋舞纏住對手，殘焰會踩著拍子補上下一擊。',
-    stats: { maxHp: 3550, attack: 59.8 },
+    stats: { maxHp: 3830, attack: 65.1 },
     // 節奏：一、二、旋身雙擊、三、四、謝幕
     combo: [
       slash({ id: 'lina_1', animation: 'attack1', multiplier: 0.52, windup: 0.1, active: 0.07, recovery: 0.19, chainAfter: 0.03, range: 1.9, arc: deg(130), knockback: 1.2, poise: 9 }),
@@ -192,7 +192,7 @@ export const FIRE_CHARACTERS = {
     description: '金橘長髮、白金科技服、太陽核心飾品。',
     role: '遠程持續輸出', difficulty: '簡單',
     playstyle: '開著浮游光核保持距離，連續命中會逐層校準；彈幕逼人走位，光柱則一道比一道大。',
-    stats: { maxHp: 4130, attack: 86.9 },
+    stats: { maxHp: 3390, attack: 116.6 },
     // 節奏：四連速射、貫穿光束
     combo: [
       ...[1, 2, 3, 4].map((n) => bullet({ id: `evi_${n}`, multiplier: 0.18, windup: n === 1 ? 0.16 : 0.08, active: 0.05, recovery: 0.24, knockback: 0.8, poise: 7, energyGain: 4, projectile: { speed: 42, range: 13 } })),
@@ -210,7 +210,7 @@ export const FIRE_CHARACTERS = {
     description: '暗紅長髮、黑金重裝、熔岩晶體。',
     role: '蓄晶爆發', difficulty: '中等',
     playstyle: '用重攻擊採集熔晶，存滿三顆再放地裂，一路連炸；熔晶雷可以預先丟在對手的退路上。',
-    stats: { maxHp: 4460, attack: 79.2 },
+    stats: { maxHp: 4910, attack: 74.8 },
     // 節奏：橫掃、反掃、下劈、砸地
     combo: [
       slash({ id: 'rika_1', animation: 'attack2', swing: LEFT_TO_RIGHT, multiplier: 1.2, windup: 0.22, active: 0.13, recovery: 0.33, chainAfter: 0.08, range: 2.6, arc: deg(190), reaction: 'heavy', knockback: 2, poise: 25, lunge: 0.8 }),

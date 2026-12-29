@@ -48,10 +48,22 @@ export const POISE = Object.freeze({
 });
 
 /**
+ * Boss 的韌性（只有試煉）：要累積很久才會破，但一次失衡很長，是集中輸出的時機。
+ * steadfast：失衡期間不會因為被擊飛而提早恢復。
+ */
+export const BOSS_POISE = Object.freeze({ ...POISE, max: 420, regenDelay: 4, regenPerSecond: 10, staggerDuration: 4, steadfast: true });
+
+/** 弓與手槍的射程倍率，套用在普攻、重攻擊與技能的投射物（角色資料裡寫的是原始射程） */
+export const RANGED_REACH = Object.freeze({ bow: 0.62, pistol: 0.8 });
+
+/**
  * 不屈：連續被控（受擊、失衡，中間沒有喘息）超過 limit 秒，就在 status 'resolve' 期間不受打斷，照樣受傷。
  * 沒有這條規則時，連射與快速連段可以把對手控到死。玩家與 AI 相同。
  */
 export const RESOLVE = Object.freeze({ limit: 2.4, gap: 0.5 }); // gap：自由活動超過這段時間就重新計算。擊飛本身就附帶保護，不列入
+
+/** 普攻追擊：facing 為面向的容許範圍（餘弦）、reach 為想停在觸及距離的幾成、speed 為最高速度。各武器的上限見 weapon.pursuit */
+export const PURSUIT = Object.freeze({ facing: 0.5, reach: 0.78, speed: 7.5 });
 
 /** 蓄力重攻擊：按住越久，傷害與削韌越高 */
 export const CHARGE = Object.freeze({

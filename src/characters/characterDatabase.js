@@ -28,7 +28,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '爆發連段',
     difficulty: '中等',
     playstyle: '用突襲切入、以五段連擊累積熱能，趁附刃時間打滿連段，再以火焰領域封鎖場地。',
-    stats: { maxHp: 4240, attack: 81 },
+    stats: { maxHp: 4580, attack: 75.6 },
     // 節奏：快、快、雙連刺、橫掃、爆裂下劈
     combo: [
       { id: 'alder_1', animation: 'attack1', swing: SWING.RIGHT_TO_LEFT, multiplier: 0.59, windup: 0.16, active: 0.1, recovery: 0.28, chainAfter: 0.05, range: 2.3, arc: deg(130), reaction: 'light', knockback: 2, poise: 14, lunge: 0.7 },
@@ -53,7 +53,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '遠程爆發',
     difficulty: '中等',
     playstyle: '用連射疊滿三層雷印，再以傳雷箭一次引爆；被貼近時用羽躍後撤，留下雷羽陣阻擋追擊。',
-    stats: { maxHp: 4220, attack: 94 },
+    stats: { maxHp: 3460, attack: 121.9 },
     // 節奏：快、快、雙箭、貫雷
     combo: [
       arrow({ id: 'ethan_1', multiplier: 0.3, windup: 0.26, active: 0.05, recovery: 0.3, projectile: { speed: 30, range: 18 } }),
@@ -76,7 +76,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '站場破韌',
     difficulty: '簡單',
     playstyle: '血量充足時最強：以石柱困住對手，再用帶霸體的突進與大劍重擊把人打到失衡。',
-    stats: { maxHp: 4460, attack: 73, moveSpeed: 4.8 },
+    stats: { maxHp: 5000, attack: 57.1, moveSpeed: 4.8 },
     // 節奏：慢而重，終結技震出三道餘震
     combo: [
       slash({ id: 'dorn_1', animation: 'attack1', multiplier: 1.7, windup: 0.34, active: 0.18, recovery: 0.42, chainAfter: 0.12, range: 3.1, arc: deg(180), reaction: 'heavy', knockback: 3.5, poise: 40, lunge: 1 }),
@@ -98,7 +98,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '高速分身',
     difficulty: '困難',
     playstyle: '先放分身牽制，再瞬移到背後連擊；每次閃避都會讓下一擊多出一道風影，越會閃越強。',
-    stats: { maxHp: 3720, attack: 68.6 },
+    stats: { maxHp: 4020, attack: 70.8 },
     // 節奏：極快，雙刀交錯，最後穿刺
     combo: [
       slash({ id: 'lise_1', animation: 'attack1', multiplier: 0.6, windup: 0.1, active: 0.07, recovery: 0.18, chainAfter: 0.03, range: 1.9, arc: deg(120), knockback: 1.4, poise: 10 }),
@@ -123,7 +123,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '場地控制',
     difficulty: '簡單',
     playstyle: '鋪好水域再開火，水域中的每一發都更痛；囚星泡困住想靠近的對手，暴雨則追著人下。',
-    stats: { maxHp: 4600, attack: 93.4 },
+    stats: { maxHp: 3770, attack: 125.2 },
     // 節奏：三連點射、雙發、水彈
     combo: [
       ...[1, 2, 3].map((n) => bullet({ id: `amy_${n}`, multiplier: 0.19, windup: n === 1 ? 0.17 : 0.09, active: 0.05, recovery: 0.26, knockback: 1, projectile: { speed: 36, range: 11 } })),
@@ -145,7 +145,7 @@ export const CHARACTER_DATABASE = Object.freeze({
     role: '蓄積爆發',
     difficulty: '中等',
     playstyle: '用重攻擊累積戰意，看準時機以戰歌衝擊或終章一次傾瀉；飛斧去回各打一次，逼對手離開。',
-    stats: { maxHp: 4650, attack: 89.1 },
+    stats: { maxHp: 5120, attack: 86.7 },
     // 節奏：橫掃、雙旋斬、反掃、躍劈
     combo: [
       slash({ id: 'leia_1', animation: 'attack1', multiplier: 1.4, windup: 0.23, active: 0.14, recovery: 0.34, chainAfter: 0.1, range: 2.7, arc: deg(200), reaction: 'heavy', knockback: 3, poise: 28, lunge: 0.8 }),

@@ -25,7 +25,7 @@ const THORNE = [
     zone: { place: 'target', radius: 2.9, duration: 3.6, interval: 0.5, damage: 9, height: 0.8 } }),
   fire('ultimate', { id: 'thorne_bird', name: '火鳥凌空', summary: '三隻火鳥去回掠過，落羽不斷追人', pose: 'waves1', sound: sound('hunt_bird', 'fire_cast', 0.7), kind: PROJECTILE, multiplier: 0.7, windup: 0.8, active: 0.9, recovery: 0.45, range: 14, height: 2.4, reaction: 'heavy', knockback: 3, poise: 40, status: 'burn', steerActive: true, ai: [1.5, 12],
     waves: { count: 3, interval: 0.42 }, early: { multiplier: 0.36, reaction: 'light', knockback: 1, poise: 12 },
-    projectile: wave({ style: 'bird', speed: 15, turnRate: 1.8, halfWidth: 1.9, range: 14, pierce: true, returns: true, trail: { skill: 'thorne_trail', spacing: 2.6 } }),
+    projectile: wave({ style: 'bird', speed: 15, turnRate: 1.8, halfWidth: 1.9, range: 11, pierce: true, returns: true, trail: { skill: 'thorne_trail', spacing: 2.6 } }),
     zone: { place: 'target', follow: 4, radius: 8, duration: 2.6, interval: 0.6, height: 0.9, hidden: true, eruption: 'thorne_ember', finale: 'thorne_dive' } }),
   spark('thorne_burst', '爆炎', 'skill1', { delay: 0.12, radius: 2.3, multiplier: 0.85, reaction: 'heavy', knockback: 4, poise: 24 }),
   spark('thorne_pop', '獵焰', 'skill1', { delay: 0.1, radius: 1.5, multiplier: 0.34, poise: 10, reaction: 'flinch', status: null }),
@@ -65,7 +65,7 @@ const CALO = [
 /** 23 日耀・雷恩：貼近開火的槍手。熱能越高越痛，跑動會散熱 */
 const REIN = [
   fire('skill1', { id: 'rein_orb', name: '日耀彈', summary: '耗熱能的光球，命中後炸成日輪', animation: 'pistol1', sound: sound('solar_charge', 'fire_impact', 1.2), kind: PROJECTILE, multiplier: 0.8, windup: 0.34, active: 0.06, recovery: 0.34, range: 15, height: 1.9, reaction: 'light', knockback: 1, poise: 18, cooldown: 7.5, status: 'burn', ai: [2, 9], spend: { max: 60, damage: 0.5 }, blast: 'rein_flare',
-    projectile: wave({ style: 'orb', speed: 15, turnRate: 1.5, halfWidth: 0.65, range: 15 }) }),
+    projectile: wave({ style: 'orb', speed: 15, turnRate: 1.5, halfWidth: 0.65, range: 12 }) }),
   fire('skill2', { id: 'rein_slide', name: '疾陽掃射', summary: '往前滑步連射五發，並重置閃避', animation: 'pistol1', sound: sound('solar_slide', 'shot_pistol', 1), kind: PROJECTILE, multiplier: 0.3, windup: 0.12, active: 0.34, recovery: 0.24, range: 11, height: 1.8, reaction: 'flinch', knockback: 1, poise: 9, cooldown: 10, dash: 4.2, energyGain: 3, refreshDodge: true, steerActive: true, ai: [2.6, 8],
     waves: { count: 5, interval: 0.07 }, projectile: arrow({ style: 'bullet', speed: 34, range: 11, halfWidth: 0.18, spread: [-0.2, 0.1, 0, -0.1, 0.2] }) }),
   fire('ultimate', { id: 'rein_sun', name: '太陽核心', summary: '升起小太陽，連續朝場內對手落下火球', pose: 'waves1', sound: sound('solar_rise', 'fire_cast', 0.6), fx: { zone: 'sun' }, kind: SELF, windup: 0.75, active: 0.12, recovery: 0.45, ai: [0, 11],
@@ -102,7 +102,7 @@ const AINA = [
 /** 56 鳳羽・菲爾：巫女。箭羽會自己找人，瀕死時浴火重生一次 */
 const PHIL = [
   fire('skill1', { id: 'phil_plumes', name: '鳳羽', summary: '三枚會追人的火羽', animation: 'bow1', sound: sound('phoenix_plume', 'fire_impact', 1.4), kind: PROJECTILE, multiplier: 0.46, windup: 0.28, active: 0.34, recovery: 0.32, range: 17, height: 1.9, reaction: 'light', knockback: 1, poise: 12, cooldown: 7.5, steerActive: true, energyGain: 5, ai: [2, 11],
-    waves: { count: 3, interval: 0.14 }, projectile: wave({ style: 'plume', speed: 15, turnRate: 2.8, halfWidth: 0.45, range: 17, spread: [-0.5, 0.5, 0] }) }),
+    waves: { count: 3, interval: 0.14 }, projectile: wave({ style: 'plume', speed: 15, turnRate: 2.8, halfWidth: 0.45, range: 12, spread: [-0.5, 0.5, 0] }) }),
   fire('skill2', { id: 'phil_bath', name: '浴火', summary: '火焰彈開近身對手，並緩緩回復', pose: 'self', sound: sound('phoenix_bath', 'fire_impact', 1), kind: AREA, multiplier: 0.6, windup: 0.24, active: 0.1, recovery: 0.26, radius: 2.8, height: 1.9, reaction: 'knockback', knockback: 12, poise: 20, cooldown: 14, buffs: ['rekindle'], ai: [0, 4.6],
     zone: { radius: 2.6, duration: 3, interval: 0.5, damage: 11, height: 0.9 } }),
   fire('ultimate', { id: 'phil_phoenix', name: '鳳凰降臨', summary: '鳳凰盤旋追人，接連俯衝後化為烈焰', pose: 'waves1', sound: sound('phoenix_cry', 'fire_cast', 0.8), fx: { zone: 'phoenix' }, kind: SELF, windup: 0.75, active: 0.12, recovery: 0.45, ai: [0, 13],

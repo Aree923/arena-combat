@@ -4,6 +4,7 @@
  *
  * 效果是純資料：{ id, stat, value, element?, weapon?, attack?, … }
  *   damage       造成的傷害（element／weapon 不符就完全不生效；attack 為 normal、skill、ultimate）
+ *   resisted     對手對這種武器的抗性：最後獨立相乘，不會被傷害增益抵銷
  *   taken        受到的傷害
  *   energy       大招充能        healing     回復量
  *   moveSpeed    移動速度        dodgeCooldown／skillCooldown   冷卻時間
@@ -12,7 +13,7 @@
  *   milestoneHeal 對手 HP 每減少 every（比例）就回復一次，value 為自己最大 HP 的比例
  * value 是增減的比例，例如 0.2 為 +20%、-0.15 為 -15%。同一種加成先相加再相乘一次；同一個 id 只算一次。
  */
-export const MODIFIER_STATS = Object.freeze(['damage', 'taken', 'energy', 'healing', 'moveSpeed', 'dodgeCooldown', 'skillCooldown', 'poiseTaken', 'evadeDamage', 'milestoneHeal']);
+export const MODIFIER_STATS = Object.freeze(['damage', 'resisted', 'taken', 'energy', 'healing', 'moveSpeed', 'dodgeCooldown', 'skillCooldown', 'poiseTaken', 'evadeDamage', 'milestoneHeal']);
 
 /** 攻擊類型：普攻與重攻擊同屬 normal；持續傷害沒有類型 */
 export const attackType = (def) => (!def ? null : def.slot === 'ultimate' ? 'ultimate' : def.slot ? 'skill' : 'normal');
@@ -66,7 +67,7 @@ export class Modifiers {
     const type = attackType(def);
     let scale = this.#scale('damage', (e) => !e.attack || e.attack === type);
     if (this.#evade > 0) scale += this.#scale('evadeDamage') - 1;
-    return scale;
+    return scale * this.#scale('resisted');
   }
 
   /** 由 CombatSystem 在成功閃避時呼叫 */

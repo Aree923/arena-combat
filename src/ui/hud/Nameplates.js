@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { POISE, STATUS_EFFECTS } from '../../config/balanceConfig.js';
+import { STATUS_EFFECTS } from '../../config/balanceConfig.js';
 import { damp } from '../../core/math.js';
 import { el } from '../dom.js';
 import { createChips, createMeter, play, setText, wholeHp } from './meter.js';
@@ -61,7 +61,7 @@ class Nameplate {
     const { character } = this.entry;
     const { root } = this;
     if (character.hp !== this.#hp) this.#onHp(character);
-    this.poise.set(Math.round((character.poise / POISE.max) * 50) / 50);
+    this.poise.set(Math.round((character.poise / character.poiseRule.max) * 50) / 50);
     this.chips.update(character);
     const { attack } = character;
     const name = this.entry.faction === 'enemy' && attack?.def.slot && attack.elapsed < attack.def.windup ? attack.def.name : '';

@@ -1,4 +1,4 @@
-import { COUNTER, ENERGY } from '../config/balanceConfig.js';
+import { COUNTER, ENERGY, PURSUIT } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
 import { clampToArena, separateCharacters } from '../physics/CollisionManager.js';
@@ -33,6 +33,7 @@ export class CombatSystem {
     for (const attacker of characters) {
       const { attack } = attacker;
       if (!attack) continue;
+      this.#pursue(attacker, attack, characters, dt);
       this.#release(attacker, attack, characters);
       const { kind } = attack.def;
       if (!attack.isHitting || (kind && kind !== HIT_KIND.MELEE && kind !== HIT_KIND.AREA)) continue;
@@ -75,6 +76,27 @@ export class CombatSystem {
         }
       },
     );
+  }
+
+  /**
+   * 普攻追擊：前搖期間對手稍微超出刀鋒，就多往前踏一點補上距離。
+   * 只在面前時生效，而且有上限（weapon.pursuit），往旁邊閃避一樣躲得掉。
+   */
+  #pursue(attacker, attack, characters, dt) {
+    const { def } = attack;
+    const reach = def.range ?? def.radius;
+    attack.surge = 0;
+    const left = (def.windup - attack.elapsed) / attack.speed;
+    if (attack.pursuit <= 0 || left <= 0) return;
+    const target = characters.find((c) => c !== attacker && c.isAlive);
+    if (!target) return;
+    const { x, z } = this.#direction(attacker, target, attacker.position);
+    const { forward } = attacker;
+    if (x * forward.x + z * forward.z < PURSUIT.facing) return;
+    const gap = horizontalDistance(attacker.position, target.position) - reach * PURSUIT.reach - (def.lunge ?? 0) * (1 - attack.elapsed / def.windup);
+    if (gap <= 0) return;
+    attack.surge = Math.min(PURSUIT.speed, Math.min(gap, attack.pursuit) / Math.max(left, dt));
+    attack.pursuit -= attack.surge * dt;
   }
 
   /** 前搖結束時生效；多波技能依間隔繼續放出 */

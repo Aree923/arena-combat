@@ -25,6 +25,9 @@ export class AttackAction {
     this.chargeTime = 0;
     /** 滿蓄力觸發的屬性爆發資料 */
     this.burst = null;
+    /** 普攻追擊：剩餘可以多踏的距離，以及目前多出來的速度（由 CombatSystem 依目標位置決定） */
+    this.pursuit = 0;
+    this.surge = 0;
     /** 施放時消耗資源得到的傷害倍率 */
     this.power = 1;
   }

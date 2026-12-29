@@ -1,4 +1,5 @@
 import { createCharacterConfig } from '../characters/characterFactory.js';
+import { BOSS_POISE } from '../config/balanceConfig.js';
 import { TIME } from '../config/gameConfig.js';
 import { AIController } from '../controllers/AIController.js';
 import { createRng } from '../core/math.js';
@@ -38,6 +39,7 @@ export class StageBattle {
     this.effects = { buffs, debuffs };
     new Modifiers(player, [...buffs, ...debuffs]);
     new Modifiers(enemy, bossEffects(stageId, difficulty));
+    enemy.usePoise(BOSS_POISE);
     boostBossSkills(simulation, difficulty);
     this.stream = attachPlayer(simulation, player, enemy);
     this.ai = new AIController({ character: enemy, target: player, profile: bossProfile(getStage(stageId).character, difficulty), hazards: simulation.combat.hazards, random: createRng(seed) });
