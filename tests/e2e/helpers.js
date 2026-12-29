@@ -23,6 +23,17 @@ export function watchPage(test) {
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('requestfailed', (r) => problems.push(`request: ${r.url()}`));
     page.on('response', (r) => r.status() >= 400 && problems.push(`http ${r.status()}: ${r.url()}`));
+    // 測試機沒有顯示卡：固定用較低的渲染解析度，介面與戰鬥都不變，等待時間才穩定。畫質本身在 touch.spec.js 測
+    await page.addInitScript(() => {
+      const timer = setInterval(() => {
+        const scene = window.__arena?.scene;
+        if (!scene) return;
+        clearInterval(timer);
+        scene.adaptive = false;
+        scene.ratio = 0.6;
+        scene.resize();
+      }, 10);
+    });
     await page.goto('/?debug');
     await page.getByRole('button', { name: 'AI 練習' }).click();
     await expect(page.getByRole('button', { name: '開始對戰' })).toBeVisible();
