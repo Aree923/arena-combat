@@ -144,14 +144,27 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.second.outputs.page_url || steps.first.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
+      # 檔名帶上重跑次數：同一次執行裡若有兩份同名檔案，部署會直接失敗，重跑就永遠不會成功
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-      - id: deployment
+          name: github-pages-${{ github.run_attempt }}
+      - id: first
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      # GitHub 偶爾要等一下才看得到剛上傳的檔案，隔一分鐘再試一次
+      - if: steps.first.outcome == 'failure'
+        run: sleep 60
+      - id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
