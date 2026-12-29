@@ -6,7 +6,7 @@ import { Modifiers, appliesTo, attackType } from '../../src/combat/Modifiers.js'
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { AFTERMATH, BOSS_BOOST, bossEffects, describeBoost } from '../../src/pve/bossSkills.js';
 import { STRENGTH, formatValue, stageEffects } from '../../src/pve/stageEffects.js';
-import { BASE_CHARACTERS, STAGES, grantsCharacter, parseId } from '../../src/pve/stages.js';
+import { BASE_CHARACTERS, REGIONS, STAGES, grantsCharacter, parseId } from '../../src/pve/stages.js';
 import { StageBattle, stageFighters } from '../../src/pve/StageBattle.js';
 import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { effectIcon } from '../../src/ui/effectIcons.js';
@@ -141,6 +141,28 @@ describe('關卡資料', () => {
       const matched = stageEffects(id, 'hard').buffs.slice(0, 2).map((e) => BASE_CHARACTERS.filter((c) => appliesTo(e, parseId(c))).length);
       expect(matched, id).toEqual([1, 1]);
     }
+  });
+  it('增益與壓制不互相抵銷：同一項不會一加一減，也不會一邊鼓勵某種打法、一邊又限制它', () => {
+    // 壓制的項目 → 會被它抵銷的增益
+    const CANCELS = {
+      energy: (b) => b.stat === 'energy' || b.attack === 'ultimate',
+      healing: (b) => b.stat === 'healing' || b.stat === 'milestoneHeal',
+      dodgeCooldown: (b) => b.stat === 'dodgeCooldown' || b.stat === 'evadeDamage',
+      skillCooldown: (b) => b.stat === 'skillCooldown' || b.attack === 'skill',
+    };
+    for (const id of IDS) for (const d of ['normal', 'hard', 'extreme']) {
+      const { buffs, debuffs } = stageEffects(id, d);
+      for (const debuff of debuffs) for (const b of buffs) {
+        expect(b.stat, `${id} ${d}：${b.name} 與 ${debuff.name}`).not.toBe(debuff.stat);
+        expect(CANCELS[debuff.stat]?.(b) ?? false, `${id} ${d}：${b.name} 被 ${debuff.name} 抵銷`).toBe(false);
+      }
+    }
+  });
+  it('同一區相鄰的兩關，戰鬥增益不同', () => {
+    for (const { stages } of REGIONS) stages.slice(1).forEach((s, i) => {
+      const [a, b] = [stages[i].id, s.id].map((id) => stageEffects(id, 'hard').buffs[2].name);
+      expect(a, `${stages[i].id} 與 ${s.id}`).not.toBe(b);
+    });
   });
   it('打贏困難或極限才會取得角色', () => expect(['normal', 'hard', 'extreme'].map(grantsCharacter)).toEqual([false, true, true]));
 });

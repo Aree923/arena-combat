@@ -26,14 +26,18 @@ const COMBAT_BUFFS = [
   { key: 'milestone', icon: 'heart', name: '戰意回流', text: 'Boss 每損失四分之一 HP，回復自己的 HP', make: (v) => ({ stat: 'milestoneHeal', every: 0.25, value: v / 3 }) },
 ];
 
-/** 區域環境：每個領域都有自己的壓制方式 */
+/**
+ * 區域環境：每個領域都有自己的壓制方式。
+ * instead：會和這個壓制互相抵銷的戰鬥增益，換成哪一種（例如一邊加快大招充能、一邊又減慢，等於沒有）。
+ * 新增壓制或增益時要一起檢查；tests/pve/effects.test.js 會逐關確認沒有衝突。
+ */
 const REGION_DEBUFFS = Object.freeze({
   wind: { icon: 'slow', name: '逆風', text: '移動速度', make: (v) => ({ stat: 'moveSpeed', value: -v * 0.8 }) },
-  thunder: { icon: 'dash', name: '靜電', text: '閃避冷卻時間', make: (v) => ({ stat: 'dodgeCooldown', value: v }) },
-  water: { icon: 'clock', name: '潮壓', text: '技能冷卻時間', make: (v) => ({ stat: 'skillCooldown', value: v }) },
-  fire: { icon: 'heart', name: '灼熱', text: 'HP 回復量', make: (v) => ({ stat: 'healing', value: -v * 2 }) },
+  thunder: { icon: 'dash', name: '靜電', text: '閃避冷卻時間', instead: { evade: 'skill' }, make: (v) => ({ stat: 'dodgeCooldown', value: v }) },
+  water: { icon: 'clock', name: '潮壓', text: '技能冷卻時間', instead: { skill: 'evade' }, make: (v) => ({ stat: 'skillCooldown', value: v }) },
+  fire: { icon: 'heart', name: '灼熱', text: 'HP 回復量', instead: { milestone: 'ultimate' }, make: (v) => ({ stat: 'healing', value: -v * 2 }) },
   earth: { icon: 'crack', name: '重壓', text: '受到的削韌', make: (v) => ({ stat: 'poiseTaken', value: v }) },
-  physical: { icon: 'charge', name: '肅殺', text: '大招充能速度', make: (v) => ({ stat: 'energy', value: -v }) },
+  physical: { icon: 'charge', name: '肅殺', text: '大招充能速度', instead: { energy: 'normal', ultimate: 'milestone' }, make: (v) => ({ stat: 'energy', value: -v }) },
 });
 const PRESSURE = { icon: 'crack', name: '威壓', text: '受到的傷害', make: (v) => ({ stat: 'taken', value: v }) };
 
@@ -52,7 +56,9 @@ export function stageEffects(stageId, difficulty) {
   if (!stage || !strength) throw new Error(`Unknown stage or difficulty: ${stageId} ${difficulty}`);
   const { element, weapon } = parseId(stage.character);
   const regionIndex = Object.keys(REGION_DEBUFFS).indexOf(stage.region);
-  const combat = COMBAT_BUFFS[(stage.order - 1 + regionIndex) % COMBAT_BUFFS.length];
+  const turn = COMBAT_BUFFS[(stage.order - 1 + regionIndex) % COMBAT_BUFFS.length];
+  const swap = REGION_DEBUFFS[stage.region].instead?.[turn.key];
+  const combat = swap ? COMBAT_BUFFS.find((b) => b.key === swap) : turn;
   const defaults = {
     buffs: [
       effect(stageId, { icon: element, name: `${ELEMENTS[element].name}之共振`, text: `${ELEMENTS[element].name}元素角色的傷害`, make: (value) => ({ stat: 'damage', element, value }) }, 'element', strength.match),
