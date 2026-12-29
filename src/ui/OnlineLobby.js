@@ -1,3 +1,4 @@
+import { fullscreenButton, qualityChoice } from './DisplayOptions.js';
 import { CODE_LENGTH, NAME_LIMIT } from '../net/protocol.js';
 import { VOLUME, slider } from './ProfileScreen.js';
 import { button, el } from './dom.js';
@@ -90,11 +91,11 @@ export class RoomPanel {
 }
 
 /** 真人對戰中的選單。對戰不會因此暫停。 */
-export function createOnlineMenu({ onCloseMenu, onSurrender, onVolume }) {
+export function createOnlineMenu({ onCloseMenu, onSurrender, onVolume, onQuality, fullscreen, onInstallHelp }) {
   return {
     root: el('section', { class: 'screen dialog online-menu', hidden: true },
       el('div', { class: 'panel' },
         el('h2', {}, '選單'),
-        el('div', { class: 'stack' }, el('p', {}, '真人對戰不會暫停。'), button('繼續戰鬥', onCloseMenu, true), button('認輸並離開', onSurrender), el('label', {}, '音量', slider('volume', 'online-volume', VOLUME, onVolume))))),
+        el('div', { class: 'stack' }, el('p', {}, '真人對戰不會暫停。'), button('繼續戰鬥', onCloseMenu, true), fullscreenButton(fullscreen, onInstallHelp), button('認輸並離開', onSurrender)), el('div', { class: 'pause-settings' }, el('label', {}, '音量', slider('volume', 'online-volume', VOLUME, onVolume)), qualityChoice('online-quality', onQuality)))),
   };
 }

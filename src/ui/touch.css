@@ -5,6 +5,8 @@ kbd, .key-name { white-space: nowrap; flex: none; }
 #ui { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; }
 #ui[data-input='mouse'] .for-touch, #ui[data-input='touch'] .for-mouse { display: none; }
 .rotate { display: none; }
+/* 手機螢幕小，暫停時收起戰鬥資訊；電腦版保留，暫停時可以把滑鼠移到技能上看說明 */
+#ui[data-input='touch'][data-state='PAUSED'] .hud { display: none; }
 
 /* 直拿時提示轉向：只擋戰鬥畫面 */
 @media (orientation: portrait) {
@@ -13,31 +15,45 @@ kbd, .key-name { white-space: nowrap; flex: none; }
 
 /* 小螢幕的選單：橫向兩欄、各自捲動，主要按鈕永遠看得到 */
 @media (max-height: 520px) and (orientation: landscape) {
-  .menu .panel { padding: 14px calc(28px + var(--safe-l)); gap: 12px; }
-  .menu h1 { font-size: 42px; }
+  .menu .panel { padding: 12px calc(28px + var(--safe-l)); gap: 10px; }
+  .menu h1 { font-size: 38px; }
   .menu .panel > p { display: none; }
   .menu-list { grid-template-columns: repeat(3, 1fr); gap: 7px; width: min(560px, 74vw); }
   .menu-list .btn { padding-inline: 14px; }
-  .collected { font-size: 12px; }
+  .collected { font-size: 12px; } .select .collected span { display: none; }
   .btn { min-height: 44px; font-size: 15px; padding: 8px 20px; }
   .btn.primary { min-height: 46px; font-size: 17px; }
   .select { overflow: hidden; flex-direction: row; background: linear-gradient(90deg, rgb(38 22 31 / 0.86) 0, rgb(38 22 31 / 0.7) 34%, transparent 52%, rgb(38 22 31 / 0.8) 72%); }
   .select li kbd { padding: 5px 6px; font-size: 11px; }
-  .select .panel { width: 46vw; margin: 0; padding: 12px 0 12px calc(16px + var(--safe-l)); align-content: start; overflow-y: auto; max-height: 100%; }
+  .select .panel { width: 46vw; margin: 0; padding: 12px 0 calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); align-content: start; overflow-y: auto; max-height: 100%; }
   .select .details { width: 36vw; margin: 0; padding: 10px calc(14px + var(--safe-r)) 0 0; align-content: start; overflow-y: auto; max-height: 100%; }
   .select .details h2 { font-size: 24px; }
-  .select .actions { position: sticky; bottom: 0; padding: 6px 0 10px; margin: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: linear-gradient(transparent, rgb(38 22 31 / 0.9) 30%); }
+  .select .actions { position: sticky; bottom: 0; padding: 6px 0 calc(8px + var(--safe-b) * 0.6); margin: 0; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); background: linear-gradient(transparent, rgb(38 22 31 / 0.9) 30%); }
   .select .actions .btn { padding-inline: clamp(8px, 1.6vw, 20px); font-size: clamp(13px, 2.4vw, 16px); white-space: nowrap; }
   .select .details { grid-template-columns: minmax(0, 1fr); }
-  .select .choice label span { min-width: 62px; min-height: 38px; font-size: 14px; }
+  .select .choice label span { min-width: 50px; min-height: 38px; font-size: 14px; }
+  .select .choice.element label span { min-width: 47px; gap: 5px; } .select .choice.element span::before { width: 8px; height: 8px; }
+  .select .choice .options { gap: 5px 3px; }
   .rival select { min-height: 40px; }
   .dialog { padding: 12px calc(20px + var(--safe-l)); align-items: flex-start; }
-  .dialog .panel { gap: 10px 32px; flex-wrap: nowrap; margin: 0 auto; }
-  .dialog .panel h2 { flex: 0 0 auto; font-size: 28px; }
-  .dialog label { margin-top: 6px; }
-  .keys { gap: 6px 12px; font-size: 13px; }
+  .dialog .panel { gap: 10px 28px; flex-wrap: nowrap; margin: auto; }
+  .dialog .panel h2 { flex: 0 0 auto; font-size: 26px; }
+  .dialog label { gap: 4px; font-size: 14px; }
+  .dialog .stack { gap: 7px; width: 190px; flex: none; }
+  /* 暫停：按鈕、設定、操作說明三欄並排，不必捲動 */
+  .pause .panel { width: 100%; max-width: 860px; grid-template-columns: 180px minmax(180px, 1fr) minmax(0, 1.35fr); gap: 8px 26px; }
+  .pause .key-lists { grid-area: auto; } .pause .stack { width: auto; }
+  .pause .btn { min-height: 40px; padding-block: 6px; } .pause .btn.primary { min-height: 44px; }
+  .pause-settings { gap: 9px; }
+  .pause .keys { gap: 5px 10px; font-size: 12.5px; line-height: 1.35; } .pause .keys kbd { padding: 5px 6px; font-size: 11px; }
+  .install .panel { display: grid; grid-template-columns: 190px 1fr; } .install h2 { align-self: end; } .install-text { grid-area: 1 / 2 / 3 / 3; } .install .stack { align-self: start; }
+  .install-text { font-size: 14px; line-height: 1.55; } .install-text :is(p, ol) { margin-bottom: 6px; } .install-warn { font-size: 13px; }
   .result .panel { padding: 16px calc(28px + var(--safe-l)) 18px; gap: 14px 32px; flex-wrap: nowrap; align-items: center; }
   .result h2 { font-size: 54px; white-space: nowrap; }
   .stats { font-size: 13px; gap: 3px 16px; }
   .result .stack { width: 200px; flex: none; }
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  .select .choice label span { min-width: 45px; font-size: 13px; } .select .choice.element label span { min-width: 43px; gap: 4px; }
+  .trials .card, .collection .card { grid-template-columns: 26px 1fr; gap: 0 5px; } .card .crest { width: 26px; height: 26px; }
 }

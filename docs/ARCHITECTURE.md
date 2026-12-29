@@ -129,6 +129,11 @@
 
 `TouchControls` 把搖桿與按鈕轉成 `InputController` 的同一組動作（`press / release / setStick / addLook`），之後的流程與鍵盤滑鼠完全相同，所以沒有觸控專用的戰鬥規則。`Game` 依最近一次輸入設定 `#ui[data-input]`，樣式據此切換版面；電腦版樣式在 `styles.css`，觸控樣式在 `touch.css`，互不覆蓋。
 
+## 畫面解析度與全螢幕（0.21.0）
+
+- `scene/ResolutionScaler.js`（純邏輯，可單獨測試）每 1.5 秒取影格時間的中位數。不順就降一階並比較前後；每幀時間沒有縮短一成以上，就退回原本的解析度，並隔更久才再試。`SceneManager` 在繪製**之前**套用新大小，避免閃一幀空白。
+- `core/Fullscreen.js` 判斷裝置屬於可直接全螢幕、只能加入主畫面、或兩者皆非；`ui/DisplayOptions.js` 是各畫面共用的按鈕與畫質選項。
+
 ## 真人對戰（0.14.0）
 
 ```

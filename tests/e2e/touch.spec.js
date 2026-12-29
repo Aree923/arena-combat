@@ -184,3 +184,77 @@ for (const [width, height, name] of [[568, 320, '小型手機'], [667, 375, 'iPh
     }
   });
 }
+
+test.describe('高密度螢幕與全螢幕', () => {
+  test.use({ deviceScaleFactor: 3 });
+
+  test('手機畫面起始就用螢幕像素的兩倍繪製；選「清晰」立即提高並記住', async ({ page }) => {
+    const canvas = () => page.evaluate(() => { const c = document.getElementById('scene'); return { wide: c.width / c.clientWidth, tall: c.height / c.clientHeight, quality: window.__arena.scene.quality }; });
+    await page.evaluate(() => { window.__arena.scene.adaptive = false; window.__arena.scene.setQuality('auto'); window.__arena.quitToMenu(); }); // 測試機沒有顯示卡，自動調整可能已經降過，先回到起始值
+    const before = await canvas();
+    expect(before.quality).toBe('auto');
+    expect(before.wide).toBeGreaterThanOrEqual(1.99);
+    expect(before.tall).toBeCloseTo(before.wide, 1); // 長寬比例相同，畫面沒有被拉伸
+    await page.getByRole('button', { name: '遊戲設定' }).tap();
+    await page.locator('label:has(input[name=set-quality][value=sharp])').tap();
+    await expect.poll(async () => (await canvas()).wide).toBeGreaterThan(2.9);
+    expect(await page.evaluate(() => localStorage.getItem('arena-combat.quality'))).toBe('sharp');
+    await expect(page.locator('input[name=pause-quality][value=sharp]')).toBeChecked(); // 各畫面的選項同步
+  });
+
+  test('點選單會進入全螢幕；用按鈕離開後就不再自動進入，再按一次可回來', async ({ page }) => {
+    await page.evaluate(() => { document.fullscreenElement && document.exitFullscreen(); localStorage.removeItem('arena-combat.fullscreen'); });
+    await page.reload();
+    const full = () => page.evaluate(() => Boolean(document.fullscreenElement));
+    const button = page.locator('.menu .fullscreen-toggle');
+    await expect(button).toHaveText('全螢幕');
+    await page.getByRole('button', { name: '操作說明' }).tap();
+    await expect.poll(full).toBe(true);
+    await expect(button).toHaveText('離開全螢幕');
+    await button.tap();
+    await expect.poll(full).toBe(false);
+    await page.getByRole('button', { name: '操作說明' }).tap();
+    await page.waitForTimeout(400);
+    expect(await full()).toBe(false);
+    await button.tap();
+    await expect.poll(full).toBe(true);
+  });
+
+  test('iPhone 沒有網頁全螢幕：按鈕改為顯示加入主畫面的步驟，主畫面圖示與設定檔都存在', async ({ page }) => {
+    await page.addInitScript(() => {
+      for (const key of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(document, key, { get: () => false });
+      Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' });
+    });
+    await page.reload();
+    await page.locator('.menu .fullscreen-toggle').tap();
+    await expect(page.getByRole('dialog', { name: 'iPhone 全螢幕' })).toContainText('加入主畫面');
+    await page.getByRole('button', { name: '知道了' }).tap();
+    await expect(page.getByRole('dialog', { name: 'iPhone 全螢幕' })).toBeHidden();
+    const files = await page.evaluate(async () => {
+      const link = document.querySelector('link[rel=manifest]').href;
+      const manifest = await (await fetch(link)).json();
+      const urls = [...manifest.icons.map((i) => new URL(i.src, link).href), document.querySelector('link[rel=apple-touch-icon]').href];
+      return { display: manifest.display, types: await Promise.all(urls.map(async (u) => (await fetch(u)).headers.get('content-type'))) };
+    });
+    expect(files).toEqual({ display: 'fullscreen', types: Array(4).fill('image/png') });
+  });
+});
+
+for (const [width, height] of [[844, 342], [667, 320], [800, 360]]) {
+  test(`${width}×${height}：暫停與設定不必捲動就看得到全部項目，也不會疊到戰鬥資訊`, async ({ page }) => {
+    await page.evaluate(() => { localStorage.setItem('arena-combat.fullscreen', 'off'); });
+    await page.reload();
+    await page.setViewportSize({ width, height });
+    const cut = (selector) => page.evaluate(([s, w, h]) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > w + 1 || r.bottom > h + 1 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.textContent), [selector, width, height]);
+    await page.getByRole('button', { name: '遊戲設定' }).tap();
+    expect(await cut('.settings :is(.btn, .setting, .levels label, .save-status)')).toEqual([]);
+    await page.getByRole('button', { name: '返回', exact: true }).filter({ visible: true }).tap();
+    await page.getByRole('button', { name: 'AI 練習' }).tap();
+    expect(await cut('.select .actions .btn')).toEqual([]);
+    await start(page);
+    await page.locator('.menu-button').tap();
+    await expect.poll(async () => (await read(page)).flow).toBe('PAUSED');
+    await expect(page.locator('.hud')).toBeHidden();
+    expect(await cut('.pause :is(.btn, label, .keys dt, .keys dd)')).toEqual([]);
+  });
+}

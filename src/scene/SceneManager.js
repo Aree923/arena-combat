@@ -2,16 +2,14 @@ import * as THREE from 'three';
 import { CAMERA } from '../config/gameConfig.js';
 import { Arena } from './Arena.js';
 import { Lighting } from './Lighting.js';
-
-const SLOW_FRAME = 1 / 48;
-const FAST_FRAME = 1 / 58;
+import { DEFAULT_QUALITY, ResolutionScaler, qualityLimits } from './ResolutionScaler.js';
 
 /** Renderer、場景與鏡頭的擁有者。解析度會依實際影格時間自動調整。 */
 export class SceneManager {
-  #average = 1 / 60;
-  #cooldown = 2;
+  #stale = false; // 畫布大小變了，下一幀繪製前要重新調整
 
   constructor(canvas) {
+    this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -20,46 +18,49 @@ export class SceneManager {
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
     this.lighting = new Lighting(this.scene);
     this.arena = new Arena(this.scene, this.renderer);
-    // 手機螢幕密度高但顯示晶片較弱，上限低一些，畫面仍清楚
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
-    this.ratio = this.maxRatio;
     this.adaptive = true;
+    this.setQuality(DEFAULT_QUALITY);
+    // 網址列收合、進出全螢幕時畫布會變大小；觀察畫布本身，不必每幀去量
+    new ResizeObserver(() => { this.#stale = true; }).observe(canvas);
     window.addEventListener('resize', this.resize);
+  }
+
+  /** 畫質選項：決定解析度範圍與陰影細緻度，立即生效 */
+  setQuality(id) {
+    const limits = qualityLimits(id, { density: window.devicePixelRatio || 1, coarse: window.matchMedia('(pointer: coarse)').matches });
+    this.quality = id;
+    this.scaler = new ResolutionScaler(limits);
+    this.ratio = limits.start;
+    this.lighting.setShadowSize(limits.shadow);
     this.resize();
   }
 
+  /** 以畫布在頁面上的實際大小為準；手機網址列收合時，視窗高度與畫布高度可能不同，用錯會被拉伸變糊 */
   resize = () => {
-    const { innerWidth: w, innerHeight: h } = window;
+    const { canvas } = this;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    this.#stale = false;
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h, false);
   };
 
-  /** @param {number} delta 真實影格時間 */
   /** 開戰前先把場上所有材質（含還沒出現的特效）交給驅動程式編譯，避免第一次放招時停頓 */
   prepare() {
     this.renderer.compile(this.scene, this.camera);
+    this.scaler.settle(2);
   }
 
+  /** @param {number} delta 真實影格時間 */
   render(delta, focus) {
+    // 先調整大小再繪製：改變大小會清空畫布，順序反過來會閃一幀空白
+    if (this.adaptive && this.scaler.push(delta)) {
+      this.ratio = this.scaler.ratio;
+      this.resize();
+    } else if (this.#stale) this.resize();
     this.lighting.follow(focus);
     this.renderer.render(this.scene, this.camera);
-    if (this.adaptive) this.#adaptResolution(delta);
-  }
-
-  #adaptResolution(delta) {
-    if (delta <= 0 || delta > 0.25) return; // 忽略切換分頁造成的停頓
-    this.#average += (delta - this.#average) * 0.05;
-    this.#cooldown -= delta;
-    if (this.#cooldown > 0) return;
-    let next = this.ratio;
-    if (this.#average > SLOW_FRAME) next = Math.max(0.6, this.ratio * 0.85);
-    else if (this.#average < FAST_FRAME) next = Math.min(this.maxRatio, this.ratio * 1.1);
-    if (Math.abs(next - this.ratio) > 0.01) {
-      this.ratio = next;
-      this.resize();
-    }
-    this.#cooldown = 2;
   }
 }

@@ -12,7 +12,7 @@ import { simulationHash } from './simHash.js';
 import { MemoryStore } from './store/MemoryStore.js';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
 
 /**
  * 對戰伺服器：WebSocket 在 /ws，狀態在 /health；有建置好的 dist 時也一併提供網頁，

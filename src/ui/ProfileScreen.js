@@ -1,6 +1,7 @@
 import { REGIONS, STAGES } from '../pve/stages.js';
 import { NAME_LIMIT } from '../net/protocol.js';
 import { progressOf } from './CollectionScreen.js';
+import { fullscreenButton, qualityChoice } from './DisplayOptions.js';
 import { button, el } from './dom.js';
 
 const copyButton = (read) => { const b = el('button', { type: 'button', class: 'copy', onclick: () => navigator.clipboard?.writeText(read()).then(() => { b.textContent = '已複製'; setTimeout(() => (b.textContent = '複製'), 1500); }, () => {}) }, '複製'); return b; };
@@ -84,13 +85,14 @@ export const slider = (setting, id, { min, max, step }, oninput) => el('input', 
 export const VOLUME = { min: '0', max: '1', step: '0.05' };
 export const SENSITIVITY = { min: '0.3', max: '2.5', step: '0.1' };
 
-export function createSettingsScreen({ onBack, onVolume, onSensitivity }) {
+export function createSettingsScreen({ onBack, onVolume, onSensitivity, onQuality, fullscreen, onInstallHelp }) {
   const status = el('p', { class: 'save-status' });
   return {
-    root: el('section', { class: 'screen pve profile', hidden: true }, el('div', { class: 'sheet narrow' },
+    root: el('section', { class: 'screen pve profile settings', hidden: true }, el('div', { class: 'sheet narrow' },
       el('header', { class: 'hub-head' }, button('返回', onBack), el('h2', {}, '遊戲設定')),
       el('label', { class: 'setting' }, '音量', slider('volume', 'set-volume', VOLUME, onVolume)),
-      el('label', { class: 'setting' }, '鏡頭靈敏度', slider('sensitivity', 'set-sensitivity', SENSITIVITY, onSensitivity)), status)),
-    update: (account) => { status.textContent = account.status === 'ready' && account.profile.persistent ? '設定會跟著你的玩家資料保存。' : '設定保存在這個瀏覽器。'; },
+      el('label', { class: 'setting' }, '鏡頭靈敏度', slider('sensitivity', 'set-sensitivity', SENSITIVITY, onSensitivity)),
+      qualityChoice('set-quality', onQuality), el('div', {}, fullscreenButton(fullscreen, onInstallHelp)), status)),
+    update: (account) => { status.textContent = account.status === 'ready' && account.profile.persistent ? '音量與靈敏度會跟著你的玩家資料；畫質與全螢幕只影響這個裝置。' : '設定保存在這個瀏覽器。'; },
   };
 }

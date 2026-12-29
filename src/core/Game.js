@@ -10,12 +10,14 @@ import { TrialMode } from '../pve/TrialMode.js';
 import { parseId } from '../pve/stages.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
+import { DEFAULT_QUALITY, isQuality } from '../scene/ResolutionScaler.js';
 import { SceneManager } from '../scene/SceneManager.js';
 import { RANDOM } from '../ui/CharacterSelect.js';
 import { progressOf } from '../ui/CollectionScreen.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { UIManager } from '../ui/UIManager.js';
 import { BattleSession } from './BattleSession.js';
+import { Fullscreen } from './Fullscreen.js';
 import { FixedStepAccumulator, GameLoop } from './GameLoop.js';
 import { GAME_STATE as G, GameState } from './GameState.js';
 
@@ -23,6 +25,7 @@ const RESULT_DELAY = 2.1; // 分出勝負到結算畫面的時間
 const FINISH_SLOWDOWN = { duration: 0.7, scale: 0.35 };
 const RESUME_GUARD = 250; // 毫秒；避免同一次 Esc 觸發暫停又立刻繼續
 const SENSITIVITY_KEY = 'arena-combat.sensitivity';
+const QUALITY_KEY = 'arena-combat.quality'; // 每個裝置的效能不同，所以只存在裝置上，不跟著帳號
 const ENTRANCE = Object.freeze({ delay: 0.9, slot: 'skill1' }); // 解鎖演出：站定後施放自己的第一技能
 const toId = ({ element, weapon, gender }) => `${element}_${weapon}_${gender}`;
 const NO_LOOK = Object.freeze({ x: 0, y: 0 });
@@ -43,6 +46,7 @@ export class Game {
     this.choice = { ...DEFAULT_CHOICE };
     this.rival = { ...DEFAULT_CHOICE };
     this.scene = new SceneManager(canvas);
+    this.fullscreen = new Fullscreen();
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
     this.touch = new TouchControls(this.input, canvas);
@@ -53,6 +57,8 @@ export class Game {
     this.trials = new TrialMode(this);
     this.input.sensitivity = this.#loadSensitivity();
     this.ui = new UIManager(ui, {
+      fullscreen: this.fullscreen,
+      onQuality: (id) => this.#setQuality(id),
       onSelect: () => this.openSelect(),
       onTrials: () => this.openTrials(),
       onBoss: (id) => this.#selectBoss(id),
@@ -82,7 +88,6 @@ export class Game {
       onName: (name) => this.online.setName(name),
       onServer: (text) => this.online.setServer(text),
       onReady: (on) => {
-        if (on) this.goLandscape(); // 開戰不在點擊當下，趁按下準備時要求全螢幕
         this.online.setReady(on);
       },
       onLeaveRoom: () => this.online.leaveRoom(),
@@ -116,9 +121,11 @@ export class Game {
       if (!e.target.closest('button, label')) return;
       this.audio.unlock();
       this.audio.play('ui_click');
+      if (this.input.touch && !e.target.closest('.fullscreen-toggle')) this.fullscreen.enterAutomatically();
     }, { capture: true });
     this.account.onChange(() => this.#onAccount());
     this.ui.syncSettings(this.#settings);
+    this.#setQuality(this.#loadQuality());
     this.state.onChange((next, previous) => {
       if (previous === G.CHARACTER_SELECT) this.choice = { ...this.#usable };
       this.input.setEnabled(next === G.BATTLE);
@@ -142,17 +149,6 @@ export class Game {
     window.addEventListener('keydown', (e) => ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE'].includes(e.code) && e.target.tagName !== 'INPUT' && use(false), { capture: true });
     // 手機直拿時會蓋上「請轉橫向」，單人對戰同時暫停
     window.matchMedia('(orientation: portrait)').addEventListener('change', (e) => e.matches && this.input.touch && this.#onPauseRequest());
-  }
-
-  /** 手機進入戰鬥時盡量全螢幕並鎖定橫向；瀏覽器不支援（例如 iPhone）就維持原樣 */
-  async goLandscape() {
-    if (!this.input.touch) return;
-    try {
-      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      await window.screen.orientation.lock('landscape');
-    } catch {
-      // 不支援時由「請轉橫向」提示處理
-    }
   }
 
   async init() {
@@ -182,6 +178,23 @@ export class Game {
   // —— 玩家資料與設定 ——
   get #settings() {
     return { volume: this.audio.volume, sensitivity: this.input.sensitivity };
+  }
+
+  #setQuality(id) {
+    if (id !== this.scene.quality) {
+      this.scene.setQuality(id);
+      try { localStorage.setItem(QUALITY_KEY, id); } catch { /* 只在這次有效 */ }
+    }
+    this.ui.syncQuality(id);
+  }
+
+  #loadQuality() {
+    try {
+      const id = localStorage.getItem(QUALITY_KEY);
+      return isQuality(id) ? id : DEFAULT_QUALITY;
+    } catch {
+      return DEFAULT_QUALITY;
+    }
   }
 
   #loadSensitivity() {
@@ -291,7 +304,6 @@ export class Game {
   async startTrial() {
     if (!this.state.change(G.LOADING)) return;
     this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
-    this.goLandscape();
     const { selection } = this.trials;
     try {
       const { fighters, begin } = await this.trials.prepare(toId(this.choice));
@@ -375,7 +387,6 @@ export class Game {
   startBattle() {
     if (!this.state.change(G.LOADING)) return;
     this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
-    this.goLandscape();
     this.#createSession();
     this.session.start();
     this.#enterBattle();

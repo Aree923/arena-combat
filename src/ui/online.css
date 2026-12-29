@@ -45,5 +45,5 @@
   .select .details .room-code { font-size: 20px; letter-spacing: 0.06em; }
 }
 @media (max-height: 520px) {
-  .select .details .actions { background: linear-gradient(transparent, rgb(38 22 31 / 0.92) 12px); }
+  .select .details .actions { background: linear-gradient(transparent, #26161f 10px); }
 }

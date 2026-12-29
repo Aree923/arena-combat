@@ -1,8 +1,9 @@
 import { formatTime, nameOf } from './characterInfo.js';
 import { SENSITIVITY, VOLUME, slider } from './ProfileScreen.js';
+import { fullscreenButton, qualityChoice } from './DisplayOptions.js';
 import { button, el, keyList } from './dom.js';
 
-export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollection, onProfile, onSettings }) {
+export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollection, onProfile, onSettings, fullscreen, onInstallHelp }) {
   const keys = el('div', { hidden: true }, keyList());
   const toggle = button('操作說明', () => (keys.hidden = !keys.hidden));
   const who = el('b');
@@ -16,7 +17,7 @@ export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollec
       el('h1', {}, '雲上試煉'),
       el('p', {}, '走進六大元素領域，擊敗 66 名 Boss，把他們變成你的夥伴。閃過攻擊，下一擊就會強化；累積屬性資源，再用蓄滿的重攻擊引爆。'),
       el('div', { class: 'player-chip' }, who, progress),
-      el('nav', { class: 'menu-list', 'aria-label': '主選單' }, button('PVE 試煉', onTrials, true), button('真人 1V1', onOnline), button('AI 練習', onSelect), button('私人房間', onRooms), button('角色收藏', onCollection), button('玩家資料', onProfile), button('遊戲設定', onSettings), toggle),
+      el('nav', { class: 'menu-list', 'aria-label': '主選單' }, button('PVE 試煉', onTrials, true), button('真人 1V1', onOnline), button('AI 練習', onSelect), button('私人房間', onRooms), button('角色收藏', onCollection), button('玩家資料', onProfile), button('遊戲設定', onSettings), toggle, fullscreenButton(fullscreen, onInstallHelp)),
       keys,
     ),
   );
@@ -29,11 +30,11 @@ export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollec
   };
 }
 
-export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensitivity, onVolume }) {
+export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensitivity, onVolume, onQuality, fullscreen, onInstallHelp }) {
   const bosses = button('返回試煉', onTrials);
   const root = el(
     'section',
-    { class: 'screen dialog' },
+    { class: 'screen dialog pause' },
     el(
       'div',
       { class: 'panel' },
@@ -44,9 +45,15 @@ export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensi
         button('繼續戰鬥', onResume, true),
         button('重新開始', onRestart),
         bosses,
+        fullscreenButton(fullscreen, onInstallHelp),
         button('返回主選單', onQuit),
+      ),
+      el(
+        'div',
+        { class: 'pause-settings' },
         el('label', {}, '音量', slider('volume', 'volume', VOLUME, onVolume)),
         el('label', {}, '鏡頭靈敏度', slider('sensitivity', 'sensitivity', SENSITIVITY, onSensitivity)),
+        qualityChoice('pause-quality', onQuality),
       ),
       keyList(),
     ),

@@ -20,6 +20,11 @@ export class Lighting {
     scene.add(this.sun, this.sun.target, this.sky);
   }
 
+  /** 陰影貼圖的邊長；手機用小一點的，把運算留給畫面解析度 */
+  setShadowSize(size) {
+    this.sun.shadow.mapSize.set(size, size); // 下一幀 Three.js 會依新大小重建
+  }
+
   follow(focus) {
     // 對齊格點，避免陰影邊緣隨鏡頭移動閃爍
     const snap = (v) => Math.round(v * 8) / 8;

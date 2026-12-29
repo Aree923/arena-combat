@@ -160,21 +160,30 @@
   .region-tagline { display: none; }
   .region-body { inset: auto 21% 14px 15%; gap: 3px; }
   .region-name { font-size: 17px; } .region-count b { font-size: 18px; } .region-count span { font-size: 12px; } .pips { gap: 2px; }
-  .hub-list { width: 45vw; gap: 8px; padding-block: 10px 6px; }
+  .boss-view { background: linear-gradient(90deg, rgb(9 14 24 / 0.93) 0, rgb(9 14 24 / 0.82) 36%, transparent 46%, transparent 52%, rgb(9 14 24 / 0.9) 62%), linear-gradient(0deg, color-mix(in srgb, var(--el) 26%, transparent), transparent 40%); }
+  .hub-list { width: 43vw; gap: 8px; padding-block: 10px 6px; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
   .card { grid-template-columns: 32px 1fr; gap: 0 7px; padding: 6px 7px 6px 6px; } .card .crest { width: 32px; height: 32px; } .card-name { font-size: 13px; }
-  .hub-details { width: 35vw; gap: 8px; padding-block: 10px 6px; }
+  .hub-details { width: 38vw; gap: 7px; padding-block: 10px 0; }
   .boss-info { font-size: 13px; line-height: 1.45; gap: 4px; } .boss-info h3 { font-size: 21px; }
   .skill-icon { width: 36px; height: 36px; }
+  /* 編號與名字同一列、出戰角色與開始並排，把高度留給難度說明 */
+  .trials .boss-info { grid-template-columns: auto 1fr; align-items: baseline; gap: 3px 10px; } .trials .boss-info > :not(h3, .boss-tag) { grid-column: 1 / -1; } .trials .boss-info h3 { grid-row: 1; } .trials .boss-tag { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .trials .levels legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .trials .hub-actions { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); align-items: end; } .trials .hub-actions .trial-message { grid-column: 1 / -1; grid-row: 1; }
+  .trials .mine-row { flex-direction: column; align-items: stretch; gap: 3px; } .trials .mine .crest { display: none; } .trials .mine span { white-space: nowrap; font-size: 0; } .trials .mine b { font-size: 13px; }
+  .trials .hub-actions > .btn.primary { min-height: 58px; }
   .trials .boss-info .skills, .trials .boss-tip { display: none; } /* 螢幕矮，先讓難度與關卡效果露出來；技能在角色收藏查看 */
   .effects li { padding: 4px 8px 4px 7px; gap: 7px; grid-template-columns: 20px 1fr auto; } .effect-icon { width: 20px; height: 20px; } .effects b, .effects em { font-size: 13px; } .effects p { font-size: 11px; }
   .levels span { min-height: 40px; font-size: 14px; }
-  .hub-actions { bottom: -6px; padding: 6px 0; grid-auto-flow: row; }
+  .hub-actions { bottom: 0; padding: 12px 0 calc(8px + var(--safe-b) * 0.6); grid-auto-flow: row; }
   .collection .hub-actions { grid-template-columns: auto 1fr; } .collection .hub-actions > .btn { padding-inline: 12px 18px; }
   .mine .crest { width: 30px; height: 30px; } .mine small { display: none; }
   .tab { min-height: 42px; font-size: 14px; } .tabs { gap: 3px; }
   .mine-row .btn { padding: 4px 14px 4px 10px; }
-  .sheet { gap: 10px; padding-block: 10px 14px; }
+  .sheet { gap: 10px; padding-block: 10px calc(14px + var(--safe-b)); }
+  /* 設定改成兩欄，所有項目一頁看完 */
+  .settings .sheet { width: min(700px, 100%); grid-template-columns: 1fr 1fr; gap: 14px 30px; } .settings .hub-head, .settings .save-status { grid-column: 1 / -1; } .settings .setting { gap: 6px; font-size: 15px; }
   .sheet-columns { gap: 12px 26px; } .sheet-columns > div { gap: 8px; font-size: 13px; line-height: 1.5; }
   .unlock { padding-bottom: 14px; } .unlock .crest { width: 52px; height: 52px; } .unlock h2 { font-size: 38px; } .unlock-label, .unlock-meta { font-size: 14px; } .unlock .skills { display: none; }
 }
