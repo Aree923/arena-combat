@@ -32,7 +32,7 @@ export const DODGE = Object.freeze({
  * hitStop 為命中停頓；protection 為恢復後不可被命中的時間，避免無限連段。
  */
 export const HIT_REACTIONS = Object.freeze({
-  flinch: Object.freeze({ duration: 0.16, damping: 12, hitStop: 0.02, protection: 0 }), // 遠程普通射擊：不足以隔空鎖人
+  flinch: Object.freeze({ duration: 0.16, damping: 12, hitStop: 0.02, protection: 0 }), // 遠程普通射擊：只絆住移動，不會打斷正在出的招
   light: Object.freeze({ duration: 0.42, damping: 9, hitStop: 0.05, protection: 0 }),
   heavy: Object.freeze({ duration: 0.62, damping: 9, hitStop: 0.065, protection: 0 }),
   knockback: Object.freeze({ duration: 0.85, damping: 4.5, hitStop: 0.11, protection: 0.4 }),
@@ -46,6 +46,12 @@ export const POISE = Object.freeze({
   staggerDuration: 1.3,
   protection: 0.4,
 });
+
+/**
+ * 不屈：連續被控（受擊、失衡，中間沒有喘息）超過 limit 秒，就在 status 'resolve' 期間不受打斷，照樣受傷。
+ * 沒有這條規則時，連射與快速連段可以把對手控到死。玩家與 AI 相同。
+ */
+export const RESOLVE = Object.freeze({ limit: 2.4, gap: 0.5 }); // gap：自由活動超過這段時間就重新計算。擊飛本身就附帶保護，不列入
 
 /** 蓄力重攻擊：按住越久，傷害與削韌越高 */
 export const CHARGE = Object.freeze({
@@ -67,6 +73,7 @@ export const ENERGY = Object.freeze({ max: 100, onHit: 5, onHurt: 4, onEvade: 12
 export const COUNTER = Object.freeze({ window: 1.4, multiplier: 1.6 });
 
 export const STATUS_EFFECTS = Object.freeze({
+  resolve: Object.freeze({ name: '不屈', duration: 1.6, buff: true }),
   burn: Object.freeze({ name: '燃燒', duration: 4, interval: 0.5, damage: 9 }),
   shock: Object.freeze({ name: '麻痺', duration: 1.6, speed: 0.6 }),
   rooted: Object.freeze({ name: '禁錮', duration: 1.4, speed: 0.12 }),

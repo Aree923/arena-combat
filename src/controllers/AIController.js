@@ -119,11 +119,13 @@ export class AIController {
       [A.MAINTAIN]: {
         enter: () => {
           this.timer = this.decide.between(profile.rest);
+          this.chasing = this.random() < profile.pressure;
           this.strafeSign = this.random() < 0.5 ? -1 : 1;
         },
         update: (dt) => {
           const next = this.#seekAttack(dt);
           if (next) return next;
+          if (this.chasing && this.#outranged) return A.APPROACH;
           const radial = clamp(this.distance - keepDistance, -1, 1);
           this.#move(radial * 0.8, this.strafeSign * profile.strafeSpeed);
           this.timer -= dt;
@@ -237,10 +239,17 @@ export class AIController {
     }
   }
 
-  /** 往側面閃避，並稍微後退 */
+  /** 近戰被遠程拉開：在對方的射程內、自己卻打不到。這時停在原地或後退都只是挨打 */
+  get #outranged() {
+    const { character, target } = this;
+    return !character.weapon.keepDistance && !!target.weapon.keepDistance && this.distance > character.weapon.preferredRange * 1.4;
+  }
+
+  /** 往側面閃避並稍微後退；被遠程拉開時改往斜前方，一邊躲一邊逼近 */
   #dodge() {
     const side = this.random() < 0.5 ? -1 : 1;
-    this.#move(-0.35, side);
+    const chasing = this.#outranged && this.random() < this.profile.pressure;
+    this.#move(chasing ? 1 : -0.35, chasing ? side * 0.6 : side);
     this.character.command.dodge = true;
   }
 

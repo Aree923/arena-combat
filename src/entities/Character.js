@@ -1,4 +1,4 @@
-import { DASH_ATTACK, ESCAPE, HIT_REACTIONS, MOVEMENT, POISE } from '../config/balanceConfig.js';
+import { DASH_ATTACK, ESCAPE, HIT_REACTIONS, MOVEMENT, POISE, RESOLVE } from '../config/balanceConfig.js';
 import { PHYSICS } from '../config/gameConfig.js';
 import { BURSTS, BURST_COST } from '../elements/elementDefinitions.js';
 import { ElementResource } from '../combat/ElementResource.js';
@@ -72,6 +72,9 @@ export class Character {
     this.protection = 0;
     this.poise = POISE.max;
     this.poiseDelay = 0;
+    /** 連續被控的時間，以及最近一次脫離後自由活動的時間（見 RESOLVE） */
+    this.controlTime = 0;
+    this.freeTime = 0;
     this.dodgeDirection = { x: 0, z: 1 };
   }
 
@@ -156,12 +159,29 @@ export class Character {
     this.counterTimer = Math.max(0, this.counterTimer - dt);
     this.modifiers?.tick(dt);
     this.dashTimer = Math.max(0, this.dashTimer - dt);
+    this.#trackControl(dt);
     if (!this.attack) {
       this.comboTimer = Math.max(0, this.comboTimer - dt);
       if (this.comboTimer === 0) this.comboIndex = 0;
     }
     this.poiseDelay = Math.max(0, this.poiseDelay - dt);
     if (this.poiseDelay === 0) this.poise = Math.min(POISE.max, this.poise + POISE.regenPerSecond * dt);
+  }
+
+  #trackControl(dt) {
+    if (this.state.is(C.HIT, C.STUNNED)) {
+      if (this.reaction !== 'knockback') this.controlTime += dt;
+      this.freeTime = 0;
+    } else {
+      this.freeTime += dt;
+      if (this.freeTime >= RESOLVE.gap) this.controlTime = 0;
+    }
+  }
+
+  /** 被控太久：恢復行動，並在短時間內不受打斷 */
+  #resolve() {
+    this.controlTime = 0;
+    this.status.apply('resolve', this);
   }
 
   #resetCombo() {
@@ -258,9 +278,11 @@ export class Character {
     } else if (state.is(C.HIT) && state.time >= HIT_REACTIONS[this.reaction].duration) {
       this.protection = HIT_REACTIONS[this.reaction].protection;
       state.change(C.IDLE);
+      if (this.controlTime >= RESOLVE.limit) this.#resolve();
     } else if (state.is(C.STUNNED) && state.time >= POISE.staggerDuration) {
       this.protection = POISE.protection;
       state.change(C.IDLE);
+      if (this.controlTime >= RESOLVE.limit) this.#resolve();
     }
 
     if (state.is(C.IDLE, C.MOVING)) {
@@ -353,7 +375,19 @@ export class Character {
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(this.hpFloor, this.hp - damage);
-    if (this.hp > 0 && this.attack?.hasArmor) return false; // 霸體：只受傷，不中斷
+    if (this.hp > 0 && (this.attack?.hasArmor || this.status.has('resolve'))) return false; // 霸體與不屈：只受傷，不中斷
+    // 快速連打會一直重設受擊，永遠等不到它結束，所以在挨打的當下也要檢查
+    if (this.hp > 0 && this.state.is(C.HIT) && this.controlTime >= RESOLVE.limit) {
+      this.state.change(C.IDLE);
+      this.#resolve();
+      return false;
+    }
+    // 普通射擊打不斷正在出的招，但韌性照扣，扣光一樣失衡
+    if (reaction === 'flinch' && this.attack && this.hp > 0 && this.poise > poise) {
+      this.poiseDelay = POISE.regenDelay;
+      this.poise -= poise;
+      return false;
+    }
     // 擊退途中被追打只受傷：若重設反應，恢復保護會失效而形成無限連段
     if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
     this.attack = null;

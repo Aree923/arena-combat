@@ -5,7 +5,7 @@ export const EARTH_CHARACTERS = {
   earth_sword_male: entry('earth_sword_male', 'quinn', 25, '磐石・奎恩', {
     personality: '一板一眼的城牆隊長，午餐準時十二點。', description: '灰金髮、石紋鎧甲、厚實披肩。', role: '挨打反擊', difficulty: '簡單',
     playstyle: '岩環開著主動換血，挨打時岩塊會飛回去；累積的岩層用終結技或重攻擊一次引爆。',
-    stats: { maxHp: 5280, attack: 87.2, moveSpeed: 5 },
+    stats: { maxHp: 4960, attack: 78.1, moveSpeed: 5 },
     combo: melee('quinn', 'sword', [['attack1', 0.7, 0.19, 0.12, 0.3, 2.4, 130, { poise: 18 }], ['attack2', 0.72, 0.17, 0.12, 0.3, 2.4, 130, { poise: 18 }], ['attack3', 0.8, 0.21, 0.1, 0.33, 2.6, 70, { poise: 20 }], ['slam', 1.4, 0.34, 0.1, 0.52, 2.6, 0]]),
     dodge: { name: '岩步', distance: 3.7, duration: 0.35, invulnerableTo: 0.28, cooldown: 0.84 },
     passive: { id: 'quinn_layers', name: '岩層', description: '每次挨打疊一層岩層（最多四層），終結技或重攻擊命中時逐層引爆。' },
@@ -14,7 +14,7 @@ export const EARTH_CHARACTERS = {
   earth_bow_male: entry('earth_bow_male', 'aisa', 26, '晶羽・艾瑟', {
     personality: '自戀的礦物收藏家，覺得自己也是展品。', description: '淺金髮、晶體羽飾、白金服裝。', role: '晶標控場', difficulty: '中等',
     playstyle: '每三次命中晶標就碎裂；晶刺箭留下減速的晶地，三晶柱預判退路，逼對手待在原地。',
-    stats: { maxHp: 3840, attack: 66.9 },
+    stats: { maxHp: 3990, attack: 71.1 },
     combo: volley('aisa', 'bow', [[0.33, 0.3, 0.05, 0.3, 30, 19], [0.33, 0.27, 0.05, 0.3, 30, 19], [0.18, 0.32, 0.16, 0.32, 30, 18, { waves: { count: 2, interval: 0.1 } }], [0.88, 0.52, 0.06, 0.5, 35, 23]]),
     dodge: { name: '晶躍', distance: 4.5, duration: 0.38, invulnerableTo: 0.29, cooldown: 0.98 },
     passive: { id: 'aisa_mark', name: '晶標', description: '命中附上晶標，第三層碎裂造成範圍傷害。' },
@@ -23,7 +23,7 @@ export const EARTH_CHARACTERS = {
   earth_daggers_male: entry('earth_daggers_male', 'kai', 28, '地脈・凱', {
     personality: '沙漠裡長大的尋水人，習慣趴在地上聽。', description: '土灰髮、金色腰帶、岩晶裝飾。', role: '延遲爆發', difficulty: '中等',
     playstyle: '每五次命中，地脈稍後會在對手腳下湧出；地脈釘繞著對手埋下，兩者一起爆最痛。',
-    stats: { maxHp: 4320, attack: 82 },
+    stats: { maxHp: 4050, attack: 73.1 },
     combo: melee('kai', 'daggers', [['attack2', 0.53, 0.1, 0.07, 0.18, 1.9, 120], ['dagger4', 0.53, 0.09, 0.07, 0.18, 1.9, 120], ['attack1', 0.55, 0.09, 0.07, 0.18, 1.9, 120], ['dagger2', 0.55, 0.09, 0.07, 0.19, 1.9, 120], ['slam', 1.25, 0.2, 0.1, 0.36, 2.2, 0, { armor: false, lunge: 0.8 }]]),
     dodge: { name: '沉砂步', distance: 4.3, duration: 0.31, invulnerableTo: 0.24, cooldown: 0.72 },
     passive: { id: 'kai_vein', name: '地脈', description: '每第五次命中，地脈在 0.45 秒後於對手腳下湧出。' },
@@ -32,7 +32,7 @@ export const EARTH_CHARACTERS = {
   earth_pistol_male: entry('earth_pistol_male', 'oli', 29, '金砂・奧利', {
     personality: '能言善道的商人，連子彈都要討價還價。', description: '沙金髮、米白長衣、金色晶砂裝飾。', role: '磨耗追蹤', difficulty: '簡單',
     playstyle: '砂晶每疊一層傷害就高一點，滿六層化為四顆追砂；旋砂環讓貼近你的人付出代價。',
-    stats: { maxHp: 3600, attack: 58.3 },
+    stats: { maxHp: 3990, attack: 72.4 },
     combo: volley('oli', 'pistol', [[0.2, 0.16, 0.05, 0.25, 37, 12], [0.2, 0.1, 0.05, 0.25, 37, 12], [0.12, 0.12, 0.1, 0.27, 34, 10, { waves: { count: 3, interval: 0.03 }, projectile: { spread: [-0.12, 0, 0.12] } }], [0.64, 0.3, 0.05, 0.48, 40, 14]]),
     dodge: { name: '流砂步', distance: 4.5, duration: 0.37, invulnerableTo: 0.28, cooldown: 0.9 },
     passive: { id: 'oli_sand', name: '砂晶', description: '命中累積砂晶，每層傷害提高 3%；第六層化為四顆追砂後重新累積。' },
@@ -41,7 +41,7 @@ export const EARTH_CHARACTERS = {
   earth_axe_male: entry('earth_axe_male', 'taro', 30, '崩山・塔洛', {
     personality: '溫柔的巨漢，道路工程的最佳志工。', description: '深棕髮、厚重石甲、橘金裂紋。', role: '震地擊退', difficulty: '簡單',
     playstyle: '沉重的攻擊累積地震值，滿了就引發大範圍餘震；擲岩能從遠處打斷，不必一直追人。',
-    stats: { maxHp: 5300, attack: 89.5, moveSpeed: 4.6 },
+    stats: { maxHp: 5390, attack: 90.3, moveSpeed: 4.6 },
     combo: melee('taro', 'axe', [['attack3', 1.45, 0.3, 0.12, 0.38, 2.8, 80], ['attack1', 1.5, 0.27, 0.14, 0.38, 2.7, 210], ['slam', 2.35, 0.45, 0.1, 0.6, 3.1, 0, { waves: { count: 1, interval: 0 }, strike: { place: 'forward', spacing: 2.6, skill: 'taro_wake' } }]]),
     dodge: { name: '沉岳步', distance: 3.4, duration: 0.36, invulnerableTo: 0.29, cooldown: 0.88 },
     passive: { id: 'taro_quake', name: '地震值', description: '沉重的攻擊累積地震值，第四次（重攻擊為第三次）引發大範圍餘震並擊退對手。' },
@@ -50,7 +50,7 @@ export const EARTH_CHARACTERS = {
   earth_sword_female: entry('earth_sword_female', 'elen', 61, '大地・艾蓮', {
     personality: '說到做到的聖騎士，連遲到都要宣誓道歉。', description: '金棕長髮、白金鎧甲、晶石胸飾。', role: '誓約反擊', difficulty: '簡單',
     playstyle: '立下誓約後正面換血，每次挨打都會回復並反刺；岩晶過半時傷害更高，用聖岩劍收尾。',
-    stats: { maxHp: 4260, attack: 65.9 },
+    stats: { maxHp: 4250, attack: 64.7 },
     combo: melee('elen', 'sword', [['attack2', 0.64, 0.17, 0.12, 0.29, 2.4, 140], ['attack1', 0.66, 0.15, 0.12, 0.29, 2.4, 140], ['lunge', 0.74, 0.18, 0.1, 0.3, 2.7, 60, { lunge: 1 }], ['attack3', 1.3, 0.3, 0.1, 0.5, 2.7, 70]]),
     dodge: { name: '誓步', distance: 3.9, duration: 0.37, invulnerableTo: 0.29, cooldown: 0.86 },
     passive: { id: 'elen_core', name: '岩心', description: '挨打額外獲得岩晶；岩晶達 50 時傷害提高 15%。誓約期間挨打會回復生命並召喚晶刺。' },
@@ -59,7 +59,7 @@ export const EARTH_CHARACTERS = {
   earth_bow_female: entry('earth_bow_female', 'vicky', 62, '晶羽・薇琪', {
     personality: '溫吞的園丁，會跟種子說晚安。', description: '淺金長髮、白色羽衣、金色晶體飾品。', role: '晶瓣持續傷害', difficulty: '簡單',
     playstyle: '命中植入晶瓣，五層時持續傷害相當可觀；晶花種子種在對手腳邊，追蹤晶刺會自己補上層數。',
-    stats: { maxHp: 3360, attack: 57.2 },
+    stats: { maxHp: 3710, attack: 66.7 },
     combo: volley('vicky', 'bow', [[0.3, 0.26, 0.05, 0.28, 28, 18], [0.3, 0.24, 0.05, 0.28, 28, 18], [0.17, 0.26, 0.14, 0.3, 28, 18, { waves: { count: 2, interval: 0.1 } }], [0.8, 0.5, 0.06, 0.48, 33, 22, { projectile: { turnRate: 0.8 } }]]),
     dodge: { name: '花舞步', distance: 4.6, duration: 0.42, invulnerableTo: 0.31, cooldown: 1 },
     passive: { id: 'vicky_seed', name: '晶瓣', description: '命中植入晶瓣（最多五層），每層持續造成傷害。' },
@@ -68,7 +68,7 @@ export const EARTH_CHARACTERS = {
   earth_greatsword_female: entry('earth_greatsword_female', 'tali', 63, '山靈・塔莉', {
     personality: '山裡長大的女孩，借東西一定會還，包括力氣。', description: '棕金長髮、石紋鎧甲、岩晶髮飾。', role: '山靈站場', difficulty: '簡單',
     playstyle: '血多時削韌強，血少時傷害高，兩種狀態都能打；推嶺壓住正面，山靈之拳從腳下偷襲。',
-    stats: { maxHp: 4860, attack: 72.5, moveSpeed: 4.8 },
+    stats: { maxHp: 4730, attack: 68.5, moveSpeed: 4.8 },
     combo: melee('tali', 'greatsword', [['attack3', 1.65, 0.32, 0.12, 0.42, 3.1, 80], ['attack2', 1.65, 0.31, 0.16, 0.42, 3.1, 190], ['slam', 2.35, 0.46, 0.12, 0.6, 3.1, 0]]),
     dodge: { name: '山徑步', distance: 3.8, duration: 0.37, invulnerableTo: 0.3, cooldown: 0.9 },
     passive: { id: 'tali_spirit', name: '山靈庇佑', description: '血量高於六成時削韌提高 30%；低於六成時傷害提高 20%。' },
@@ -77,7 +77,7 @@ export const EARTH_CHARACTERS = {
   earth_daggers_female: entry('earth_daggers_female', 'rico', 64, '地脈・莉可', {
     personality: '拆彈專家，也負責裝。', description: '灰棕短髮、黑金輕裝、晶體腰飾。', role: '埋線引爆', difficulty: '困難',
     playstyle: '命中會在對手身上埋線，閃避的瞬間一次拉動；打滿五層再閃，後退也是進攻。',
-    stats: { maxHp: 3560, attack: 61.5 },
+    stats: { maxHp: 3260, attack: 53 },
     combo: melee('rico', 'daggers', [['dagger2', 0.5, 0.09, 0.07, 0.18, 1.9, 120], ['attack1', 0.5, 0.09, 0.07, 0.18, 1.9, 120], ['dagger4', 0.52, 0.09, 0.07, 0.18, 1.9, 130], ['lunge', 0.38, 0.11, 0.16, 0.2, 2.2, 70, { multiHit: { count: 2, interval: 0.08 }, energyGain: 3 }], ['dagger5', 1.25, 0.17, 0.1, 0.35, 2.2, 90]]),
     dodge: { name: '引線步', distance: 4.4, duration: 0.3, invulnerableTo: 0.23, cooldown: 0.76 },
     passive: { id: 'rico_wire', name: '埋線', description: '命中在對手身上埋線（最多五層），閃避時全部引爆，不論距離多遠。' },
@@ -86,7 +86,7 @@ export const EARTH_CHARACTERS = {
   earth_pistol_female: entry('earth_pistol_female', 'ada', 65, '金砂・艾妲', {
     personality: '天才發明家，專利比朋友多。', description: '沙金長髮、米白科技服、金砂飾件。', role: '側翼火力', difficulty: '中等',
     playstyle: '每第三發普攻都有砂彈從兩側包夾；漩渦拖住腳步，回砂鏢去回各打一次。',
-    stats: { maxHp: 3800, attack: 67.1 },
+    stats: { maxHp: 4050, attack: 78.6 },
     combo: volley('ada', 'pistol', [[0.19, 0.15, 0.05, 0.24, 40, 13], [0.19, 0.09, 0.05, 0.24, 40, 13], [0.19, 0.09, 0.05, 0.24, 40, 13], [0.19, 0.09, 0.05, 0.25, 40, 13], [0.62, 0.3, 0.05, 0.47, 44, 15]]),
     dodge: { name: '鎏砂步', distance: 4.6, duration: 0.35, invulnerableTo: 0.27, cooldown: 0.94 },
     passive: { id: 'ada_drones', name: '側翼砂彈', description: '每第三次普攻射擊，兩側各補上一顆會轉彎的砂彈。' },
@@ -95,7 +95,7 @@ export const EARTH_CHARACTERS = {
   earth_axe_female: entry('earth_axe_female', 'marg', 66, '崩岩・瑪格', {
     personality: '拆除隊隊長，座右銘是「先拆了再說」。', description: '深棕短髮、黑金重裝、岩石紋肩甲。', role: '崩解壓制', difficulty: '中等',
     playstyle: '四次沉重的命中進入崩解，六秒內削韌提高四成；趁這段時間用岩肩撞貼上去打出失衡。',
-    stats: { maxHp: 5260, attack: 96 },
+    stats: { maxHp: 4900, attack: 84.9 },
     combo: melee('marg', 'axe', [['attack1', 1.3, 0.24, 0.13, 0.34, 2.7, 200], ['attack2', 1.35, 0.22, 0.13, 0.34, 2.7, 200], ['attack3', 1.45, 0.26, 0.12, 0.36, 2.8, 80], ['slam', 2, 0.42, 0.1, 0.55, 2.9, 0]]),
     dodge: { name: '碎石步', distance: 3.9, duration: 0.34, invulnerableTo: 0.27, cooldown: 0.86 },
     passive: { id: 'marg_break', name: '崩解', description: '沉重的攻擊命中四次後進入崩解六秒：削韌提高 40%，傷害提高 12%。' },

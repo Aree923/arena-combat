@@ -60,8 +60,8 @@ export class ThreatSensor {
       const dz = this.character.position.z - p.position.z;
       const approaching = dx * p.direction.x + dz * p.direction.z > 0;
       if (approaching && hypot(dx, dz) < Math.max(2.4, p.def.projectile.speed * PROJECTILE_REACT_TIME)) {
-        // 普通射擊頻率高，降低反應機率以免遠程武器被完全剋制
-        this.#notice(p, p.def.slot ? this.profile.dodgeSkillChance : this.profile.dodgeChance * 0.5, 0.03);
+        // 普通射擊頻率高，不能每發都躲，否則遠程武器會被完全剋制
+        this.#notice(p, p.def.slot ? this.profile.dodgeSkillChance : this.profile.dodgeShotChance, 0.03);
       }
     }
   }

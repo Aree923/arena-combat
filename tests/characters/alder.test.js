@@ -80,7 +80,7 @@ describe('19 焰心・阿爾', () => {
     sim.player.status.apply('ember_edge', sim.player);
     hits.length = 0;
     combo(2.7);
-    expect(hits[0].damage).toBe(Math.round(90 * 0.59 * 1.22));
+    expect(hits[0].damage).toBe(Math.round(sim.player.stats.attack * 0.59 * 1.22));
     expect(hits.some((h) => h.attack.id === 'ember_burst')).toBe(true);
   });
   it('專屬連段：五段六擊，節奏與標準單手劍不同', () => {
