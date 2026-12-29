@@ -20,6 +20,7 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   contexts.push(context);
   // 測試機沒有顯示卡，兩個瀏覽器同時軟體渲染會慢到每秒不到一幀；只降低渲染解析度，介面與戰鬥都不變
   await context.addInitScript(() => {
+    try { localStorage.setItem('arena-combat.fullscreen', 'off'); } catch { /* 空白頁 */ } // 模擬器在全螢幕時不能改變尺寸；全螢幕本身在 touch.spec.js 測
     const timer = setInterval(() => {
       const scene = window.__arena?.scene;
       if (!scene) return;
