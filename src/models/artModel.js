@@ -163,7 +163,7 @@ export function createArtModel({ geometry, shells, textures }, { rival = false }
   return {
     group, bones, weapons: { right: sword }, flow: [], sway,
     createClips(character, speed) {
-      this.bladePath = createBladePath(character.weapon, ART_SCALE);
+      this.bladePath = createBladePath(character.weapon, ART_SCALE, character.skills.list);
       return createAlderClips(character, { ...speed, scale: ART_SCALE });
     },
     createSlash: (...options) => new BladeSlash(...options),

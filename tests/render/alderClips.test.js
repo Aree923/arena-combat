@@ -13,7 +13,7 @@ const SCALE = 1.09;
 const character = new Character({ id: 'a', config: createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' }), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
 const { attacks, heavy, dash } = character.weapon;
 const clips = Object.fromEntries(createAlderClips(character, { ...CLIP_SPEED, scale: SCALE }).map((c) => [c.name, c]));
-const old = Object.fromEntries(createClips([...attacks, heavy, dash], character.dodge).map((c) => [c.name, c]));
+const old = Object.fromEntries(createClips([...attacks, heavy, dash, ...character.skills.list], character.dodge).map((c) => [c.name, c]));
 
 /** 在真正的骨架上播放到時間 t，讀出骨骼的世界座標 */
 function player(clip) {
@@ -37,6 +37,11 @@ describe('阿爾的專屬動作', () => {
     }
   });
 
+  it('閃避、受擊、倒下與技能也都換成專屬動作，時間與規則相同', () => {
+    for (const name of ['dodge', 'hit_flinch', 'hit_light', 'hit_heavy', 'hit_knockback', 'stunned', 'defeated']) expect(clips[name]?.duration, name).toBeCloseTo(old[name].duration, 5);
+    for (const def of character.skills.list) expect(clips[def.id]?.duration, def.id).toBeCloseTo(def.windup + def.active + def.recovery, 5);
+  });
+
   it('控制的骨骼與原本相同，混合時不會有骨骼留在舊姿勢', () => {
     const names = (c) => c.tracks.map((t) => t.name).sort();
     for (const name of Object.keys(clips)) expect(names(clips[name])).toEqual(names(old[name]));
@@ -58,6 +63,7 @@ describe('阿爾的專屬動作', () => {
       }
     }
     expect(path('ember_edge')).toBeUndefined();
+    expect(createBladePath(character.weapon, SCALE, character.skills.list)('ember_rush')).toBeDefined();
   });
 
   it('跑步著地時腳不滑：腳往後的速度等於前進速度', () => {

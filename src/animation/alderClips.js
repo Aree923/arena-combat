@@ -1,23 +1,14 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
+import { COIL, RAD, READY, STAB, TAU, chop, foot, pose } from './alderPoses.js';
+import { reactionKeys, skillKeys } from './alderActs.js';
 import { ARM, bakeReach, choreograph, solve } from './reachRig.js';
 
+export { READY };
+
 /**
- * 焰心・阿爾的專屬動作：待機、走、跑、五段普攻、重攻擊、衝刺攻擊。
+ * 焰心・阿爾的專屬動作：待機、走、跑、五段普攻、重攻擊、衝刺攻擊。閃避、受擊與技能在 alderActs.js。
  * 只換畫面。前搖、有效、後搖全部讀自攻擊定義，揮劍的角度也由判定的扇形推導，因此劍、刀光與判定同步。
  */
-const RAD = Math.PI / 180;
-const TAU = Math.PI * 2;
-const foot = (x, z, yaw = 0, heel = 0, lift = 0) => [x, z, yaw, heel, lift];
-const pose = (base, change) => ({ ...base, ...change });
-
-/** 備戰：側身低架，劍斜指前方下方，左手自然護在身前 */
-export const READY = Object.freeze({
-  at: [0.01, -0.075, -0.01], hips: [0.1, -0.42, 0.02], spine: [0.06, -0.1, 0], chest: [0.05, -0.12, 0], look: [0.03, 0.04],
-  hand: [-0.12, -0.35, 0.15], blade: [-0.22, -0.3, 0.92], edge: [0, 1, 0.3], elbow: [-0.45, -0.1, -1],
-  left: [0.12, 0.4, 0.25, 0.58], grab: [0],
-  footL: foot(0.13, 0.24, 0.05), footR: foot(-0.15, -0.23, -0.75, 0.12), spin: [0],
-});
-
 /** 水平方向 a（0 為正前、正值向左）、仰角 e 的單位方向 */
 const aim = (a, e) => [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 
@@ -68,17 +59,6 @@ const FEET2 = { footL: foot(0.15, 0.42, 0.1), footR: foot(-0.19, -0.34, -0.7, 0.
 const cut2 = (def) => slashKeys(def, END1, { wind: 0.55, tuck: [-0.3, 0.38, 0.15, 0.55], open: [-0.3, 0.6, 0.1, 0.45], trail: 0.75, rise: -0.3, fall: 0.48, body: 0.55, feet: FEET2, stepFeet: { footL: foot(0.14, 0.02, 0.2, 0.2, 0.1), footR: foot(-0.15, 0.1, -0.3) } });
 const END2 = slash(-65 * RAD - 0.81, 0.58, -1, { lag: 0.22, sink: 0.6, extend: 0.94, body: 0.55, left: [-0.3, 0.6, 0.1, 0.45], ...FEET2 });
 
-/** 直刺：收劍到腰後，整個人弓步送出去 */
-const COIL = pose(READY, {
-  at: [0, -0.17, -0.09], hips: [0.16, -0.75, 0], spine: [0.05, -0.18, 0], chest: [0.04, -0.25, 0], look: [0.02, 0],
-  hand: [-0.06, -0.24, -0.1], blade: [0.1, 0.06, 1], edge: [0, 1, 0], elbow: [-0.3, 0.1, -1],
-  left: [1.15, 0.12, 0.1, 0.4], footL: foot(0.13, 0.12, 0.2), footR: foot(-0.16, -0.1, -0.6, 0.1, 0.06),
-});
-const STAB = pose(READY, {
-  at: [0, -0.27, 0.14], hips: [0.36, 0.42, 0], spine: [0.1, 0.16, 0], chest: [0.0, 0.3, 0], look: [-0.02, 0],
-  hand: [0.05, -0.12, 0.42], blade: [0.03, 0.04, 1], edge: [0, 1, 0], elbow: [-0.4, -1, 0],
-  left: [-0.85, 0.4, 0.05, 0.3], footR: foot(-0.11, 0.5, -0.05), footL: foot(0.14, -0.34, 0.4, 0.5),
-});
 const PULL = pose(STAB, { at: [0, -0.24, 0.05], hips: [0.26, 0.05, 0], chest: [0, 0.02, 0], hand: [-0.02, -0.23, 0.14], elbow: [-0.3, -0.4, -1], left: [-0.35, 0.32, 0.2, 0.8] });
 function thrustKeys(def, from) {
   const { windup: w, active: v, recovery: r, multiHit } = def;
@@ -113,10 +93,7 @@ function whirlKeys(def, from) {
 }
 const END4 = pose(slash(0.75, 0.06, 1, { lag: 0.15, extend: 0.97, body: 0.7, lean: 0.2 }), { at: [0, -0.24, 0.05], footL: foot(0.17, 0.36, 0.1), footR: foot(-0.19, -0.29, -0.7, 0.3) });
 
-/** 下劈：蹲低 → 雙腳離地舉劍過頭 → 全身砸下。b 為劍在垂直面上的角度（90° 為正上方） */
-const chop = (b, change) => pose(READY, {
-  blade: [0.04, Math.sin(b), Math.cos(b)], edge: [0, Math.cos(b), -Math.sin(b)], elbow: [-0.9, -0.2, 0.1], look: [0.08, 0], hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], ...change,
-});
+/** 下劈：蹲低 → 雙腳離地舉劍過頭 → 全身砸下 */
 const CROUCH = chop(150 * RAD, {
   at: [0, -0.27, -0.04], hips: [0.32, -0.35, 0], spine: [0.12, -0.1, 0], chest: [0.08, -0.15, 0], hand: [-0.15, 0.0, 0.17], left: [0.95, 0.15, 0.5, 0.95], grab: [0],
   footL: foot(0.14, 0.18, 0.1), footR: foot(-0.16, -0.16, -0.4, 0.35), elbow: [-0.5, -1, -0.1],
@@ -190,8 +167,9 @@ function moves({ attacks, heavy, dash }) {
 }
 
 /** 刀光用：某一招在時間 t 時握劍的位置與劍的方向（已含模型放大倍率）；沒有專屬動作的招式回傳 undefined */
-export function createBladePath(weapon, scale) {
-  const paths = new Map(moves(weapon).map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
+export function createBladePath(weapon, scale, skills = []) {
+  const rush = skills.filter((def) => def.id === 'ember_rush').map((def) => [def, choreograph(skillKeys(def))]); // 突刺技能也沿著劍畫
+  const paths = new Map([...moves(weapon), ...rush].map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
   return (id) => paths.get(id);
 }
 
@@ -200,11 +178,13 @@ export function createBladePath(weapon, scale) {
  * @param {{run:number, walk:number, scale:number}} speed 片段以播放速率 1 對應的移動速度；scale 為模型放大倍率
  * @returns {import('three').AnimationClip[]} 與原本片段同名，用來取代它們
  */
-export function createAlderClips({ weapon }, { run, walk, scale }) {
+export function createAlderClips({ weapon, skills, dodge }, { run, walk, scale }) {
   return [
     bakeReach('idle', 2.8, idle),
     bakeReach('walk', WALK_TIME, (t) => gait(t / WALK_TIME, walk / scale, WALK_TIME, WALK)),
     bakeReach('run', RUN_TIME, (t) => gait(t / RUN_TIME, run / scale, RUN_TIME, RUN)),
+    ...Object.entries(reactionKeys(dodge)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
+    ...skills.list.filter(skillKeys).map((def) => bakeReach(def.id, def.windup + def.active + def.recovery, choreograph(skillKeys(def)))),
     ...moves(weapon).map(([def, sample]) => bakeReach(def.id, def.windup + def.active + def.recovery, sample)),
   ];
 }
