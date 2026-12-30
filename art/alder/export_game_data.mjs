@@ -8,7 +8,7 @@ import { createCharacterConfig } from '../../src/characters/characterFactory.js'
 import * as THREE from 'three';
 
 // 比例依使用者提供的 3D 參考調整：細長眼、鼻與嘴較低、下巴短而尖
-export const FACE = { faceWidth: 0.108, jawWidth: 0.93, chinLength: 0.143, eyeWidth: 0.062, eyeOpen: 0.035, eyeScale: 0.98, eyeSpacing: 0.105, eyeHeight: -0.02, eyeTilt: 0.13, irisSize: 0.95, browHeight: 0.036, browTilt: 0.17, browThickness: 0.004, lashThickness: 0.0082, noseHeight: -0.06, noseLength: 0.0085, mouthHeight: -0.0895, mouthWidth: 0.032, mouthCurve: 0.001, shineSize: 0.7 };
+export const FACE = { faceWidth: 0.108, jawWidth: 0.95, chinLength: 0.1445, eyeWidth: 0.062, eyeOpen: 0.035, eyeScale: 0.98, eyeSpacing: 0.105, eyeHeight: -0.0185, eyeTilt: 0.13, irisSize: 0.95, browHeight: 0.036, browTilt: 0.17, browThickness: 0.005, lashThickness: 0.0082, noseHeight: -0.056, noseLength: 0.0085, mouthHeight: -0.0885, mouthWidth: 0.044, mouthCurve: 0.001, shineSize: 0.7 };
 if (process.env.FACE) Object.assign(FACE, JSON.parse(process.env.FACE));
 const { appearance } = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' });
 export const params = { ...FACE_PRESETS.male, ...appearance.face, ...FACE };
