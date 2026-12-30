@@ -1,7 +1,6 @@
-// node shot.mjs <new|old> <out> : 真正的對戰鏡頭，固定步進
 // node art/alder/blade_check.mjs new：亂跑亂打 150 秒，逐格量劍的方向，找出突然轉向或翻面的動作
 import { chromium } from '@playwright/test'; import { createServer } from 'vite'; import fs from 'node:fs';
-const [,,mode,out,...pick]=process.argv;fs.mkdirSync(out,{recursive:true});
+const [,,mode,out,...pick]=process.argv;if(out)fs.mkdirSync(out,{recursive:true});
 const s=await createServer({root:process.cwd(),logLevel:'error',server:{port:mode==='new'?5331:5332,hmr:false,watch:null}});await s.listen();
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>/warn|error/.test(m.type())&&!/GPU stall|ERR_|502|404/.test(m.text())&&console.log(m.type(),m.text().slice(0,900)));
