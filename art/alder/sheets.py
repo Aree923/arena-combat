@@ -14,6 +14,10 @@ sheet('01 全身四面.jpg', [[('front', '正面'), ('q', '斜前'), ('side', '�
 sheet('02 臉與頭髮.jpg', [[('h_front', '正面'), ('h_q', '斜前（左）'), ('h_side', '左側')], [('h_ql', '斜前（右）'), ('h_bq', '斜後'), ('h_back', '背面')]], 640, 640, '臉與頭髮')
 sheet('03 與遊戲現有模型對照.jpg', [[('go_f', '遊戲現有'), ('g_f', '新模型'), ('go_b', '遊戲現有・背面'), ('g_b', '新模型・背面')]], 600, 600, '與遊戲現有模型對照', '同一鏡頭')
 sheet('04 細節.jpg', [[('d_chest', '胸前與肩'), ('d_top', '頭頂'), ('d_skirt', '下襬')], [('d_hand', '手與劍'), ('d_leg', '膝、脛甲與靴'), ('h_side', '側髮')]], 640, 640, '細節')
+T = Image.new('RGB', (2560, 1024), (40, 36, 40))
+for i, k in enumerate(('body', 'head', 'mask')):
+    if os.path.exists(f'{src}/alder_{k}.png'): T.paste(Image.open(f'{src}/alder_{k}.png').convert('RGB'), (1024*i, 0))
+T.save(f'{out}/06 貼圖.jpg', quality=88)
 sheet('05 焰心劍.jpg', [[('w_side', '側面')]], 1200, 420, '焰心劍')
 if prev:
     P = lambda k: f'{prev}/{k}.png'

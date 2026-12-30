@@ -45,7 +45,7 @@ HUB = C0+V(0, -.045, -.01)
 def wisp(m, P, w, thick=.34, n=10, belly=.38, sharp=1.35, base=.45, dark=0.0, roll=0.0, sect=None):
     """一束頭髮：外側有稜、內側平，中段最寬，末端收成尖。P 為三維控制點"""
     def r(t): k = (base+(1-base)*math.sin(min(1, t/belly)*math.pi/2))*(1-max(0, (t-belly*.8)/(1-belly*.8))**sharp); k = max(k, .012); return (w*k, w*thick*max(k**.8, .03))
-    sect = sect or LOCK; m.grid(tube(P, r, lambda c: c-HUB, sect, n, twist=roll), wrap=True, ends=(True, True)); m.tint(np.repeat(shade(np.linspace(0, 1, n), dark), len(sect), 0))
+    sect = sect or LOCK; m.grid(tube(P, r, lambda c: c-HUB, sect, n, twist=roll), wrap=True, ends=(True, True), usc=[1]*(len(sect)-2)+[.15, .15]); m.tint(np.repeat(shade(np.linspace(0, 1, n), dark), len(sect), 0))
 FLAT = [(-1, 0), (-.35, .8), (.45, .85), (1, 0), (0, -.25)]
 def fork(m, Q, w, twigs=(), **k):
     """主髮束加分岔：分岔與主束同根，後半段才散開。Q：(az, el, r)…；twigs：(方位偏移, 仰角偏移, 半徑偏移, 寬度比)"""
@@ -384,10 +384,11 @@ def scale_head(k, pivot=(0, 1.412, -.012)):
             for v in o.data.vertices: v.co = [p[i]+(v.co[i]-p[i])*k+(LIFT if i == 2 else 0) for i in range(3)]
 
 if __name__ == '__main__':
-    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); scale_head(float(sys.argv[3]) if len(sys.argv) > 3 else HEAD); dg = bpy.context.evaluated_depsgraph_get(); count = {}
+    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); scale_head(HEAD); dg = bpy.context.evaluated_depsgraph_get(); count = {}
     for o in bpy.data.objects:
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); g = o.users_collection[0].name; count.setdefault(g, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
     for g, v in count.items(): print(f'{g} {sum(v.values())}', '' if g == '臉' else v)
+    if '--no-paint' not in sys.argv: import paint; paint.run(out, HEAD, LIFT)
     print('合計', sum(sum(v.values()) for g, v in count.items() if g != '劍'))
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/alder.blend', compress=True)
     for name, pick in (('blockout', lambda g: g != '劍'), ('sword', lambda g: g == '劍')):

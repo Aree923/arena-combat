@@ -18,10 +18,11 @@ else {
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const g = o.geometry; const face = o.material.name === '臉'; const tint = g.getAttribute('_tint');
+    const g = o.geometry; const map = o.material.map, face = /^face/.test(o.name) || o.name === '額頭', skin = face || o.name === '頸'; const tint = !map && g.getAttribute('_tint');
     if (tint) g.setAttribute('color', tint);
-    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: face || o.material.name === '皮膚' ? 'face' : 'body', rimStrength: /金屬/.test(o.material.name) ? 0.2 : 0.09, vertexColors: !!tint, color: tint ? 0xffffff : c });
-    if ((face && !/skin|ear/.test(o.name)) || /頭皮/.test(o.name)) return;
+    if (map) map.anisotropy = 4;
+    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: skin ? 'face' : 'body', rimStrength: 0.09, vertexColors: !!tint, map, color: tint || map ? 0xffffff : c });
+    if ((face && !/skin|ear/.test(o.name)) || o.name === '頭皮') return;
     const plain = new THREE.BufferGeometry(); plain.setAttribute('position', g.getAttribute('position').clone()); plain.setIndex(g.index.clone()); plain.applyMatrix4(o.matrixWorld);
     const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : 'body'].push(m);
   });

@@ -44,32 +44,35 @@ def orient(P, F, core=None):
             for i in ids: F[i] = F[i][::-1]
     return F
 
+ISLANDS = []  # 每次 grid 是一塊貼圖：W 展開寬度、U 各欄位置、V 各列位置（公尺）、wrap 是否頭尾相接
 class Mesh:
     """累積頂點與面；最後建立成一個 Blender 物件"""
-    def __init__(s): s.v, s.f, s.m, s.n, s.t = [], [], [], 0, []
+    def __init__(s): s.v, s.f, s.m, s.n, s.t, s.uv = [], [], [], 0, [], []
     def add(s, P): P = np.asarray(P, float).reshape(-1, 3); i = s.n; s.v.append(P); s.n += len(P); s.t.append(np.zeros((len(P), 3))); return i
     def tint(s, rgb): s.t[-1] = np.broadcast_to(np.asarray(rgb, float), s.t[-1].shape)  # 最後加入的那一塊的頂點色（線性）
-    def face(s, f, mat=0): s.f.append(tuple(int(i) for i in f)); s.m.append(mat)
-    def grid(s, P, wrap=False, mat=0, flip=False, ends=(False, False)):
-        """P：列 × 行 × 3。mat 可為函式 (列, 行) → 材質編號"""
+    def face(s, f, mat=0, uv=None, isl=-1): f = tuple(int(i) for i in f); s.f.append(f); s.m.append(mat); s.uv.append((isl, dict(zip(f, uv or [(0, 0)]*len(f)))))
+    def grid(s, P, wrap=False, mat=0, flip=False, ends=(False, False), usc=None):
+        """P：列 × 行 × 3。mat 可為函式 (列, 行) → 材質編號。usc：各欄在貼圖上的寬度倍率"""
         P = np.asarray(P, float); R, C = P.shape[:2]; b = s.add(P); mt = mat if callable(mat) else (lambda r, c: mat)
+        d = np.linalg.norm(np.roll(P, -1, 1)-P, axis=2); d = (d.max(0)+d.mean(0))/2*(1 if usc is None else np.asarray(usc)); d = d if wrap else d[:-1]; U = np.r_[0, np.cumsum(np.maximum(d, 1e-5))]; W = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1), 1e-5))]; k = len(ISLANDS); ISLANDS.append(dict(W=float(U[-1]), U=U, V=W, wrap=wrap, C=C))
         for r in range(R-1):
             for c in range(C if wrap else C-1):
-                q = [b+r*C+c, b+r*C+(c+1) % C, b+(r+1)*C+(c+1) % C, b+(r+1)*C+c]; s.face(q[::-1] if flip else q, mt(r, c))
+                q = [b+r*C+c, b+r*C+(c+1) % C, b+(r+1)*C+(c+1) % C, b+(r+1)*C+c]; t = [(U[c], W[r]), (U[c+1], W[r]), (U[c+1], W[r+1]), (U[c], W[r+1])]; s.face(q[::-1] if flip else q, mt(r, c), t[::-1] if flip else t, k)
         for e, r in ((0, 0), (1, R-1)):
             if ends[e]:
-                q = [b+r*C+c for c in range(C)]; s.face(q if (e == 1) != flip else q[::-1], mt(min(r, R-2), 0))
+                q = [b+r*C+c for c in range(C)]; t = [(U[c], W[r]) for c in range(C)]; g = (e == 1) != flip; s.face(q if g else q[::-1], mt(min(r, R-2), 0), t if g else t[::-1], k)
         return s
     def build(s, name, mats, coll, core=None, mirror=False, half=False, sharp=40, solid=None, ball=None, tint=False, even=True, **props):
-        P = np.concatenate(s.v); F, M = s.f, s.m
+        P = np.concatenate(s.v); F, M, T = s.f, s.m, s.uv
         if half:  # 只保留左半邊，右半邊交給鏡射修改器
-            keep = P[:, 0] > -1e-6; idx = [i for i, f in enumerate(F) if all(keep[list(f)])]; F, M = [F[i] for i in idx], [M[i] for i in idx]
+            keep = P[:, 0] > -1e-6; idx = [i for i, f in enumerate(F) if all(keep[list(f)])]; F, M, T = [F[i] for i in idx], [M[i] for i in idx], [T[i] for i in idx]
             P = P.copy(); P[np.abs(P[:, 0]) < 1e-6, 0] = 0
         F = orient(P, F, core)
         if coll in WARP: P = WARP[coll](P.copy())
         me = bpy.data.meshes.new(name); me.from_pydata(to_bl(P).tolist(), [], F)
         for x in mats: me.materials.append(material(x))
         me.polygons.foreach_set('material_index', M)
+        L = me.uv_layers.new(name='UVMap'); L.data.foreach_set('uv', np.array([T[i][1][j] for i, f in enumerate(F) for j in f], float).ravel()); k = me.attributes.new('isl', 'INT', 'FACE'); k.data.foreach_set('value', [t[0] for t in T])
         if tint: k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', np.concatenate(s.t).ravel())
         me.polygons.foreach_set('use_smooth', [True]*len(F))
         import bmesh
