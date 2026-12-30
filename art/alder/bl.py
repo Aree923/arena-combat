@@ -11,6 +11,7 @@ smooth = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a
 pc = lambda x, k, y: PchipInterpolator(x, k)(np.clip(y, x[0], x[-1]))
 
 WARP = {}    # 集合 → 比例函式（遊戲座標的點 → 點）；建立物件時套用，造型程式不用逐一改數字
+linear = lambda h: np.array([((v/255+.055)/1.055)**2.4 if v > 10 else v/255/12.92 for v in (h >> 16 & 255, h >> 8 & 255, h & 255)])
 COLORS = {}  # 名稱 → sRGB
 def material(name, rgb=None):
     m = bpy.data.materials.get(name)
@@ -45,8 +46,9 @@ def orient(P, F, core=None):
 
 class Mesh:
     """累積頂點與面；最後建立成一個 Blender 物件"""
-    def __init__(s): s.v, s.f, s.m, s.n = [], [], [], 0
-    def add(s, P): P = np.asarray(P, float).reshape(-1, 3); i = s.n; s.v.append(P); s.n += len(P); return i
+    def __init__(s): s.v, s.f, s.m, s.n, s.t = [], [], [], 0, []
+    def add(s, P): P = np.asarray(P, float).reshape(-1, 3); i = s.n; s.v.append(P); s.n += len(P); s.t.append(np.zeros((len(P), 3))); return i
+    def tint(s, rgb): s.t[-1] = np.broadcast_to(np.asarray(rgb, float), s.t[-1].shape)  # 最後加入的那一塊的頂點色（線性）
     def face(s, f, mat=0): s.f.append(tuple(int(i) for i in f)); s.m.append(mat)
     def grid(s, P, wrap=False, mat=0, flip=False, ends=(False, False)):
         """P：列 × 行 × 3。mat 可為函式 (列, 行) → 材質編號"""
@@ -58,7 +60,7 @@ class Mesh:
             if ends[e]:
                 q = [b+r*C+c for c in range(C)]; s.face(q if (e == 1) != flip else q[::-1], mt(min(r, R-2), 0))
         return s
-    def build(s, name, mats, coll, core=None, mirror=False, half=False, sharp=40, solid=None, bevel=None, **props):
+    def build(s, name, mats, coll, core=None, mirror=False, half=False, sharp=40, solid=None, ball=None, tint=False, even=True, **props):
         P = np.concatenate(s.v); F, M = s.f, s.m
         if half:  # 只保留左半邊，右半邊交給鏡射修改器
             keep = P[:, 0] > -1e-6; idx = [i for i, f in enumerate(F) if all(keep[list(f)])]; F, M = [F[i] for i in idx], [M[i] for i in idx]
@@ -67,14 +69,18 @@ class Mesh:
         if coll in WARP: P = WARP[coll](P.copy())
         me = bpy.data.meshes.new(name); me.from_pydata(to_bl(P).tolist(), [], F)
         for x in mats: me.materials.append(material(x))
-        me.polygons.foreach_set('material_index', M); me.polygons.foreach_set('use_smooth', [True]*len(F))
+        me.polygons.foreach_set('material_index', M)
+        if tint: k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', np.concatenate(s.t).ravel())
+        me.polygons.foreach_set('use_smooth', [True]*len(F))
         import bmesh
         bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
         loose = [v for v in bm.verts if not v.link_faces]; bmesh.ops.delete(bm, geom=loose, context='VERTS'); bm.to_mesh(me); bm.free()
-        if sharp: me.set_sharp_from_angle(angle=math.radians(sharp))
+        if ball:  # 法線偏向球面：明暗成大塊面，不會一束一束碎掉。ball = (球心, 比例)
+            c, k = ball; n = np.array([v.vector[:] for v in me.vertex_normals]); q = norm(np.array([v.co[:] for v in me.vertices])-to_bl(np.asarray(c, float))); me.normals_split_custom_set_from_vertices(norm(n*(1-k)+q*k).tolist())
+        elif sharp: me.set_sharp_from_angle(angle=math.radians(sharp))
         o = bpy.data.objects.new(name, me); collection(coll).objects.link(o)
         if mirror or half: k = o.modifiers.new('鏡射', 'MIRROR'); k.use_axis = (True, False, False); k.use_clip = half; k.use_mirror_merge = half; k.merge_threshold = 1e-5
-        if solid: k = o.modifiers.new('厚度', 'SOLIDIFY'); k.thickness = solid[0]; k.offset = solid[1]; k.use_even_offset = True; k.material_offset = solid[2] if len(solid) > 2 else 0; k.material_offset_rim = solid[3] if len(solid) > 3 else 0
+        if solid: k = o.modifiers.new('厚度', 'SOLIDIFY'); k.thickness = solid[0]; k.offset = solid[1]; k.use_even_offset = even; k.material_offset = solid[2] if len(solid) > 2 else 0; k.material_offset_rim = solid[3] if len(solid) > 3 else 0
         for k, v in props.items(): o[k] = v
         return o
 

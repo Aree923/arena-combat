@@ -12,20 +12,21 @@ renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.shadowMap.enabled = 
 const scene = new THREE.Scene(), light = new Lighting(scene), root = new THREE.Group(); scene.add(root);
 if (q.get('model') === 'old') root.add(createCharacterModel(createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' }).appearance, 'sword').group);
 else {
-  const gltf = await new GLTFLoader().loadAsync('/art_preview/blockout.glb');
+  const load = (name) => new GLTFLoader().loadAsync(`/art_preview/${name}.glb`), gltf = await load(q.get('glb') ?? 'blockout');
+  if (q.get('hold')) { const s = (await load('sword')).scene; s.position.set(-0.18, 0.815, 0); gltf.scene.add(s); }
   const inks = { body: [], face: [] };
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const g = o.geometry; const face = o.material.name === '臉'; const tint = g.getAttribute('_tint');
     if (tint) g.setAttribute('color', tint);
-    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: face || o.material.name === '皮膚' ? 'face' : 'body', rimStrength: /金屬/.test(o.material.name) ? 0.2 : 0.09, vertexColors: face, color: face ? 0xffffff : c });
+    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: face || o.material.name === '皮膚' ? 'face' : 'body', rimStrength: /金屬/.test(o.material.name) ? 0.2 : 0.09, vertexColors: !!tint, color: tint ? 0xffffff : c });
     if ((face && !/skin|ear/.test(o.name)) || /頭皮/.test(o.name)) return;
     const plain = new THREE.BufferGeometry(); plain.setAttribute('position', g.getAttribute('position').clone()); plain.setIndex(g.index.clone()); plain.applyMatrix4(o.matrixWorld);
     const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : 'body'].push(m);
   });
   root.add(gltf.scene);
-  if (!q.get('wire')) for (const [k, list] of Object.entries(inks)) root.add(new THREE.Mesh(mergeGeometries(list), createOutlineMaterial(k === 'face' ? 0x7a3a30 : 0x2c1218, { scale: 0.0042, min: k === 'face' ? 0.0014 : 0.0021, max: 0.0075 })));
+  if (!q.get('wire')) for (const [k, list] of Object.entries(inks)) if (list.length) root.add(new THREE.Mesh(mergeGeometries(list), createOutlineMaterial(k === 'face' ? 0x7a3a30 : 0x2c1218, { scale: 0.0042, min: k === 'face' ? 0.0014 : 0.0021, max: 0.0075 })));
 }
 window.view = (deg, cx, cy, height, up = 0, dist = 0) => {
   const a = deg * Math.PI / 180, h = height / 2, w = h * W / H; let cam;
