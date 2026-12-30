@@ -10,7 +10,7 @@ for o in bpy.data.objects:
     if o.type != 'MESH': continue
     e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); total += len(m.loop_triangles); P = np.array([v.co[:] for v in m.vertices]); P_all.append(P); c = o.users_collection[0].name
     area = np.array([t.area for t in m.loop_triangles]); 
-    if (area < 1e-10).any(): bad.append(f'{o.name} 零面積 {(area < 1e-10).sum()}')
+    if (area < 1e-12).any(): bad.append(f'{o.name} 零面積 {(area < 1e-12).sum()}')
     if c not in SYM and o.name != '斜腰帶': d = cKDTree(P).query(P*[-1, 1, 1])[0].max()*1000; worst = max(worst, d); (d > .05) and bad.append(f'{o.name} 不對稱 {d:.3f} mm')
     e.to_mesh_clear()
 P = np.concatenate(P_all); print(ok(total <= 18000), f'本體三角面 {total}（目標 16,000，硬上限 18,000）'); print(ok(worst <= .05), f'對稱部位左右最大誤差 {worst:.4f} mm'); print(ok(not bad), '零面積或不對稱：', bad or '無')

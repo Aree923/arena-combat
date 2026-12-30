@@ -233,10 +233,19 @@ def face(data):
     """遊戲產生器的 18 個部位，各自是一個物件"""
     out = []; c = V(*data['center'])
     for i, p in enumerate(data['face']):
-        P = np.array(p['position']); F = []
+        P = np.array(p['position']); F = []; T = np.array(p['color']); q = data['params']
+        if p['name'] in ('irisRim', 'iris', 'irisGlow', 'pupil', 'shine'):  # 虹膜拉成正圓，上下緣由眼皮遮住；眼神才沉穩，不會驚訝
+            cy = q['eyeHeight']+.1*q['eyeWidth']*q['eyeScale']/2*math.sin(q['eyeTilt']); k = q['eyeWidth']*.74*1.02/(q['eyeOpen']*.97); P[:, 1] = cy+(P[:, 1]-cy)*k
+            if p['name'] == 'shine': P[:, 1] -= .0042*np.sign(P[:, 1]-cy)
+        lin = lambda h: np.array([((v/255+.055)/1.055)**2.4 for v in (h >> 16 & 255, h >> 8 & 255, h & 255)])
+        if p['name'] == 'iris': y = np.array(p['position'])[:, 1]; t = ((y-y.min())/np.ptp(y))[:, None]; T = np.where(t < .45, lerp(lin(0xffb84a), lin(0xd9661a), t/.45), lerp(lin(0xd9661a), lin(0x6e2409), (t-.45)/.55))  # 上深下亮
+        if p['name'] == 'irisRim': T = np.tile(lin(0x4a160c), (len(P), 1))
+        if p['name'] == 'pupil': T = np.tile(lin(0x2c0a0a), (len(P), 1))
+        if p['name'] == 'irisGlow': T = np.tile(lin(0xffd27a), (len(P), 1))
+        if p['name'] in ('skin', 'ear'): base = np.array([1, .753, .597]); T = base+(T-T[0])*.35  # 膚色較白、腮紅減弱
         for a, b, d, e in p['quads']: F += [(a, b, e), (b, d, e)] if sum(P[k][0] for k in (a, b, d, e)) < 0 else [(a, b, d), (a, d, e)]
         F = [f for f in F if np.linalg.norm(np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]])) > 1e-12]; me = bpy.data.meshes.new(f"face.{p['name']}"); me.from_pydata(to_bl(P+c).tolist(), [], F); me.polygons.foreach_set('use_smooth', [True]*len(F)); me.normals_split_custom_set_from_vertices(to_bl(np.array(p['normal'])).tolist())
-        k = me.attributes.new('_PART', 'FLOAT', 'POINT'); k.data.foreach_set('value', [float(i+1)]*len(P)); k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', np.array(p['color']).ravel()); me.materials.append(material('臉', 0xffffff))
+        k = me.attributes.new('_PART', 'FLOAT', 'POINT'); k.data.foreach_set('value', [float(i+1)]*len(P)); k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', T.ravel()); me.materials.append(material('臉', 0xffffff))
         o = bpy.data.objects.new(f"face.{p['name']}.{i:02d}", me); collection('臉').objects.link(o); out.append(o)
     return out
 
@@ -244,6 +253,7 @@ def build(data):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.system = 'METRIC'
     armature(data['bones']); face(data); hair(); neck(); coat(); sleeve(); hand(); pauldron(); epaulet(); waist(); skirt(); legs(); boots()
 
+HEAD = .87  # 頭部縮放：由約 6 頭身改為接近 7 頭身
 def scale_head(k, pivot=(0, 1.412, -.012)):
     """比例試做：頭髮與臉一起等比縮放，骨架不動"""
     p = to_bl(V(*pivot))
@@ -252,7 +262,7 @@ def scale_head(k, pivot=(0, 1.412, -.012)):
             for v in o.data.vertices: v.co = [p[i]+(v.co[i]-p[i])*k for i in range(3)]
 
 if __name__ == '__main__':
-    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); len(sys.argv) > 3 and scale_head(float(sys.argv[3])); dg = bpy.context.evaluated_depsgraph_get(); count = {}
+    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); scale_head(float(sys.argv[3]) if len(sys.argv) > 3 else HEAD); dg = bpy.context.evaluated_depsgraph_get(); count = {}
     for o in bpy.data.objects:
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); g = o.users_collection[0].name; count.setdefault(g, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
     for g, v in count.items(): print(f'{g} {sum(v.values())}', '' if g == '臉' else v)

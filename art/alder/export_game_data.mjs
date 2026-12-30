@@ -8,7 +8,8 @@ import { createCharacterConfig } from '../../src/characters/characterFactory.js'
 import { ALDER } from '../../src/models/designs/alder.js';
 import * as THREE from 'three';
 
-export const FACE = { faceWidth: 0.109, jawWidth: 0.95, chinLength: 0.147, eyeOpen: 0.0425, eyeWidth: 0.053, browThickness: 0.0052, noseLength: 0.0085, irisSize: 0.97 };
+// 比例依使用者提供的 3D 參考調整：細長眼、鼻與嘴較低、下巴短而尖
+export const FACE = { faceWidth: 0.109, jawWidth: 0.9, chinLength: 0.146, eyeWidth: 0.062, eyeOpen: 0.034, eyeScale: 0.9, eyeSpacing: 0.108, eyeHeight: -0.016, eyeTilt: 0.15, irisSize: 0.95, browHeight: 0.036, browTilt: 0.2, browThickness: 0.0042, lashThickness: 0.0078, noseHeight: -0.06, noseLength: 0.0085, mouthHeight: -0.0905, mouthWidth: 0.033, mouthCurve: 0.0006, shineSize: 0.72 };
 if (process.env.FACE) Object.assign(FACE, JSON.parse(process.env.FACE));
 const { appearance } = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' });
 export const params = { ...FACE_PRESETS.male, ...appearance.face, ...FACE };
