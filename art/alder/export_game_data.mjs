@@ -9,6 +9,7 @@ import { ALDER } from '../../src/models/designs/alder.js';
 import * as THREE from 'three';
 
 export const FACE = { faceWidth: 0.109, jawWidth: 0.95, chinLength: 0.147, eyeOpen: 0.0425, eyeWidth: 0.053, browThickness: 0.0052, noseLength: 0.0085, irisSize: 0.97 };
+if (process.env.FACE) Object.assign(FACE, JSON.parse(process.env.FACE));
 const { appearance } = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' });
 export const params = { ...FACE_PRESETS.male, ...appearance.face, ...FACE };
 

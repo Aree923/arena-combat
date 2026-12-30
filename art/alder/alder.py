@@ -244,8 +244,15 @@ def build(data):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.system = 'METRIC'
     armature(data['bones']); face(data); hair(); neck(); coat(); sleeve(); hand(); pauldron(); epaulet(); waist(); skirt(); legs(); boots()
 
+def scale_head(k, pivot=(0, 1.412, -.012)):
+    """比例試做：頭髮與臉一起等比縮放，骨架不動"""
+    p = to_bl(V(*pivot))
+    for c in ('臉', '頭髮'):
+        for o in bpy.data.collections[c].objects:
+            for v in o.data.vertices: v.co = [p[i]+(v.co[i]-p[i])*k for i in range(3)]
+
 if __name__ == '__main__':
-    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); dg = bpy.context.evaluated_depsgraph_get(); count = {}
+    data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); len(sys.argv) > 3 and scale_head(float(sys.argv[3])); dg = bpy.context.evaluated_depsgraph_get(); count = {}
     for o in bpy.data.objects:
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); g = o.users_collection[0].name; count.setdefault(g, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
     for g, v in count.items(): print(f'{g} {sum(v.values())}', '' if g == '臉' else v)
