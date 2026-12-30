@@ -57,6 +57,14 @@ function limb(root, target, pole, a, b, knee) {
   return { end, second, upper: along(first, front).multiply(a.tilt), lower: along(second, front).multiply(b.tilt) };
 }
 
+/** 握劍的手：劍指向 blade，手掌朝前臂的方向張開，手腕只往劍的方向彎，不會側折或扭轉 */
+function palmOf(forearm, p) {
+  const z = vec(p.blade).normalize();
+  const y = vec(p.edge).normalize().multiplyScalar(0.12).sub(forearm);
+  y.addScaledVector(z, -y.dot(z)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+}
+
 /** @returns {{position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向 */
 export function solve(p) {
   const spin = new THREE.Quaternion().setFromAxisAngle(UP, p.spin[0]);
@@ -79,11 +87,8 @@ export function solve(p) {
   // 右臂與劍
   const shoulder = rest.armR.offset.clone().applyQuaternion(chest).add(chestAt);
   const R = limb(shoulder, vec(p.hand).add(shoulder), vec(p.elbow), rest.foreR, rest.handR, false);
-  const z = vec(p.blade).normalize();
-  // 手掌朝前臂的方向張開：手腕只往劍的方向彎，不會側折或扭轉
-  const y = vec(p.edge).normalize().multiplyScalar(0.12).sub(R.second);
-  y.addScaledVector(z, -y.dot(z)).normalize();
-  const hand = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  const hand = p.palm ? new THREE.Quaternion(...p.palm).normalize() : palmOf(R.second, p);
+  const z = new THREE.Vector3(0, 0, 1).applyQuaternion(hand);
   // 手腕的扭轉分一半給前臂，袖口才不會像毛巾一樣擰在一起
   const local = R.lower.clone().invert().multiply(hand);
   const twist = new THREE.Quaternion(0, local.y, 0, local.w).normalize();
@@ -129,7 +134,7 @@ export function solve(p) {
     out[`foot${side}`] = leg.lower.clone().invert().multiply(flat);
   }
   out.hips = spin.clone().multiply(hips);
-  return { position: hipsAt.applyQuaternion(spin), rotation: out, grip: R.end.clone().applyQuaternion(spin), blade: z.clone().applyQuaternion(spin) };
+  return { position: hipsAt.applyQuaternion(spin), rotation: out, grip: R.end.clone().applyQuaternion(spin), blade: z.clone().applyQuaternion(spin), palm: hand };
 }
 
 /** 單調三次內插：經過每個關鍵姿勢、不會衝過頭，速度也連續 */
@@ -158,11 +163,26 @@ function curve(times, values) {
 /** 各部位先後動的時間差（秒，正值較早）：腰先轉、胸跟上、劍最後，左手與頭稍晚 */
 const LEAD = { at: 0.012, hips: 0.03, spine: 0.02, chest: 0.01, left: -0.03 };
 
-/** 關鍵姿勢 → 取樣函式。@param {[number, object][]} keys [秒, 姿勢] */
+/**
+ * 關鍵姿勢 → 取樣函式。@param {[number, object][]} keys [秒, 姿勢]
+ * 握劍的方向在每個關鍵姿勢先算成四元數再內插：逐格重算時，前臂與劍一接近直線手掌就會翻面，劍看起來會突然跑掉
+ */
 export function choreograph(keys, { lead = 1 } = {}) {
   const times = keys.map(([t]) => t);
+  const palms = keys.map(([, p]) => solve(p).palm);
+  // roll：這個姿勢只先轉完幾成手腕，剩下的留給下一個姿勢，避免在一兩格之內整個翻面
+  keys.forEach(([, { roll = 1 }], i) => {
+    if (!i || roll === 1) return;
+    const axis = (q, v) => new THREE.Vector3(...v).applyQuaternion(q);
+    const [blade, up] = [axis(palms[i], [0, 0, 1]), axis(palms[i], [0, 1, 0])];
+    const before = axis(palms[i - 1], [0, 1, 0]).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(axis(palms[i - 1], [0, 0, 1]), blade));
+    const angle = Math.atan2(new THREE.Vector3().crossVectors(before, up).dot(blade), before.dot(up));
+    palms[i].premultiply(new THREE.Quaternion().setFromAxisAngle(blade, -angle * (1 - roll)));
+  });
+  palms.forEach((q, i) => { if (i && q.dot(palms[i - 1]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); });
+  const palm = [0, 1, 2, 3].map((k) => curve(times, palms.map((q) => q.toArray()[k])));
   const tracks = Object.entries(CHANNELS).map(([name, size]) => [name, (LEAD[name] ?? 0) * lead, Array.from({ length: size }, (_, i) => curve(times, keys.map(([, p]) => p[name][i])))]);
-  return (t) => Object.fromEntries(tracks.map(([name, ahead, list]) => [name, list.map((f) => f(t + ahead))]));
+  return (t) => ({ ...Object.fromEntries(tracks.map(([name, ahead, list]) => [name, list.map((f) => f(t + ahead))])), palm: palm.map((f) => f(t)) });
 }
 
 /** 取樣函式 → AnimationClip；與原本的片段使用相同的軌道，可以互相混合 */

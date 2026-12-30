@@ -32,8 +32,13 @@ export function bendLoose(material, sway) {
     shader.vertexShader = vertexShader
       .replace('#include <common>', '#include <common>\nattribute float loose; uniform vec4 looseSway;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        #ifdef USE_SKINNING
         float looseWave = sin(looseSway.w - position.y * 21.0 + position.x * 13.0);
-        transformed += loose * (looseSway.xyz * (1.0 + 0.3 * looseWave) + vec3(looseWave, 0.0, cos(looseSway.w * 0.8 + position.x * 17.0)) * (0.0035 + 0.16 * length(looseSway.xyz)));`);
+        // 頭髮只能往外飄，不能被壓進頭裡，否則往後閃時會露出後腦
+        vec3 looseOut = normalize((bindMatrixInverse * skinMatrix * bindMatrix * vec4(position - vec3(0.0, 1.57, -0.01), 0.0)).xyz);
+        vec3 looseShift = looseSway.xyz - looseOut * min(0.0, dot(looseSway.xyz, looseOut));
+        transformed += loose * (looseShift * (1.0 + 0.3 * looseWave) + vec3(looseWave, 0.0, cos(looseSway.w * 0.8 + position.x * 17.0)) * (0.0035 + 0.16 * length(looseSway.xyz)));
+        #endif`);
     if (shader.vertexShader === vertexShader || !shader.vertexShader.includes('looseWave')) throw new Error('Loose parts: shader changed');
   };
 }

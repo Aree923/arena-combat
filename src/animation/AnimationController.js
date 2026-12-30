@@ -5,9 +5,12 @@ import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
+import { Settle } from './Settle.js';
 
 const DAZE = { from: 0.22, to: 0.8 }; // 失衡動畫中，暈眩重複的那一段
 const LOOPING = new Set(['idle', 'walk', 'run']);
+/** 專屬動作切換時，舊姿勢多久完全讓給新姿勢（秒）。都短於前搖，打到人的時候已經是完整的新動作 */
+const SETTLE_TIME = { [C.ATTACKING]: 0.12, [C.CASTING]: 0.14, [C.DODGING]: 0.09, [C.HIT]: 0.07, [C.STUNNED]: 0.12, [C.DEFEATED]: 0.15 };
 const RUN_THRESHOLD = 3.6;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -20,6 +23,10 @@ export class AnimationController {
   #quaternion = new THREE.Quaternion();
   #flow = new ClothFlow();
   #facing = null; // 上一幀臀部的朝向，供專屬動作計算轉身速度
+  #dodgeTime = 0;
+  #dodgeTurn = 0; // 閃避方向與最接近的四個正方向之間的差
+  #lastTime = 0;
+  #part = 0; // 閃避時下襬往兩側分開的程度
   /** 混合器最後輸出的純動畫姿勢，不含之後加上的轉向與防穿模修正 */
   #pose = [];
 
@@ -31,7 +38,8 @@ export class AnimationController {
     const clips = createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list.map((s) => (s.slot === 'ultimate' ? { ...s, ultimatePose: getLook(character.config.id).ultimate[3] } : s))], character.dodge);
     // 專屬動作：同名片段直接取代，時間仍由攻擊定義決定
     const own = new Map(model.createClips?.(character, CLIP_SPEED).map((clip) => [clip.name, clip]));
-    for (const clip of clips.map((c) => own.get(c.name) ?? c)) {
+    const extra = [...own.values()].filter((clip) => !clips.some((c) => c.name === clip.name)); // 原本沒有的片段，例如分方向的閃避
+    for (const clip of [...clips.map((c) => own.get(c.name) ?? c), ...extra]) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);
@@ -42,6 +50,7 @@ export class AnimationController {
       this.actions[clip.name] = action;
     }
     this.current = 'idle';
+    this.settle = own.size ? new Settle(Object.values(model.bones)) : null;
     this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone() }));
   }
 
@@ -53,7 +62,7 @@ export class AnimationController {
       case C.CASTING:
         return { name: attack.def.id, time: attack.elapsed, fade: 30 };
       case C.DODGING:
-        return { name: 'dodge', time: state.time, fade: 35 };
+        return { name: this.#dodgeClip(state.time), time: state.time, fade: 35 };
       case C.HIT:
         return { name: `hit_${this.character.reaction}`, time: state.time, fade: 45 };
       case C.STUNNED:
@@ -63,6 +72,21 @@ export class AnimationController {
       default:
         return this.#selectGrounded(Math.hypot(velocity.x, velocity.z));
     }
+  }
+
+  /** 閃避開始時決定往哪個方向，整段不再改變。沒有分方向動作的角色一律用原本的片段 */
+  #dodgeClip(time) {
+    if (!this.actions.dodge_back) return 'dodge';
+    if (this.current.startsWith('dodge') && time >= this.#dodgeTime) {
+      this.#dodgeTime = time;
+      return this.current;
+    }
+    this.#dodgeTime = time;
+    const { x, z } = this.character.dodgeDirection;
+    const angle = wrapAngle(yawOf(x, z) - this.character.yaw);
+    const side = Math.abs(angle) < Math.PI / 4 ? 0 : Math.abs(angle) > Math.PI * 0.75 ? 2 : 1;
+    this.#dodgeTurn = side === 0 ? angle : side === 2 ? wrapAngle(angle + Math.PI) : angle - Math.sign(angle) * (Math.PI / 2);
+    return ['dodge', angle > 0 ? 'dodge_left' : 'dodge_right', 'dodge_back'][side];
   }
 
   /** 失衡比動畫長（Boss）時，中間的暈眩重複播放，最後才站穩 */
@@ -84,6 +108,9 @@ export class AnimationController {
   update(dt) {
     const choice = this.#select();
     const heading = this.#localHeading();
+    // 換動作，或同一個動作從頭再來（連續受擊）
+    const changed = choice.name !== this.current || (choice.time !== undefined && choice.time < this.#lastTime - 1e-4);
+    this.#lastTime = choice.time ?? 0;
     this.current = choice.name;
 
     const active = this.actions[choice.name];
@@ -93,10 +120,11 @@ export class AnimationController {
       active.time = clamp(choice.time, 0, active.getClip().duration);
     } else active.timeScale = choice.rate * (heading.backwards ? -1 : 1);
 
-    this.#blend(choice.name, damp(choice.fade, dt));
+    this.#blend(choice.name, this.settle ? 1 : damp(choice.fade, dt));
     this.#restorePose();
     this.mixer.update(dt);
     this.#savePose();
+    this.settle?.update(dt, changed ? SETTLE_TIME[this.character.state.current] ?? 0.18 : 0);
     this.#turnLegs(heading.yaw, dt);
     this.#swayCloth(dt);
   }
@@ -135,6 +163,7 @@ export class AnimationController {
     const { velocity, yaw, state } = this.character;
     const moving = state.is(C.MOVING, C.DODGING) && Math.hypot(velocity.x, velocity.z) > 0.4;
     if (!moving) return { yaw: 0, backwards: false };
+    if (this.actions.dodge_back && state.is(C.DODGING)) return { yaw: this.#dodgeTurn, backwards: false };
     const angle = wrapAngle(yawOf(velocity.x, velocity.z) - yaw);
     const backwards = Math.abs(angle) > 1.9 && state.is(C.MOVING);
     return { yaw: backwards ? wrapAngle(angle + Math.PI) : angle, backwards };
@@ -149,7 +178,7 @@ export class AnimationController {
     const { hips, spine } = this.model.bones;
     hips.quaternion.premultiply(this.#quaternion.setFromAxisAngle(UP, this.#legYaw));
     // 閃避時整個身體順著方向，移動時只轉下半身
-    const counter = this.character.state.is(C.DODGING) ? 0.35 : 0.85;
+    const counter = this.character.state.is(C.DODGING) && !this.actions.dodge_back ? 0.35 : 0.85;
     spine.quaternion.premultiply(this.#quaternion.setFromAxisAngle(UP, -this.#legYaw * counter));
   }
 
@@ -166,7 +195,9 @@ export class AnimationController {
       const spin = this.#spin(dt);
       this.model.sway.update(dt, { ...motion, spin });
       fling = Math.min(0.5, Math.abs(spin) * 0.03); // 轉身越快，衣襬甩得越開
-      motion.across += clamp(spin * 0.3, -6, 6);
+      this.#part += ((this.current.startsWith('dodge') ? 1 : 0) - this.#part) * damp(this.current.startsWith('dodge') ? 40 : 8, dt);
+      fling = Math.max(fling, this.#part * (this.current === 'dodge' ? 0 : this.current === 'dodge_back' ? 0.16 : 0.42)); // 側跳時腿張得很開，下襬跟著往兩側分
+      motion.across = clamp(motion.across, -2.5, 2.5) + clamp(spin * 0.3, -6, 6); // 側向閃避的速度很高，不限制的話下襬會被推進腿裡
       motion.along += Math.min(3, Math.abs(spin) * 0.22);
     }
     this.#flow.update(dt, motion);
@@ -189,6 +220,7 @@ export class AnimationController {
   /** 閃避時身體傾斜的方向（供外層套用） */
   get dodgeLean() {
     const { state } = this.character;
+    if (this.actions.dodge_back) return 0; // 分方向的閃避已經包含傾斜
     return state.is(C.DODGING) ? Math.sin(clamp(state.time / this.character.dodge.duration, 0, 1) * Math.PI) * 0.22 : 0;
   }
 

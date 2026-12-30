@@ -1,3 +1,4 @@
+import { COMBAT_STATE } from '../combat/CombatState.js';
 import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
 import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../characters/characterFactory.js';
@@ -28,6 +29,7 @@ const SENSITIVITY_KEY = 'arena-combat.sensitivity';
 const QUALITY_KEY = 'arena-combat.quality'; // 每個裝置的效能不同，所以只存在裝置上，不跟著帳號
 const ENTRANCE = Object.freeze({ delay: 0.9, slot: 'skill1' }); // 解鎖演出：站定後施放自己的第一技能
 const toId = ({ element, weapon, gender }) => `${element}_${weapon}_${gender}`;
+const DODGE_KICK = 5; // 閃避時視野張開的角度
 const NO_LOOK = Object.freeze({ x: 0, y: 0 });
 
 /** 組合根：連接各系統並依 GameState 決定每幀要更新什麼。 */
@@ -412,6 +414,7 @@ export class Game {
     // 自己的大招：起手時稍微拉近，施放瞬間拉遠
     simulation.events.on('skillStarted', ({ character, skill }) => character === local && skill.slot === 'ultimate' && this.camera.punch(7, 5));
     simulation.events.on('skillReleased', ({ character, skill }) => character === local && skill.slot === 'ultimate' && this.camera.punch(-6, 24));
+    simulation.events.on('dodged', ({ character }) => character === local && this.scene.look && this.camera.punch(-DODGE_KICK, 15)); // 新畫面試用：閃避時視野瞬間張開，再收回來
     this.ui.hud.bind(this.session, names);
     this.audio.bind(simulation);
     this.camera.snap(local.position, foe.position);
@@ -494,7 +497,8 @@ export class Game {
   }
 
   #updateCamera(dt) {
-    if (this.session.local.attack?.def.slot !== 'ultimate') this.camera.punch(0); // 大招被中斷或已結束時回到原本的視角
+    const dodging = this.scene.look && this.session.local.state.is(COMBAT_STATE.DODGING);
+    if (this.session.local.attack?.def.slot !== 'ultimate' && !dodging) this.camera.punch(0); // 大招被中斷或已結束時回到原本的視角
     const [player] = this.session.views;
     if (this.#isShowcase) {
       this.#updateMenuCamera(dt, player.position);

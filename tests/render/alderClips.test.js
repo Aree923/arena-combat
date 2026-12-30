@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { Settle } from '../../src/animation/Settle.js';
 import { CLIP_SPEED, createClips } from '../../src/animation/animationClips.js';
 import { createAlderClips, createBladePath } from '../../src/animation/alderClips.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
@@ -44,7 +45,7 @@ describe('阿爾的專屬動作', () => {
 
   it('控制的骨骼與原本相同，混合時不會有骨骼留在舊姿勢', () => {
     const names = (c) => c.tracks.map((t) => t.name).sort();
-    for (const name of Object.keys(clips)) expect(names(clips[name])).toEqual(names(old[name]));
+    for (const name of Object.keys(clips)) expect(names(clips[name])).toEqual(names(old[name] ?? old.dodge)); // 分方向的閃避原本沒有
   });
 
   it('所有數值都有效', () => {
@@ -112,6 +113,42 @@ describe('阿爾的專屬動作', () => {
         last = bend;
       }
     }
+  });
+
+  it('四個方向的閃避長度都與原本相同', () => {
+    for (const name of ['dodge', 'dodge_back', 'dodge_left', 'dodge_right']) expect(clips[name]?.duration, name).toBeCloseTo(character.dodge.duration, 5);
+  });
+
+  it('劍不會在一格之內突然跑掉或翻面', () => {
+    for (const clip of Object.values(clips)) {
+      const { bones, root } = createSkeleton();
+      const mixer = new THREE.AnimationMixer(root);
+      mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
+      let last = null;
+      for (let t = 0; t <= clip.duration; t += 1 / 60) {
+        mixer.setTime(Math.min(t, clip.duration - 1e-4));
+        root.updateMatrixWorld(true);
+        const q = bones.handR.getWorldQuaternion(new THREE.Quaternion());
+        if (last) expect(THREE.MathUtils.radToDeg(q.angleTo(last)), `${clip.name} ${t.toFixed(2)}`).toBeLessThan(75);
+        last = q;
+      }
+    }
+  });
+
+  it('切換動作時從原本的姿勢出發，時間到就完全是新動作', () => {
+    const bone = new THREE.Bone();
+    const settle = new Settle([bone]);
+    const target = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.6);
+    let last = bone.quaternion.clone();
+    let most = 0;
+    for (let i = 0; i < 12; i++) {
+      bone.quaternion.copy(target);
+      settle.update(1 / 60, i === 0 ? 0.12 : 0);
+      most = Math.max(most, bone.quaternion.angleTo(last));
+      last = bone.quaternion.clone();
+    }
+    expect(last.angleTo(target)).toBeLessThan(1e-3);
+    expect(most).toBeLessThan(1); // 149 度的差距，任何一格都不超過 57 度
   });
 
   it('循環動作首尾相接', () => {

@@ -41,7 +41,7 @@ function slashKeys(def, from, { wind, trail, rise, fall, bow = 0.42, feet, stepF
   const at = (u) => slash(-half + 2 * half * u, rise + (fall - rise) * u - Math.sin(u * Math.PI) * bow, way, { ...style, lag: 0.95 - 0.8 * u, extend: 0.86 + 0.12 * Math.min(1, u * 2), left: mixTo(tuck, open, u), ...feet });
   return [
     [0, from],
-    [w * 0.55, slash(-half - wind * way, rise * 1.4, way, { ...style, lag: 1.15, sink: 0.35, extend: 0.72, lean: 0.12, drop: -0.13, left: tuck, ...stepFeet })],
+    [w * 0.55, slash(-half - wind * way, rise * 1.4, way, { ...style, lag: 1.15, sink: 0.35, extend: 0.72, lean: 0.12, drop: -0.13, left: tuck, roll: 0.55, ...stepFeet })],
     [w, at(0)], [w + v * 0.33, at(0.33)], [w + v * 0.66, at(0.66)], [w + v, at(1)],
     [w + v + 0.07, slash(half + trail * way, fall * 1.15, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.97, left: open, ...feet })],
     [w + v + r * 0.5, slash(half + (trail + 0.06) * way, fall * 1.2, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.94, left: open, ...feet })],
@@ -149,7 +149,7 @@ function gait(phase, speed, period, g) {
   const f = ({ z, heel, lift, toe }, side) => foot(side * g.width, z, -side * 0.02, heel - toe, lift);
   return pose(READY, {
     at: [Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2) * -0.012, g.drop - up * g.bounce, 0], hips: [g.lean, -s * g.twist, s * 0.03], spine: [g.lean * 0.35, s * g.twist * 0.8, 0], chest: [g.lean * 0.2, s * g.twist * 1.3 - g.carry * 0.16, 0], look: [0.02, 0],
-    hand: [-0.13 - g.carry * 0.03, -0.35 + up * 0.012, 0.12 - g.carry * 0.3 + s * g.arms * 0.1], blade: [-0.3 - g.carry * 0.06, -0.42 + g.carry * 0.18 + up * 0.03, 0.86 - g.carry * 1.72 - s * 0.06], edge: [0, 1, 0.3 - g.carry * 0.6], elbow: [-0.6, 0.3, -0.8],
+    hand: [-0.13 - g.carry * 0.03, -0.35 + up * 0.012, 0.12 - g.carry * 0.3 + s * g.arms * 0.1], blade: [-0.44 - g.carry * 0.3, -0.38 - g.carry * 0.06 + up * 0.03, 0.8 - g.carry * 0.95 - s * 0.06], edge: [0, 1, 0.3], elbow: [-0.6, 0.3, -0.8],
     left: [0.12 * g.arms - s * g.arms * 0.8, 0.2, 0.2 + Math.max(0, -s) * 0.25 * g.arms, 0.5 + g.arms * (0.85 - s * 0.2)],
     footL: f(L, 1), footR: f(R, -1),
   });

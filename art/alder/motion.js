@@ -22,15 +22,15 @@ export class Puppet {
     this.clearance = new BodyClearance(this.model, 'sword');
     this.clips = Object.keys(this.animation.actions);
   }
-  length(clip) { return this.animation.actions[clip].getClip().duration; }
+  length(clip) { return (this.animation.actions[clip] ?? this.animation.actions.dodge).getClip().duration; }
   /** t：0～1。前面先跑 1.5 秒讓混合與布料穩定下來 */
   pose(clip, t, { warm = true } = {}) {
     const c = this.character, at = { current: C.IDLE, time: 0, is: (...s) => s.includes(at.current) }, len = this.length(clip); c.velocity = { x: 0, y: 0, z: 0 }; c.attack = null;
     const all = [...c.weapon.attacks, c.weapon.heavy, c.weapon.dash, ...c.skills.list], def = all.find((d) => d.id === clip);
-    if (clip === 'walk' || clip === 'run') { at.current = C.MOVING; c.velocity.z = clip === 'run' ? 5.4 : 2.2; } else if (clip === 'dodge') { at.current = C.DODGING; c.velocity.z = 6; } else if (clip.startsWith('hit_')) { at.current = C.HIT; c.reaction = clip.slice(4); } else if (clip === 'stunned') at.current = C.STUNNED; else if (clip === 'defeated') at.current = C.DEFEATED; else if (def) at.current = C.ATTACKING;
+    if (clip === 'walk' || clip === 'run') { at.current = C.MOVING; c.velocity.z = clip === 'run' ? 5.4 : 2.2; } else if (clip.startsWith('dodge')) { at.current = C.DODGING; const [x, z] = { dodge: [0, 1], dodge_back: [0, -1], dodge_left: [1, 0], dodge_right: [-1, 0] }[clip]; c.yaw = 0; c.dodgeDirection = { x, z }; c.velocity.x = x * 6; c.velocity.z = z * 6; } else if (clip.startsWith('hit_')) { at.current = C.HIT; c.reaction = clip.slice(4); } else if (clip === 'stunned') at.current = C.STUNNED; else if (clip === 'defeated') at.current = C.DEFEATED; else if (def) at.current = C.ATTACKING;
     if (clip === 'idle') at.current = C.IDLE;
     Object.defineProperty(c, 'state', { value: at, configurable: true, writable: true });
-    const step = (time, dt) => { at.time = time; if (def) c.attack = { def, elapsed: time }; const a = this.animation.actions[clip]; if (['idle', 'walk', 'run'].includes(clip)) a.time = time % len; this.animation.update(dt); if (['idle', 'walk', 'run'].includes(clip)) { a.time = time % len; this.animation.update(0); } this.clearance.update(at.current !== C.DEFEATED); };
+    const step = (time, dt) => { at.time = time; if (clip.startsWith('dodge')) { const v = 20 * (1 - time / len); c.velocity.x = c.dodgeDirection.x * v; c.velocity.z = c.dodgeDirection.z * v; } /* 與遊戲相同：一開始最快，線性減到零 */ if (def) c.attack = { def, elapsed: time }; const a = this.animation.actions[clip]; if (['idle', 'walk', 'run'].includes(clip)) a.time = time % len; this.animation.update(dt); if (['idle', 'walk', 'run'].includes(clip)) { a.time = time % len; this.animation.update(0); } this.clearance.update(at.current !== C.DEFEATED); };
     if (warm) for (let i = 0; i < 90; i++) step(0, 1 / 60);
     const n = Math.max(1, Math.round((t * len) * 60)); for (let i = warm ? 1 : n; i <= n; i++) step((i / n) * t * len, 1 / 60);
     this.model.group.updateMatrixWorld(true);

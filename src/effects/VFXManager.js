@@ -30,7 +30,7 @@ export class VFXManager {
     this.particles = new ParticlePool(scene);
     this.emitter = new ElementEmitter(this.particles);
     this.marks = new ImpactMarks(scene);
-    this.slashes = views.map((v) => v.model.createSlash?.(scene, v, v.character.config.appearance, (...hit) => this.#onSlam(...hit)) ?? new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
+    this.slashes = views.map((v) => v.model.createSlash?.(scene, v, v.character.config.appearance, (...hit) => this.#onSlam(...hit), ({ position }) => this.#dust(position, 14, 3)) ?? new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
     this.skills = new SkillVFX(scene, views, hazards, this.particles, this.emitter, (zone) => events.emit('zoneShown', { zone }));
     this.signature = new SkillSignature(scene, events, views, this.emitter);
     this.ghosts = new Afterimages(scene, views);
@@ -156,19 +156,25 @@ export class VFXManager {
   }
 
   /** 突進與閃避的速度感：移動夠快時沿路留下元素拖尾，量依距離計算，與 FPS 無關 */
-  #updateTrails() {
+  #updateTrails(camera) {
     for (const view of this.views) {
       const { character, position } = view;
       const last = this.#last.get(view) ?? this.#last.set(view, position.clone()).get(view);
       const moved = Math.hypot(position.x - last.x, position.z - last.z);
       const rushing = character.isAlive && (character.state.is(COMBAT_STATE.DODGING) || character.attack);
       if (rushing && moved > 0 && moved < 3 && Math.hypot(character.velocity.x, character.velocity.z) > RUSH_SPEED) {
-        this.#owed += moved * 16;
+        const clear = Boolean(view.model.createSlash); // 專屬動作：閃避與突進的特效不能蓋住身體
+        this.#owed += moved * (clear ? 7 : 16);
         const count = Math.floor(this.#owed);
         this.#owed -= count;
-        this.emitter.trail(character, last, position, { count });
+        const [bx, bz] = [(last.x - position.x) / moved, (last.z - position.z) / moved];
+        if (clear) this.emitter.trail(character, this.#p.set(last.x + bx * 0.9, last.y, last.z + bz * 0.9), this.#v.set(position.x + bx * 0.6, position.y, position.z + bz * 0.6), { count, height: 0.4, scale: 0.8 });
+        else this.emitter.trail(character, last, position, { count });
         const run = (this.#run.get(view) ?? GHOST_EVERY) + moved;
-        if (run >= GHOST_EVERY) this.ghosts.leave(view);
+        if (run >= GHOST_EVERY) {
+          if (!clear) this.ghosts.leave(view);
+          else if (camera && -(bx * (position.x - camera.position.x) + bz * (position.z - camera.position.z)) < 0.6 * camera.position.distanceTo(position)) this.ghosts.leave(view, { x: position.x + bx * 1.1, z: position.z + bz * 1.1 }); // 往前閃時，身後就是鏡頭前方，殘影會擋住人
+        }
         this.#run.set(view, run % GHOST_EVERY);
       } else if (!rushing) this.#run.delete(view);
       last.copy(position);
@@ -184,7 +190,7 @@ export class VFXManager {
     this.nature.update(dt);
     this.particles.update(dt);
     this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
-    this.#updateTrails();
+    this.#updateTrails(camera);
     this.marks.update(dt, camera);
     this.ghosts.update(dt, camera, renderer);
   }

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { COMBAT_STATE } from '../combat/CombatState.js';
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { SlashArc } from './SlashArc.js';
 
 const FADE = 0.2;
 const STEPS = 56;
+const SKID_AT = 0.36; // 閃避落腳煞住的時刻（佔全長的比例），揚起塵土
 const THICK = 0.2; // 刀鋒新月的半寬（公尺）
 const LINGER = 0.05; // 判定結束後，劍還會多走一小段
 
@@ -13,9 +15,11 @@ const LINGER = 0.05; // 判定結束後，劍還會多走一小段
  */
 export class BladeSlash {
   #slammed = null;
+  #dodgeTime = 1;
 
   /** @param {{glow:number, light:number}} look @param {(view:object, attack:object)=>void} onSlam 下劈落地的瞬間 */
-  constructor(scene, view, look, onSlam) {
+  constructor(scene, view, look, onSlam, onSkid) {
+    this.onSkid = onSkid;
     this.basic = new SlashArc(scene, look.glow, view.character.config.element);
     this.onSlam = onSlam;
     this.path = view.model.bladePath;
@@ -74,6 +78,10 @@ export class BladeSlash {
   }
 
   update(dt, view) {
+    const { state, dodge } = view.character;
+    const now = state.is(COMBAT_STATE.DODGING) ? state.time / dodge.duration : 1;
+    if (now < 1 && this.#dodgeTime < SKID_AT && now >= SKID_AT) this.onSkid(view);
+    this.#dodgeTime = now;
     const { attack } = view.character;
     const own = attack && this.path(attack.def.id);
     this.basic.update(dt, own ? { character: { attack: null, yaw: view.character.yaw }, position: view.position } : view);

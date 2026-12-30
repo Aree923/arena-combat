@@ -4,21 +4,46 @@ import { COIL, RAD, READY, STAB, chop, foot, pose } from './alderPoses.js';
 /** 焰心・阿爾的閃避、受擊、倒下與技能。時間全部取自平衡設定與技能定義，這裡只決定樣子 */
 
 // ── 閃避 ──────────────────────────────────────────────
-/** 壓低重心竄出去，劍與左手都拖在身後 */
-const SPRING = pose(READY, {
-  at: [0, -0.2, -0.02], hips: [0.42, -0.1, 0], spine: [0.14, 0, 0], chest: [0.08, 0, 0], look: [0.05, 0],
-  hand: [-0.16, -0.36, -0.12], blade: [-0.35, -0.05, -0.9], elbow: [-0.6, 0.2, -0.8], left: [-0.3, 0.35, 0.1, 0.5],
-  footL: foot(0.1, 0.24, 0, 0, 0.08), footR: foot(-0.1, -0.34, 0, 0.8),
+// 閃避的速度一開始最快，之後一路減到零，所以動作也分成三拍：蹬出去（騰空伸展）→ 落腳煞住（身體往反方向抵住）→ 站穩。
+// 上半身始終面向對手；劍維持在身體右側，不會繞到背後再繞回來。
+
+/** 往前：壓低身體竄出去，再用前腳煞住 */
+const DIVE = pose(READY, {
+  at: [0, -0.27, 0.06], hips: [0.64, 0, 0], spine: [0.16, 0, 0], chest: [0.04, 0, 0], look: [0.0, 0],
+  hand: [-0.26, -0.28, -0.18], blade: [-0.84, -0.12, -0.36], elbow: [-0.5, 0.3, -0.8], left: [-0.75, 0.42, 0.1, 0.3],
+  footL: foot(0.1, 0.46, 0, -0.2, 0.09), footR: foot(-0.1, -0.5, 0, 1.15, 0.12),
 });
-const SKIM = pose(READY, {
-  at: [0, -0.31, 0.04], hips: [0.66, 0, 0], spine: [0.16, 0, 0], chest: [0.06, 0, 0], look: [0.02, 0],
-  hand: [-0.18, -0.27, -0.29], blade: [-0.3, 0.12, -0.94], elbow: [-0.6, 0.4, -0.6], left: [-0.7, 0.42, 0.1, 0.35],
-  footL: foot(0.1, 0.44, 0, -0.12, 0.05), footR: foot(-0.1, -0.46, 0, 1.05, 0.08),
+const DIVE_STOP = pose(READY, {
+  at: [0, -0.31, -0.12], hips: [0.12, -0.35, 0], spine: [0.12, -0.08, 0], chest: [0.1, -0.1, 0], look: [0.04, 0],
+  hand: [-0.32, -0.26, 0.06], blade: [-0.8, -0.2, 0.4], left: [0.75, 0.5, 0.2, 0.55], footL: foot(0.15, 0.4, 0.1, -0.12), footR: foot(-0.17, -0.3, -0.7, 0.5),
 });
-const LAND = pose(READY, {
-  at: [0, -0.22, -0.04], hips: [0.28, -0.25, 0], spine: [0.1, -0.05, 0], chest: [0.06, -0.08, 0], hand: [-0.2, -0.36, 0.0], blade: [-0.6, -0.2, 0.3], left: [0.3, 0.45, 0.2, 0.7],
-  footL: foot(0.14, 0.34, 0.05), footR: foot(-0.16, -0.26, -0.6, 0.4),
+/** 往後：蹬地後跳，身體蜷起；落地用腳尖煞住，壓得很低 */
+const HOP = pose(READY, {
+  at: [0, -0.03, -0.1], hips: [0.05, -0.2, 0], spine: [0.26, 0, 0], chest: [0.24, 0, 0], look: [0.06, 0],
+  hand: [-0.28, -0.24, 0.18], blade: [-0.62, -0.1, 0.78], elbow: [-0.6, -0.8, -0.3], left: [0.95, 0.45, 0.15, 0.5], footL: foot(0.14, 0.36, 0, -0.35, 0.2), footR: foot(-0.14, 0.12, -0.2, 0.3, 0.16),
 });
+const HOP_STOP = pose(READY, {
+  at: [0, -0.37, 0.02], hips: [0.5, -0.32, 0], spine: [0.24, -0.06, 0], chest: [0.16, -0.08, 0], look: [0.0, 0],
+  hand: [-0.36, -0.18, -0.02], blade: [-0.88, 0.0, 0.3], elbow: [-0.4, 0, -0.9], left: [0.9, 0.3, 0.05, 0.2], footL: foot(0.18, 0.34, 0.1), footR: foot(-0.2, -0.34, -0.6, 0.7),
+});
+/** 往左、往右：外側腳蹬地，整個人側傾騰出去；內側腳落地後往反方向壓住 */
+const LEFT_LEAP = pose(READY, {
+  at: [0.05, -0.17, 0], hips: [0.2, -0.12, -0.4], spine: [0.1, 0, -0.1], chest: [0.06, 0, -0.06], look: [0.02, 0.05],
+  hand: [-0.35, -0.2, 0.05], blade: [-0.86, 0.02, 0.4], elbow: [-0.3, -0.6, -0.7], left: [0.3, 0.75, 0.1, 0.45], footL: foot(0.4, 0.12, 0.2, -0.1, 0.12), footR: foot(-0.31, -0.08, -0.2, 0.95, 0.08),
+});
+const LEFT_STOP = pose(READY, {
+  at: [0.08, -0.33, 0], hips: [0.34, -0.2, 0.2], spine: [0.14, -0.05, 0.08], chest: [0.08, -0.06, 0.04], look: [0.02, 0],
+  hand: [-0.3, -0.29, 0.1], blade: [-0.76, -0.24, 0.58], left: [0.55, 0.4, 0.2, 0.75], footL: foot(0.36, 0.12, 0.5), footR: foot(-0.3, -0.12, -0.5, 0.5),
+});
+const RIGHT_LEAP = pose(READY, {
+  at: [-0.05, -0.17, 0], hips: [0.2, -0.3, 0.38], spine: [0.1, -0.05, 0.1], chest: [0.06, -0.05, 0.06], look: [0.02, 0],
+  hand: [-0.2, -0.33, 0.18], blade: [-0.5, -0.24, 0.8], left: [-0.3, 0.42, 0.05, 0.35], footR: foot(-0.4, 0.1, -0.3, -0.1, 0.12), footL: foot(0.3, -0.06, 0.2, 0.95, 0.08),
+});
+const RIGHT_STOP = pose(READY, {
+  at: [-0.08, -0.33, 0], hips: [0.34, -0.45, -0.2], spine: [0.14, -0.1, -0.08], chest: [0.08, -0.1, -0.04], look: [0.02, 0],
+  hand: [-0.3, -0.29, 0.08], blade: [-0.72, -0.26, 0.6], left: [0.45, 0.62, 0.1, 0.6], footR: foot(-0.38, 0.0, -0.7), footL: foot(0.26, 0.16, 0.2, 0.35),
+});
+const dodgeKeys = (d, leap, stop) => [[0, leap], [d * 0.2, leap], [d * 0.46, stop], [d * 0.66, pose(stop, { at: [stop.at[0] * 0.6, stop.at[1] + 0.03, stop.at[2]] })], [d, READY]];
 
 // ── 受擊 ──────────────────────────────────────────────
 /** 上身被打得往後仰，頭甩開 */
@@ -41,7 +66,7 @@ const LAUNCHED = pose(READY, {
 /** 落地後左手撐地煞住 */
 const SKID = pose(READY, {
   at: [0, -0.43, -0.08], hips: [0.56, -0.3, 0], spine: [0.46, -0.05, 0], chest: [0.4, -0.05, 0], look: [0.05, 0],
-  hand: [-0.36, 0.06, -0.16], blade: [-0.72, 0.3, -0.62], elbow: [-0.4, 0.6, -0.6], left: [1.42, 0.06, 0.0, 0.06], footL: foot(0.22, -0.4, 0.45, 0.8), footR: foot(-0.24, 0.28, -0.35),
+  hand: [-0.36, 0.06, -0.16], blade: [-0.86, 0.3, -0.2], elbow: [-0.4, 0.6, -0.6], left: [1.42, 0.06, 0.0, 0.06], footL: foot(0.22, -0.4, 0.45, 0.8), footR: foot(-0.24, 0.28, -0.35),
 });
 /** 失衡：垂頭喪氣，劍尖快碰到地 */
 const DAZED = pose(READY, {
@@ -64,7 +89,7 @@ export function reactionKeys({ duration }) {
   const { flinch, light, heavy, knockback } = HIT_REACTIONS;
   const daze = POISE.staggerDuration;
   return {
-    dodge: [[0, READY], [0.045, SPRING], [0.11, SKIM], [duration * 0.66, SKIM], [duration * 0.84, LAND], [duration, READY]],
+    dodge: dodgeKeys(duration, DIVE, DIVE_STOP), dodge_back: dodgeKeys(duration, HOP, HOP_STOP), dodge_left: dodgeKeys(duration, LEFT_LEAP, LEFT_STOP), dodge_right: dodgeKeys(duration, RIGHT_LEAP, RIGHT_STOP),
     hit_flinch: [[0, READY], [0.045, JOLT], [flinch.duration, READY]],
     hit_light: [[0, JOLT], [0.05, RECOIL], [0.17, RECOIL], [light.duration, READY]],
     hit_heavy: [[0, RECOIL], [0.08, REEL], [0.22, REEL], [0.38, REEL_LOW], [heavy.duration, READY]],
@@ -112,7 +137,7 @@ const PLANT = chop(-86 * RAD, {
   at: [0, -0.36, 0.06], hips: [0.4, 0, 0], spine: [0.12, 0, 0], chest: [0.06, 0, 0], look: [0.18, 0], hand: [0.13, -0.16, 0.36], edge: [0, 0, -1], left: [1.2, 0.1, 0.3, 0.4], grab: [1], elbow: [-0.9, -0.5, 0],
   footL: foot(0.17, 0.36, 0.1), footR: foot(-0.18, -0.34, -0.3, 0.85),
 });
-const DRAWN = pose(PLANT, { at: [0, -0.2, 0], hips: [0.2, -0.2, 0], hand: [-0.06, -0.2, 0.34], blade: [-0.12, -0.55, 0.82], left: [0.5, 0.3, 0.25, 0.6], grab: [0], elbow: [-0.6, -1, 0] });
+const DRAWN = pose(PLANT, { at: [0, -0.2, 0], hips: [0.2, -0.2, 0], hand: [-0.06, -0.2, 0.34], blade: [-0.12, -0.55, 0.82], left: [0.5, 0.3, 0.25, 0.6], grab: [0], elbow: [-0.6, -1, 0], roll: 0.5 });
 
 const SKILLS = {
   ember_edge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.55, KINDLE], [w * 0.9, LIT], [w + 0.05, FLARE], [w + v + r * 0.35, FLARE], [w + v + r, READY]],
