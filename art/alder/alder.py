@@ -66,10 +66,10 @@ def sweep(m, root, tip, w, R=(1.05, 1.24), bend=0.0, up=.0, flick=.0, twigs=(), 
     for da, de, dr, s in twigs: wisp(m, path((tip[0]+da, tip[1]+de, tip[2]+dr+.02), -.055), w*s, **{**k, 'n': n-3, 'sect': FLAT, 'dark': k.get('dark', 0)+.12})
 def hair():
     """後翻短髮：右側分線，前額兩側往外撥開，頭頂往後翻，後腦三層髮尾上挑。每一層的髮根都藏在上一層下面"""
-    out = []; kw = dict(coll='頭髮', sharp=0, ball=(HUB+V(0, .02, 0), .45), tint=True); done = lambda m, name: out.append(m.build(name, ['頭髮'], core=(lambda p: HUB) if name in ('頭皮', '髮_瀏海內層') else None, **kw))
+    out = []; kw = dict(coll='頭髮', sharp=0, ball=(HUB+V(0, .02, 0), .45), tint=True); done = lambda m, name: out.append(m.build(name, ['頭髮'], core=(lambda p: HUB) if name == '頭皮' else None, **kw))
     # 頭皮底層：下緣與髮際都做成鋸齒，並藏在髮束後方
     m = Mesh(); N = 24; az = np.linspace(0, 360, N, endpoint=False); el = [90, 74, 58, 38, 14, -12, -48]
-    def low(i): d = abs((az[i]+180) % 360-180); return lerp(66, -30, float(smooth(50, 118, d)))-10*max(0, -math.cos(math.radians(d)))**.5+(9 if i % 2 and d > 95 else 0)
+    def low(i): d = abs((az[i]+180) % 360-180); return lerp(66, -26, float(smooth(50, 118, d)))-10*max(0, -math.cos(math.radians(d)))**.5+(9 if i % 2 and d > 95 else 0)
     m.grid([[H(a, max(e, low(i)), 1.035) for i, a in enumerate(az)] for e in el], wrap=True); m.tint(shade([.08])[0]); done(m, '頭皮')
     # 後頸：貼著頸部，長短交錯
     m = Mesh()
@@ -86,21 +86,18 @@ def hair():
     for ro, tip, w, bd, fl, up, tw in (
         ((66, 40), (112, 14, 1.60), .038, .04, .10, .012, ((8, -9, .02, .5),)), ((-72, 38), (-114, 13, 1.60), .037, -.04, -.10, .012, ((-8, -9, .02, .5),)),
         ((48, 52), (124, 26, 1.72), .044, .05, .12, .018, ((9, -10, -.12, .5),)), ((-56, 50), (-128, 17, 1.84), .043, -.05, -.12, .018, ((-9, -10, -.12, .5),)),
-        ((26, 60), (144, 20, 1.98), .048, .06, .10, .022, ((13, -7, -.02, .5),)), ((-38, 59), (-148, 29, 1.86), .047, -.06, -.10, .022, ((-12, -7, -.02, .5),)),
+        ((26, 60), (144, 20, 1.98), .048, .06, .10, .022, ((13, -9, -.14, .5),)), ((-38, 59), (-148, 29, 1.86), .047, -.06, -.10, .022, ((-12, -9, -.14, .5),)),
         ((4, 63), (166, 37, 1.90), .050, .05, .06, .026, ((11, -9, -.12, .48),)), ((-19, 64), (-170, 24, 2.02), .048, -.03, -.06, .024, ((-11, -9, -.12, .48),))): sweep(m, ro, tip, w, R=(1.05, 1.31), bend=bd, flick=fl, up=up, twigs=tw, n=11, thick=.42, base=.6, belly=.40, sharp=1.9)
     done(m, '髮_頂部')
-    # 髮際：一整片貼著額頭的短髮，下緣是不規則的髮尖
-    m = Mesh(); edge = [(-84, 0), (-75, 16), (-66, 10), (-57, 26), (-47, 18), (-37, 36), (-29, 27), (-20, 33), (-12, 27), (-3, 33), (7, 27), (17, 38), (28, 25), (38, 34), (48, 18), (58, 26), (67, 10), (76, 16), (85, 0)]
-    m.grid([[H(a*lerp(.8, 1, t), lerp(74, e-9, t), 1.06+.03*math.sin(t*math.pi)*(1 if k % 2 == 0 else .3)+.05*t) for k, (a, e) in enumerate(edge)] for t in (0, .35, .7, 1)]); m.tint(np.repeat(shade(np.array([.05, .1, .2, .3])), len(edge), 0))
-    done(m, '髮_瀏海內層')
     # 瀏海：由分線先往上拱起，再向兩側撥開，髮尾外彎
     m = Mesh()
     fork(m, [(-15, 70, 1.06), (14, 66, 1.32), (39, 46, 1.38), (56, 20, 1.30), (66, -4, 1.22), (78, -20, 1.27)], .043, ((-9, 6, -.02, .5), (7, 9, .06, .42)), n=13)
     fork(m, [(-14, 68, 1.06), (6, 60, 1.31), (24, 42, 1.33), (36, 21, 1.22), (44, 7, 1.17), (55, -3, 1.19)], .036, ((-7, 6, .0, .5),), n=12)
     fork(m, [(-15, 67, 1.06), (-6, 56, 1.28), (7, 38, 1.28), (15, 20, 1.18), (21, 9, 1.14), (30, 3, 1.15)], .027, ((-8, 7, .01, .55),), n=11)
-    fork(m, [(-17, 67, 1.06), (-17, 52, 1.26), (-11, 32, 1.25), (-3, 14, 1.20), (2, 2, 1.19), (9, -6, 1.21)], .021, (), n=10, sharp=1.2)
+    fork(m, [(-17, 68, 1.06), (-16, 56, 1.29), (-10, 40, 1.30), (-3, 24, 1.22), (2, 13, 1.18), (9, 6, 1.19)], .024, ((-9, 5, .0, .5),), n=10, sharp=1.25)
     fork(m, [(-21, 70, 1.06), (-42, 63, 1.31), (-57, 43, 1.36), (-64, 16, 1.29), (-70, -8, 1.21), (-81, -23, 1.27)], .042, ((8, 7, -.02, .5), (-7, 9, .06, .42)), n=13)
     fork(m, [(-20, 68, 1.06), (-33, 56, 1.30), (-41, 38, 1.31), (-43, 19, 1.20), (-46, 6, 1.16), (-55, -4, 1.18)], .032, ((9, 7, .0, .52),), n=12)
+    wisp(m, [H(*q) for q in ((-19, 68, 1.05), (-23, 57, 1.24), (-25, 42, 1.25), (-23, 28, 1.18), (-19, 18, 1.15))], .017, n=8, sharp=1.2, sect=FLAT, dark=.1)  # 右側短束：打破額頭的空白
     done(m, '髮_瀏海')
     # 鬢角：貼著臉側，蓋住耳朵上緣，露出耳垂與下顎線
     m = Mesh()
@@ -108,6 +105,7 @@ def hair():
         wisp(m, [H(72*s, 40, 1.06), H(78*s, 14, 1.19), H(77*s, -8, 1.15), H(71*s, -24, 1.09), H(68*s, -36, 1.09)], .023, n=9, sharp=1.2, dark=.12)
         wisp(m, [H(90*s, 42, 1.06), H(97*s, 14, 1.24), H(98*s, -8, 1.24), H(96*s, -22, 1.21), H(102*s, -33, 1.30)], .035, n=9, sharp=1.25, dark=.12)
         wisp(m, [H(104*s, 40, 1.05), H(110*s, 10, 1.20), H(111*s, -12, 1.22), H(110*s, -29, 1.20), H(117*s, -41, 1.28)], .034, n=8, sharp=1.25, dark=.32)
+        wisp(m, [H(100*s, 34, 1.04), H(103*s, 6, 1.15), H(104*s, -18, 1.17), H(103*s, -38, 1.15), H(100*s, -54, 1.12)], .031, n=8, sharp=1.15, dark=.45, sect=FLAT)  # 蓋住耳後臉皮的邊緣
     done(m, '髮_鬢角')
     # 細髮：打破平滑的外輪廓
     m = Mesh()
@@ -129,7 +127,7 @@ def refine(K, ys):
 
 # ── 頸 ──
 def neck():
-    return Mesh().grid(loft([(1.33, .056, .05, .052, 0, -.004), (1.365, .046, .044, .048, 0, -.006), (1.385, .0445, .0432, .0472, 0, -.007), (1.41, .044, .043, .047, 0, -.008), (1.45, .047, .047, .05, 0, -.008)], 16), wrap=True).build('頸', ['皮膚'], '身體', core=lambda p: V(0, p[1], 0), half=True, sharp=0)
+    return Mesh().grid(loft([(1.33, .056, .05, .052, 0, -.004), (1.365, .046, .044, .048, 0, -.006), (1.385, .0445, .0432, .0472, 0, -.007), (1.41, .044, .043, .047, 0, -.008), (1.448, .049, .046, .056, 0, -.008), (1.482, .072, .045, .086, 0, -.010), (1.525, .092, .045, .108, 0, -.012)], 16), wrap=True).build('頸', ['皮膚'], '身體', core=lambda p: V(0, p[1], 0), half=True, sharp=0)
 
 # ── 軍服上身 ──
 COAT = [(.975, .128, .100, .099), (1.01, .121, .096, .094), (1.06, .119, .097, .091), (1.12, .131, .108, .096), (1.18, .151, .122, .107), (1.235, .168, .1265, .115), (1.285, .176, .117, .115), (1.32, .168, .099, .107), (1.345, .148, .083, .094), (1.365, .117, .071, .081), (1.38, .076, .063, .071)]
@@ -314,6 +312,20 @@ def boots():
     m = Mesh(); g = on_boot(0, .425, .027); m.grid([[g+V(x*k, y*k, h) for x, y in ((0, .024), (.0095, .011), (.0115, 0), (.0085, -.012), (0, -.021), (-.0085, -.012), (-.0115, 0), (-.0095, .011))] for k, h in ((1, -.004), (1, .003), (.55, .0085), (.05, .010))], wrap=True, ends=(False, True)); out.append(m.build('脛甲寶石', ['餘燼'], '腿', mirror=True, sharp=30)); return out
 
 # ── 臉 ──
+def forehead(P, N, T, c):
+    """把額頭的皮膚往上補進頭髮裡：臉只做到半個額頭，瀏海縫隙才不會露出頭皮的紅底。由臉皮的上緣接著長，位置、法線、膚色都相同"""
+    front = [i for i in range(len(P)) if P[i][2] > .05 and P[i][1] > .07]; seen = {}
+    for i in front: k = round(P[i][0], 5); seen[k] = i if k not in seen or P[i][1] > P[seen[k]][1] else seen[k]
+    E = [i for k, i in sorted(seen.items())]; top = []
+    for i in E:  # 只留最上緣：同一方向上沒有更高的點
+        a = math.atan2(P[i][0], P[i][2]); near = [j for j in E if abs(math.atan2(P[j][0], P[j][2])-a) < .035]
+        if P[i][1] >= max(P[j][1] for j in near)-.0035: top.append(i)
+    Hh = .152; rows = []; nr = []
+    for t in (0, .2, .42, .7, 1):
+        b = P[top]; y = b[:, 1]+(.133-b[:, 1])*t; k = np.sqrt(1-(y/Hh)**2)/np.sqrt(1-(b[:, 1]/Hh)**2)*(1-.09*t**1.6); q = np.stack([b[:, 0]*k, y, b[:, 2]*k], -1); rows.append(q); nr.append(norm(lerp(N[top], norm(q*V(1, .75, 1)), min(1, t*2.5))))
+    G = np.array(rows).reshape(-1, 3); n = len(top); F = [(r*n+i, r*n+i+1, (r+1)*n+i+1, (r+1)*n+i) for r in range(4) for i in range(n-1)]
+    me = bpy.data.meshes.new('額頭'); me.from_pydata(to_bl(G+c).tolist(), [], F); me.polygons.foreach_set('use_smooth', [True]*len(F)); me.normals_split_custom_set_from_vertices(to_bl(np.array(nr).reshape(-1, 3)).tolist())
+    k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', np.tile(T[top], (5, 1)).ravel()); me.materials.append(material('臉', 0xffffff)); o = bpy.data.objects.new('額頭', me); collection('臉').objects.link(o); return o
 def face(data):
     """遊戲產生器的 18 個部位，各自是一個物件"""
     out = []; c = V(*data['center'])
@@ -332,6 +344,7 @@ def face(data):
         P[:, 1] = ey-.002+(P[:, 1]-ey+.002)*(1-squint)  # 眼皮壓低：連同周圍的臉皮一起收，不會有縫
         if p['name'] in ('lash', 'crease', 'brow'): P[:, 2] -= .00025
         if p['name'] in ('skin', 'ear'): base = np.array([1, .753, .597]); T = base+(T-T[0])*.35  # 膚色較白、腮紅減弱
+        if p['name'] == 'skin': out.append(forehead(P, np.array(p['normal']), T, c))
         for a, b, d, e in p['quads']: F += [(a, b, e), (b, d, e)] if sum(P[k][0] for k in (a, b, d, e)) < 0 else [(a, b, d), (a, d, e)]
         F = [f for f in F if np.linalg.norm(np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]])) > 1e-12]; me = bpy.data.meshes.new(f"face.{p['name']}"); me.from_pydata(to_bl(P+c).tolist(), [], F); me.polygons.foreach_set('use_smooth', [True]*len(F)); me.normals_split_custom_set_from_vertices(to_bl(np.array(p['normal'])).tolist())
         k = me.attributes.new('_PART', 'FLOAT', 'POINT'); k.data.foreach_set('value', [float(i+1)]*len(P)); k = me.attributes.new('_TINT', 'FLOAT_VECTOR', 'POINT'); k.data.foreach_set('vector', T.ravel()); me.materials.append(material('臉', 0xffffff))
