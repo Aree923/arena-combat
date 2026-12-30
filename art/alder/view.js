@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Lighting } from '../../src/scene/Lighting.js';
-import { createToonMaterial, createOutlineMaterial } from '../../src/models/toonMaterials.js';
+import { SHADE, createToonMaterial, createOutlineMaterial } from '../../src/models/toonMaterials.js';
 import { createCharacterModel } from '../../src/models/characterModel.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 const q = new URLSearchParams(location.search), W = +q.get('w'), H = +q.get('h');
@@ -14,6 +14,8 @@ if (q.get('model') === 'old') root.add(createCharacterModel(createCharacterConfi
 else {
   const load = (name) => new GLTFLoader().loadAsync(`/art_preview/${name}.glb`), gltf = await load(q.get('glb') ?? 'blockout');
   if (q.get('hold')) { const s = (await load('sword')).scene; s.position.set(-0.18, 0.815, 0); gltf.scene.add(s); }
+  const plainLook = q.get('plain'), flash = +(q.get('flash') ?? 0); // plain=1：不用分區，看貼圖原樣
+  const mask = plainLook ? null : await new THREE.TextureLoader().loadAsync('/art_preview/alder_mask.png'); if (mask) { mask.flipY = false; mask.anisotropy = 4; }
   const inks = { body: [], face: [] };
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
@@ -21,7 +23,8 @@ else {
     const g = o.geometry; const map = o.material.map, face = /^face/.test(o.name) || o.name === '額頭', skin = face || o.name === '頸'; const tint = !map && g.getAttribute('_tint');
     if (tint) g.setAttribute('color', tint);
     if (map) map.anisotropy = 4;
-    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: skin ? 'face' : 'body', rimStrength: 0.09, vertexColors: !!tint, map, color: tint || map ? 0xffffff : c });
+    const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: plainLook && skin ? 'face' : 'body', rimStrength: skin ? 0 : 0.09, vertexColors: !!tint, map, color: tint || map ? 0xffffff : c, ...(map && !plainLook ? (/身體/.test(o.material.name) ? { mask } : { zones: true }) : {}) });
+    g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(skin ? SHADE.skin : /髮|頭皮/.test(o.name) ? SHADE.hair : 0), 1)); if (o.material.userData.flash) o.material.userData.flash.value = flash;
     if ((face && !/skin|ear/.test(o.name)) || o.name === '頭皮') return;
     const plain = new THREE.BufferGeometry(); plain.setAttribute('position', g.getAttribute('position').clone()); plain.setIndex(g.index.clone()); plain.applyMatrix4(o.matrixWorld);
     const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : 'body'].push(m);

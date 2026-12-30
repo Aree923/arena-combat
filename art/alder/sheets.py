@@ -18,6 +18,7 @@ T = Image.new('RGB', (2560, 1024), (40, 36, 40))
 for i, k in enumerate(('body', 'head', 'mask')):
     if os.path.exists(f'{src}/alder_{k}.png'): T.paste(Image.open(f'{src}/alder_{k}.png').convert('RGB'), (1024*i, 0))
 T.save(f'{out}/06 貼圖.jpg', quality=88)
+sheet('07 材質.jpg', [[('z0a', '只有貼圖'), ('z1a', '加上新材質'), ('z0b', '只有貼圖'), ('z1b', '加上新材質'), ('zf', '受擊閃白')]], 480, 600, '材質：金屬反光與餘燼發光', '同一鏡頭')
 sheet('05 焰心劍.jpg', [[('w_side', '側面')]], 1200, 420, '焰心劍')
 if prev:
     P = lambda k: f'{prev}/{k}.png'

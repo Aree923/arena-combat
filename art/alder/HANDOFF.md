@@ -16,13 +16,18 @@
 > - 使用者看過後說瀏海縫隙露出紅底：已拿掉髮際的紅色底層，改由 `forehead()` 把額頭皮膚接進頭髮裡，後頸皮膚也往上補。不要再用深色髮片墊在額頭前。
 > - 皺褶用 `sag()`，下襬每片火舌往後疊。卡通明暗只有陡面才會變暗，所以皺褶是上緩下陡。
 > - 劍另存 `sword.glb`；看圖時網址加 `hold=1` 會放到右手。
-> - 還沒處理：左肩甲與軍服交界有一小段折線；俯視時頭頂有兩根細髮尾略微穿出。
 
 > **2026-12-30 更新：步驟二「貼圖」做完，等使用者看圖。** 貼圖在 `textures/`，畫法在 `paint.py`，檢查在 `check_paint.py`。
 > - `alder.py` 最後會呼叫 `paint.py`：套用修改器 → 排版 → 烘焙遮蔽 → 上色 → 寫回 UV。加 `--no-paint` 可跳過。`alder.blend` 因此已沒有修改器，造型仍以腳本為準。
 > - 三張：`alder_body`（含劍）1024、`alder_head` 1024、`alder_mask` 512。遮罩 R 陰影偏移、G 發光、B 金屬。**遮罩還沒接到材質，步驟三才會用到。**
 > - 左右共用貼圖；袖子的遮蔽取右側（左側會有肩甲的影子）。下顎底面另外展開，才不會疊到臉頰。
 > - 下一步：步驟三，在 `src/models/toonMaterials.js` 加選用的遮罩，並證明舊角色不變。
+
+> **2026-12-30 更新：步驟三「材質擴充」做完。** 本體 23,720 面。
+> - `createToonMaterial({ mask, zones })`：`mask` 給身體（R 陰影偏移、G 發光、B 金屬），`zones: true` 給頭，頂點屬性 `shade` 用 `SHADE.skin`／`SHADE.hair`。遮罩貼圖要設 `flipY = false`，色彩空間維持預設。
+> - 沒給這兩個參數時，著色器文字與 0.23.0 相同（`tests/render/toonZones.test.js`）；`node art/alder/check_legacy.mjs` 把 72 名角色逐像素與 `origin/main` 比對，差異 0。改 `toonMaterials.js` 後兩個都要重跑。
+> - 看圖時網址加 `plain=1` 是只有貼圖，`flash=0.6` 是受擊閃白。`shade` 目前由 `view.js` 依物件名稱填，步驟四匯出時要寫進 GLB（`_SHADE`）。
+> - 下一步：步驟四，綁定與匯出。
 
 ## 2. 使用者是誰、怎麼合作
 
