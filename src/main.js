@@ -4,7 +4,6 @@ import { SOUNDS } from './audio/soundDefinitions.js';
 import { playRecipe } from './audio/synth.js';
 import { AIController } from './controllers/AIController.js';
 import { Game } from './core/Game.js';
-import { loadForged } from './models/forgedModel.js';
 import { el } from './ui/dom.js';
 
 const ui = document.getElementById('ui');
@@ -23,9 +22,10 @@ try {
     window.__arena = game;
     window.__arenaTools = { allChoices, createCharacterConfig, SOUNDS, playRecipe, AIController, DIFFICULTY };
   }
-  // 精緻模型試作：網址加上 ?art=new 才會使用，其餘一律維持原本的模型
-  const art = new URLSearchParams(location.search).get('art') === 'new' ? loadForged('alder').catch((error) => console.warn(error.message)) : null;
-  Promise.resolve(art).then(() => game.init()).catch(fail);
+  // 正式角色模型試用：網址加上 ?art=new 才會下載與使用，其餘一律維持原本的模型
+  const useArt = new URLSearchParams(location.search).get('art') === 'new' || document.documentElement.dataset.art === 'new'; // 私人試玩頁不能帶網址參數，改用標記
+  const ready = useArt ? import('./models/artModel.js').then(({ enableArt }) => enableArt()).catch((error) => console.warn(`改用原本的模型：${error.message}`)) : null;
+  Promise.resolve(ready).then(() => game.init()).catch(fail);
 } catch (error) {
   fail(error);
 }

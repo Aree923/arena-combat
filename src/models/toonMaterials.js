@@ -60,10 +60,10 @@ if (RAMP_CHUNK === THREE.ShaderChunk.gradientmap_pars_fragment || LIGHT_CHUNK ==
 /**
  * 賽璐璐材質：三階硬邊明暗、硬邊受光側亮線、受擊閃白。
  * mask 與 zones 是選用的：沒有給時，著色器文字與原本完全相同（tests/render/toonZones.test.js）。
- * @param {{shading?:'body'|'face', rim?:number, rimStrength?:number, mask?:THREE.Texture, zones?:boolean}} [options] 其餘欄位交給 MeshToonMaterial
+ * @param {{shading?:'body'|'face', rim?:number, rimStrength?:number, mask?:THREE.Texture, zones?:boolean, rival?:boolean}} [options] 其餘欄位交給 MeshToonMaterial
  * @returns {THREE.MeshToonMaterial & {userData:{flash:{value:number}}}}
  */
-export function createToonMaterial({ shading = 'body', rim = 0xffffff, rimStrength = 0.2, mask = null, zones = false, ...params } = {}) {
+export function createToonMaterial({ shading = 'body', rim = 0xffffff, rimStrength = 0.2, mask = null, zones = false, rival = false, ...params } = {}) {
   const material = new THREE.MeshToonMaterial({ gradientMap: ramp(shading), vertexColors: true, ...params });
   const uniforms = {
     flash: { value: 0 },
@@ -92,20 +92,35 @@ export function createToonMaterial({ shading = 'body', rim = 0xffffff, rimStreng
         #include <opaque_fragment>`,
       );
   };
-  if (mask || zones) addZones(material, mask, zones);
+  if (mask || zones) addZones(material, mask, zones, rival);
   return material;
 }
+
+/** 線性色彩。火屬性的貼圖 → 對手配色 */
+const RIVAL_COLORS = `
+        vec3 rivalColor( vec3 c ) {
+          float luma = dot( c, vec3( 0.30, 0.60, 0.10 ) );
+          float red = smoothstep( 2.5, 5.0, c.r / max( c.g, 0.002 ) );
+          vec3 cloth = mix( c * vec3( 0.68, 1.55, 3.0 ), c, red );
+          vec3 silver = vec3( 0.55, 0.62, 0.79 ) * luma / 0.42;
+          vec3 ember = mix( vec3( 1.0, 0.05, 0.27 ), vec3( 1.0, 0.68, 0.84 ), smoothstep( 0.3, 0.8, c.g ) );
+          vec3 hair = mix( vec3( 0.13, 0.16, 0.32 ), vec3( 0.74, 0.79, 0.93 ), smoothstep( 0.06, 0.66, c.r ) ) + toonShine * 0.2;
+          vec3 skin = mix( c, vec3( 0.36, 0.40, 0.56 ), red * smoothstep( 0.12, 0.2, c.r ) );
+          vec3 body = mix( mix( cloth, silver, smoothstep( 0.3, 0.7, toonMetal ) ), ember, smoothstep( 0.3, 0.7, toonGlow ) );
+          return mix( mix( body, hair, toonHair ), skin, toonSkin );
+        }`;
 
 /** 頂點屬性 shade 的值：同一個網格裡區分皮膚與頭髮，其餘為 0 */
 export const SHADE = Object.freeze({ cloth: 0, hair: 0.5, skin: 1 });
 
 /**
  * 材質分區。遮罩貼圖：R 陰影偏移（0.5 不調整、越小越早變暗）、G 發光（維持原色，不吃明暗）、B 金屬（硬邊反光）。
+ * rival：同一名角色對打時的對手配色（銀髮、深藍衣、銀色金屬、洋紅發光），由原貼圖換算，不需要第二張貼圖。
  * 頂點屬性 shade：皮膚改用臉部明暗；頭髮上畫好的光澤隨光線增減。受擊閃白永遠最後套用，發光處也會閃。
  */
-function addZones(material, mask, zones) {
+function addZones(material, mask, zones, rival) {
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => `toon-zones:${mask ? 1 : 0}${zones ? 1 : 0}`; // 與一般材質分開編譯
+  material.customProgramCacheKey = () => `toon-zones:${mask ? 1 : 0}${zones ? 1 : 0}${rival ? 1 : 0}`; // 與一般材質分開編譯
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     const swap = (stage, from, to) => {
@@ -121,19 +136,23 @@ function addZones(material, mask, zones) {
     swap('fragmentShader', 'uniform float flash;', `uniform float flash;
         ${mask ? 'uniform sampler2D toonMask;' : ''}
         ${zones ? 'uniform sampler2D skinRamp; varying float vShade;' : ''}
-        float toonShift = 0.0; float toonGlow = 0.0; float toonMetal = 0.0; float toonSkin = 0.0; float toonHair = 0.0;`);
+        float toonShift = 0.0; float toonGlow = 0.0; float toonMetal = 0.0; float toonSkin = 0.0; float toonHair = 0.0; float toonShine = 0.0;
+        ${rival ? RIVAL_COLORS : ''}`);
     swap('fragmentShader', 'dotNL * 0.5 + 0.5, 0.0', 'dotNL * 0.5 + 0.5 + toonShift, 0.0');
     if (zones) swap('fragmentShader', 'textureLod( gradientMap, coord, 0.0 ).rgb', 'mix( textureLod( gradientMap, coord, 0.0 ).rgb, textureLod( skinRamp, coord, 0.0 ).rgb, toonSkin )');
-    swap('fragmentShader', '#include <lights_toon_fragment>', `#include <lights_toon_fragment>
+    swap('fragmentShader', '#include <lights_toon_fragment>', `
         ${mask ? 'vec3 zone = texture2D( toonMask, vMapUv ).rgb; toonShift = ( zone.r - 0.5 ) * 0.45; toonGlow = zone.g; toonMetal = zone.b;' : ''}
-        ${zones ? 'toonSkin = step( 0.75, vShade ); toonHair = step( 0.25, vShade ) - toonSkin;' : ''}`);
+        ${zones ? 'toonSkin = step( 0.75, vShade ); toonHair = step( 0.25, vShade ) - toonSkin;' : ''}
+        toonShine = smoothstep( 0.08, 0.20, diffuseColor.g );
+        ${rival ? 'diffuseColor.rgb = rivalColor( diffuseColor.rgb );' : ''}
+        #include <lights_toon_fragment>`);
     swap('fragmentShader', 'float rimAmount', `#if NUM_DIR_LIGHTS > 0
           float gloss = dot( normal, normalize( directionalLights[ 0 ].direction + normalize( vViewPosition ) ) );
           float glossEdge = fwidth( gloss ) * 0.6 + 0.004;
           float shineBand = smoothstep( 0.93 - glossEdge, 0.93 + glossEdge, gloss ) + 0.45 * ( smoothstep( 0.74 - glossEdge, 0.74 + glossEdge, gloss ) - smoothstep( 0.82 - glossEdge, 0.82 + glossEdge, gloss ) );
           float shade3 = 1.0 - smoothstep( 0.30 - glossEdge, 0.30 + glossEdge, gloss );
           outgoingLight *= 1.0 + toonMetal * ( 0.35 * shineBand - 0.16 * shade3 );
-          outgoingLight *= 1.0 + toonHair * smoothstep( 0.08, 0.20, diffuseColor.g ) * mix( -0.30, 0.30, smoothstep( 0.45, 0.60, gloss ) );
+          outgoingLight *= 1.0 + toonHair * toonShine * mix( -0.30, 0.30, smoothstep( 0.45, 0.60, gloss ) );
         #endif
         outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.12, toonGlow );
         float rimAmount`);

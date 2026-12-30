@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { setArtProvider } from './artRegistry.js';
 import { createSkeleton } from './skeleton.js';
 import { INK, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
@@ -73,27 +74,55 @@ export function prepareArt(gltf) {
   return { geometry, shells, textures };
 }
 
+/** 已有正式模型的造型；驗收通過一名才加一名 */
+export const ART_DESIGNS = Object.freeze(['alder']);
+const RIVAL_HAIR = 0xdfe4f2; // characterFactory 的對手配色：雙方是同一名角色時，對手的髮色會換成這個
+const WAIT = 5000; // 開場最多等多久（毫秒）；逾時就先用原本的模型，下一場再換
+const TRIES = 3;
 const ready = new Map();
 const pending = new Map();
-/** 已下載完成的正式模型；還沒好時是 undefined */
-export const readyArt = (name) => ready.get(name);
+const failures = new Map();
 
+/** 下載並檢查一個模型；同一個檔案只下載一次，失敗後可以重試 */
 export function loadArt(name, base = 'models/') {
+  if (ready.has(name)) return Promise.resolve(ready.get(name));
   if (!pending.has(name)) {
     pending.set(name, new GLTFLoader().loadAsync(`${base}${name}.glb`).then((gltf) => {
       const art = prepareArt(gltf);
       ready.set(name, art);
       return art;
-    }).catch((error) => { pending.delete(name); throw error; }));
+    }).catch((error) => {
+      failures.set(name, (failures.get(name) ?? 0) + 1);
+      throw error;
+    }).finally(() => pending.delete(name)));
   }
   return pending.get(name);
 }
 
-/** @param {ReturnType<typeof prepareArt>} art 幾何與貼圖由多個角色共用，dispose 只釋放自己的材質與骨架 */
-export function createArtModel({ geometry, shells, textures }) {
+/**
+ * 啟用正式模型。只在建立角色的當下決定用哪一種，因此一場戰鬥中途不會更換。
+ * 下載失敗或逾時不影響遊戲：先用原本的模型，下次建立角色時再試，最多三次。
+ */
+export async function enableArt({ base = 'models/', wait = WAIT } = {}) {
+  setArtProvider(({ design: name, hair }) => {
+    if (!ART_DESIGNS.includes(name)) return null;
+    const art = ready.get(name);
+    if (art) return createArtModel(art, { rival: hair === RIVAL_HAIR });
+    if (!pending.has(name) && (failures.get(name) ?? 0) < TRIES) loadArt(name, base).catch(() => {});
+    return null;
+  });
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('模型下載逾時')), wait); });
+  try {
+    await Promise.race([Promise.all(ART_DESIGNS.map((name) => loadArt(name, base))), late]);
+  } finally { clearTimeout(timer); }
+}
+
+/** rival：雙方是同一名角色時，對手換成銀髮深衣。@param {ReturnType<typeof prepareArt>} art 幾何與貼圖由多個角色共用，dispose 只釋放自己的材質與骨架 */
+export function createArtModel({ geometry, shells, textures }, { rival = false } = {}) {
   const { skeleton, bones, root } = createSkeleton();
-  const body = createToonMaterial({ map: textures.body, mask: textures.mask, vertexColors: false, rimStrength: 0.09 });
-  const head = createToonMaterial({ map: textures.head, zones: true, vertexColors: false, rimStrength: 0.09 });
+  const body = createToonMaterial({ map: textures.body, mask: textures.mask, rival, vertexColors: false, rimStrength: 0.09 });
+  const head = createToonMaterial({ map: textures.head, zones: true, rival, vertexColors: false, rimStrength: 0.09 });
   const line = createOutlineMaterial(LINE, ART_INK.body);
   const blade = createOutlineMaterial(LINE, ART_INK.sword);
   const caster = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // 只投影，不畫到畫面上
@@ -112,7 +141,10 @@ export function createArtModel({ geometry, shells, textures }) {
   add(geometry.face, head);
   add(shells.body, line);
   add(shells.face, line);
-  add(geometry.shadow, caster, true);
+  // 簡化網格只在畫陰影時才有面；主畫面畫到它時是 0 面
+  const shadow = add(geometry.shadow, caster, true);
+  shadow.onBeforeShadow = () => geometry.shadow.setDrawRange(0, Infinity);
+  shadow.onAfterShadow = () => geometry.shadow.setDrawRange(0, 0);
   const sword = new THREE.Mesh(geometry.sword, body);
   sword.castShadow = true;
   sword.add(new THREE.Mesh(shells.sword, blade));
