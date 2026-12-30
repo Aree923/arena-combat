@@ -30,7 +30,7 @@ export class VFXManager {
     this.particles = new ParticlePool(scene);
     this.emitter = new ElementEmitter(this.particles);
     this.marks = new ImpactMarks(scene);
-    this.slashes = views.map((v) => new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
+    this.slashes = views.map((v) => v.model.createSlash?.(scene, v, v.character.config.appearance, (...hit) => this.#onSlam(...hit)) ?? new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
     this.skills = new SkillVFX(scene, views, hazards, this.particles, this.emitter, (zone) => events.emit('zoneShown', { zone }));
     this.signature = new SkillSignature(scene, events, views, this.emitter);
     this.ghosts = new Afterimages(scene, views);
@@ -121,6 +121,15 @@ export class VFXManager {
     const p = this.#p.copy(character.position).setY(0.9);
     this.#mark(character, p, { size: 1.8, life: 0.42 });
     this.emitter.burst(character, p, 34, { power: 1.2, scale: 1.1 });
+  }
+
+  /** 專屬動作的下劈落地：只有畫面，傷害仍由原本的判定決定 */
+  #onSlam({ character, position }, { def }) {
+    const reach = def.range * 0.62;
+    const p = this.#p.set(position.x + Math.sin(character.yaw) * reach, 0.08, position.z + Math.cos(character.yaw) * reach);
+    this.#mark(character, p, { flat: true, form: 'quake', size: 1.5, life: 0.45 });
+    this.emitter.burst(character, p, 18, { power: 1.1, spread: 0.5 });
+    this.#dust(p, 14, 3.4);
   }
 
   #onStaggered(target) {

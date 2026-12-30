@@ -15,17 +15,20 @@ function fail(error) {
   );
 }
 
-try {
+async function start() {
+  // 新模型、新動作、新畫面試用：網址加上 ?art=new 才會下載與使用，其餘一律維持原本的樣子
+  const useArt = new URLSearchParams(location.search).get('art') === 'new' || document.documentElement.dataset.art === 'new'; // 私人試玩頁不能帶網址參數，改用標記
+  const fallback = (error) => console.warn(`改用原本的模型或畫面：${error.message}`);
+  const models = useArt ? import('./models/artModel.js').then(({ enableArt }) => enableArt()).catch(fallback) : null; // 與場景同時載入
+  if (useArt) await import('./scene/richLook.js').then(({ enableRichLook }) => enableRichLook()).catch(fallback);
   const game = new Game({ canvas: document.getElementById('scene'), ui });
   // 供自動化測試與除錯讀取狀態；一般遊玩不會暴露
   if (new URLSearchParams(location.search).has('debug')) {
     window.__arena = game;
     window.__arenaTools = { allChoices, createCharacterConfig, SOUNDS, playRecipe, AIController, DIFFICULTY };
   }
-  // 正式角色模型試用：網址加上 ?art=new 才會下載與使用，其餘一律維持原本的模型
-  const useArt = new URLSearchParams(location.search).get('art') === 'new' || document.documentElement.dataset.art === 'new'; // 私人試玩頁不能帶網址參數，改用標記
-  const ready = useArt ? import('./models/artModel.js').then(({ enableArt }) => enableArt()).catch((error) => console.warn(`改用原本的模型：${error.message}`)) : null;
-  Promise.resolve(ready).then(() => game.init()).catch(fail);
-} catch (error) {
-  fail(error);
+  await models;
+  await game.init();
 }
+
+start().catch(fail);

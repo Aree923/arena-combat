@@ -24,7 +24,7 @@ const CLOUD_TOP = '.34';
  * 地平線積雲：圓雲團由遠到近堆疊，每一團各自有受光面與背光面。
  * 逐像素疊 12 團很貴，所以只在開場畫一次，存成環狀貼圖。
  */
-function bakeClouds(renderer) {
+export function bakeClouds(renderer, paint = (shader) => shader) {
   const target = new THREE.WebGLRenderTarget(Math.min(4096, renderer.capabilities.maxTextureSize), 512, {
     depthBuffer: false,
     type: THREE.HalfFloatType,
@@ -34,7 +34,7 @@ function bakeClouds(renderer) {
     depthTest: false,
     depthWrite: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader: `varying vec2 vUv; ${NOISE}
+    fragmentShader: paint(`varying vec2 vUv; ${NOISE}
       void main(){
         float ang=vUv.x*6.2831853, h=mix(${CLOUD_BASE},${CLOUD_TOP},vUv.y); vec3 sun=normalize(${SUN});
         float side=ang-atan(sun.x,sun.z), lit=.5+.5*cos(side), toSun=-sin(side);
@@ -57,7 +57,7 @@ function bakeClouds(renderer) {
           }
         }
         gl_FragColor=col;
-      }`,
+      }`),
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
@@ -111,6 +111,7 @@ export class Arena {
       new THREE.CircleGeometry(FLOOR_RADIUS, 96),
       new THREE.MeshLambertMaterial({ map: createFloorTexture(FLOOR_RADIUS, ARENA.radius) }),
     );
+    floor.name = 'floor';
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
@@ -152,21 +153,23 @@ export class Arena {
   /** 門樓、旗柱、欄杆、岩座與樹。合併成一個網格，連描邊共兩次繪製 */
   #addStructures() {
     const { kit, flames, banners } = buildStructures(PLATFORM_RADIUS);
-    this.#addInked(kit);
-    this.#addInked(buildGarden(), { ink: 0x4a2a38 });
+    this.#addInked(kit, { name: 'structures' });
+    this.#addInked(buildGarden(), { name: 'garden', ink: 0x4a2a38 });
     this.#addInked(buildBanners(banners), { sway: this.time, side: THREE.DoubleSide });
     this.#addFlames(flames);
   }
 
-  #addInked(kit, { ink = 0x3d2c38, sway = null, side = THREE.FrontSide, outline = true } = {}) {
+  #addInked(kit, { ink = 0x3d2c38, sway = null, side = THREE.FrontSide, outline = true, name = '' } = {}) {
     const { body, shell } = kit.build();
     const material = createToonMaterial({ shading: 'scene', rimStrength: 0, side });
     if (sway) addSway(material, sway);
     const mesh = new THREE.Mesh(body, material);
+    mesh.name = name;
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
     if (!outline || side === THREE.DoubleSide) return;
     const line = new THREE.Mesh(shell, createOutlineMaterial(ink, INK.scene));
+    line.name = `${name}-line`;
     line.matrixAutoUpdate = false;
     this.group.add(line);
   }
@@ -196,6 +199,7 @@ export class Arena {
     });
     const flames = new THREE.InstancedMesh(shape, material, positions.length);
     positions.forEach((p, i) => flames.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p)));
+    flames.name = 'flames';
     flames.frustumCulled = false;
     this.group.add(flames);
   }
@@ -232,6 +236,7 @@ export class Arena {
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 24), material);
+    dome.name = 'sky';
     dome.renderOrder = 2;
     this.group.add(dome);
   }
@@ -239,7 +244,7 @@ export class Arena {
   /** 雲海與浮島，提供空間深度 */
   #addDistance() {
     const { kit, falls } = buildIslands();
-    this.#addInked(kit, { outline: false });
+    this.#addInked(kit, { name: 'islands', outline: false });
 
     const sea = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 185, 72, 8).rotateX(-Math.PI / 2),
@@ -257,6 +262,7 @@ export class Arena {
       }),
     );
     sea.position.y = -13;
+    sea.name = 'sea';
     sea.renderOrder = 1;
     this.group.add(sea);
 
@@ -282,6 +288,7 @@ export class Arena {
       m.compose(new THREE.Vector3(Math.sin(a) * r, near ? -6.5 - rng() * 4 : -12.5 + rng() * 2.5, Math.cos(a) * r), new THREE.Quaternion(), new THREE.Vector3(s * (1.3 + rng() * 0.7), s * 0.62, s * (1.1 + rng() * 0.6)));
       puffs.setMatrixAt(i, m);
     }
+    puffs.name = 'puffs';
     puffs.frustumCulled = false;
     this.group.add(puffs);
 

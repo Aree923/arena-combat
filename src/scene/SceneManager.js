@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAMERA } from '../config/gameConfig.js';
 import { Arena } from './Arena.js';
+import { sceneLook } from './lookRegistry.js';
 import { Lighting } from './Lighting.js';
 import { DEFAULT_QUALITY, ResolutionScaler, qualityLimits } from './ResolutionScaler.js';
 
@@ -19,6 +20,7 @@ export class SceneManager {
     this.lighting = new Lighting(this.scene);
     this.arena = new Arena(this.scene, this.renderer);
     this.adaptive = true;
+    this.look = sceneLook()?.(this) ?? null; // 新畫面試用；平常是空的
     this.setQuality(DEFAULT_QUALITY);
     // 網址列收合、進出全螢幕時畫布會變大小；觀察畫布本身，不必每幀去量
     new ResizeObserver(() => { this.#stale = true; }).observe(canvas);
@@ -62,5 +64,6 @@ export class SceneManager {
     } else if (this.#stale) this.resize();
     this.lighting.follow(focus);
     this.renderer.render(this.scene, this.camera);
+    this.look?.finish();
   }
 }

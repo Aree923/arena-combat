@@ -3,8 +3,8 @@ import { createRng } from '../core/math.js';
 import { SceneKit, at, beam, box, tiers, turned } from './sceneKit.js';
 
 const TAU = Math.PI * 2;
-const LEAF = [0xa8413f, 0xd9604a, 0xf0896a, 0xffb48c].map((h) => new THREE.Color(h));
-const BLOSSOM = [0x9c4a6a, 0xd0718c, 0xeb9cae, 0xffcfd2].map((h) => new THREE.Color(h));
+export const LEAF = [0xa8413f, 0xd9604a, 0xf0896a, 0xffb48c].map((h) => new THREE.Color(h));
+export const BLOSSOM = [0x9c4a6a, 0xd0718c, 0xeb9cae, 0xffcfd2].map((h) => new THREE.Color(h));
 
 /** 一團樹葉：表面起伏讓輪廓像葉叢，色塊依受光面分四階 */
 function foliage(kit, center, radius, palette, rng, detail = 1) {
@@ -24,29 +24,29 @@ function foliage(kit, center, radius, palette, rng, detail = 1) {
 }
 
 /** 斜幹、傘狀樹冠的樹 */
-export function tree(kit, [x, y, z], size, palette, rng, detail = 1) {
+export function tree(kit, [x, y, z], size, palette, rng, detail = 1, leaves = foliage) {
   const lean = rng() * TAU;
   const top = [x + Math.cos(lean) * size * 0.32, y + size * 1.15, z + Math.sin(lean) * size * 0.32];
   kit.add(beam([[x, y - 0.1, z], [x - Math.cos(lean) * size * 0.1, y + size * 0.45, z - Math.sin(lean) * size * 0.1], top], size * 0.2, size * 0.2, { steps: 4, profile: (t) => 1.25 - t * 0.7 }), tiers(0x5d3f42, 0.05));
   const crown = [[0, 0.16, 0, 0.62], [0.55, -0.04, 0.12, 0.44], [-0.5, 0, 0.26, 0.46], [0.08, -0.06, -0.55, 0.45], [-0.12, 0.42, 0.06, 0.4]];
-  for (const [dx, dy, dz, r] of crown) foliage(kit, [top[0] + dx * size, top[1] + dy * size, top[2] + dz * size], r * size * (0.92 + rng() * 0.18), palette, rng, detail);
+  for (const [dx, dy, dz, r] of crown) leaves(kit, [top[0] + dx * size, top[1] + dy * size, top[2] + dz * size], r * size * (0.92 + rng() * 0.18), palette, rng, detail);
 }
 
-/** 平台外圍的樹：種在石階上的花台裡 */
-export function buildGarden() {
+/** 平台外圍的樹：種在石階上的花台裡。leaves 可換成其他樹葉的做法 */
+export function buildGarden(leaves = foliage) {
   const kit = new SceneKit();
   const rng = createRng(11);
   for (let i = 0; i < 8; i++) {
     const a = ((Math.floor(i / 2) * 4 + (i % 2 ? 2.5 : 1.5)) / 16) * TAU;
     const [x, z] = [Math.sin(a) * 20.3, Math.cos(a) * 20.3];
     kit.add(turned([[0.48, 1.0], [0.92, 1.06], [0.96, 0.92], [0.86, 0.88], [0.84, 0.001]], 8), tiers(0xc9b6a6, 0.045), { matrix: at(x, 0, z, a) });
-    tree(kit, [x, 0.8, z], 1.7 + rng() * 0.45, i % 4 < 2 ? LEAF : BLOSSOM, rng, 2);
+    tree(kit, [x, 0.8, z], 1.7 + rng() * 0.45, i % 4 < 2 ? LEAF : BLOSSOM, rng, 2, leaves);
   }
   return kit;
 }
 
 /** 遠方浮島：岩層、草頂、樹、殿堂與瀑布 */
-export function buildIslands() {
+export function buildIslands(leaves = foliage) {
   const kit = new SceneKit();
   const falls = [];
   const rng = createRng(29);
@@ -65,7 +65,7 @@ export function buildIslands() {
     kit.add(turned([[-0.12, 0.93], [-0.02, 1.06], [0.05, 1.02], [0.1, 0.72], [0.13, 0.001]], 14), (_, n) => grass[n.y > 0.85 ? 2 : n.y > 0.2 ? 1 : 0], { matrix: place });
     const ground = y + s * 0.11;
     const trees = 2 + Math.floor(rng() * 2);
-    for (let i = 0; i < trees; i++) { const q = seed + (i / trees) * TAU; tree(kit, [x + Math.sin(q) * s * 0.52, ground - s * 0.03, z + Math.cos(q) * s * 0.44], s * (0.24 + rng() * 0.1), rng() < 0.6 ? LEAF : BLOSSOM, rng, 0); }
+    for (let i = 0; i < trees; i++) { const q = seed + (i / trees) * TAU; tree(kit, [x + Math.sin(q) * s * 0.52, ground - s * 0.03, z + Math.cos(q) * s * 0.44], s * (0.24 + rng() * 0.1), rng() < 0.6 ? LEAF : BLOSSOM, rng, 0, leaves); }
     if (s > 9.5) pagoda(kit, [x, ground, z], s * 0.17, a + Math.PI);
     if (rng() < 0.62) falls.push(at(x - Math.sin(a) * s * 0.8, y - s * 0.02, z - Math.cos(a) * s * 0.78, a + Math.PI, [s * 0.17, s * 1.5, 1]));
   }

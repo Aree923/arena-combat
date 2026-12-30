@@ -19,6 +19,7 @@ export class AnimationController {
   #legYaw = 0;
   #quaternion = new THREE.Quaternion();
   #flow = new ClothFlow();
+  #facing = null; // 上一幀臀部的朝向，供專屬動作計算轉身速度
   /** 混合器最後輸出的純動畫姿勢，不含之後加上的轉向與防穿模修正 */
   #pose = [];
 
@@ -27,7 +28,10 @@ export class AnimationController {
     this.character = character;
     this.mixer = new THREE.AnimationMixer(model.group);
     this.actions = {};
-    for (const clip of createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list.map((s) => (s.slot === 'ultimate' ? { ...s, ultimatePose: getLook(character.config.id).ultimate[3] } : s))], character.dodge)) {
+    const clips = createClips([...character.weapon.attacks, character.weapon.heavy, character.weapon.dash, ...character.skills.list.map((s) => (s.slot === 'ultimate' ? { ...s, ultimatePose: getLook(character.config.id).ultimate[3] } : s))], character.dodge);
+    // 專屬動作：同名片段直接取代，時間仍由攻擊定義決定
+    const own = new Map(model.createClips?.(character, CLIP_SPEED).map((clip) => [clip.name, clip]));
+    for (const clip of clips.map((c) => own.get(c.name) ?? c)) {
       const action = this.mixer.clipAction(clip);
       if (!LOOPING.has(clip.name)) {
         action.setLoop(THREE.LoopOnce, 1);
@@ -152,16 +156,34 @@ export class AnimationController {
   /** 馬尾、衣襬與飄帶：依角色自身方向的速度往後飄 */
   #swayCloth(dt) {
     const { velocity, forward } = this.character;
-    this.#flow.update(dt, {
+    const motion = {
       along: velocity.x * forward.x + velocity.z * forward.z,
       across: velocity.x * forward.z - velocity.z * forward.x,
       up: velocity.y,
-    });
+    };
+    let fling = 0;
+    if (this.model.sway && dt > 0) {
+      const spin = this.#spin(dt);
+      this.model.sway.update(dt, { ...motion, spin });
+      fling = Math.min(0.5, Math.abs(spin) * 0.03); // 轉身越快，衣襬甩得越開
+      motion.across += clamp(spin * 0.3, -6, 6);
+      motion.along += Math.min(3, Math.abs(spin) * 0.22);
+    }
+    this.#flow.update(dt, motion);
     const b = this.model.bones;
     applyFlow(this.#flow, [b.pony1, b.pony2], { offset: 0.6 });
-    applyFlow(this.#flow, [b.tailL, b.tailL2, b.tailL3], { splay: 0.05 });
-    applyFlow(this.#flow, [b.tailR, b.tailR2, b.tailR3], { splay: -0.05, offset: 0.9 });
+    applyFlow(this.#flow, [b.tailL, b.tailL2, b.tailL3], { splay: 0.05 + fling });
+    applyFlow(this.#flow, [b.tailR, b.tailR2, b.tailR3], { splay: -0.05 - fling, offset: 0.9 });
     for (const { bones, ...options } of this.model.flow) applyFlow(this.#flow, bones.map((name) => b[name]), options);
+  }
+
+  /** 臀部這一幀繞垂直軸轉得多快（弧度／秒），包含動作本身的轉身 */
+  #spin(dt) {
+    const q = this.model.bones.hips.quaternion;
+    const facing = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y));
+    const rate = this.#facing === null ? 0 : wrapAngle(facing - this.#facing) / dt;
+    this.#facing = facing;
+    return clamp(rate, -26, 26);
   }
 
   /** 閃避時身體傾斜的方向（供外層套用） */

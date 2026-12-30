@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { CLIP_SPEED, createClips } from '../../src/animation/animationClips.js';
+import { createAlderClips, createBladePath } from '../../src/animation/alderClips.js';
+import { createCharacterConfig } from '../../src/characters/characterFactory.js';
+import { Character } from '../../src/entities/Character.js';
+import { createSkeleton } from '../../src/models/skeleton.js';
+import { artModelFor } from '../../src/models/artRegistry.js';
+import { sceneLook } from '../../src/scene/lookRegistry.js';
+import { SWING } from '../../src/weapons/weaponDefinitions.js';
+
+const SCALE = 1.09;
+const character = new Character({ id: 'a', config: createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' }), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
+const { attacks, heavy, dash } = character.weapon;
+const clips = Object.fromEntries(createAlderClips(character, { ...CLIP_SPEED, scale: SCALE }).map((c) => [c.name, c]));
+const old = Object.fromEntries(createClips([...attacks, heavy, dash], character.dodge).map((c) => [c.name, c]));
+
+/** 在真正的骨架上播放到時間 t，讀出骨骼的世界座標 */
+function player(clip) {
+  const { bones, root } = createSkeleton();
+  const group = new THREE.Group().add(root);
+  const mixer = new THREE.AnimationMixer(group);
+  mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
+  return (t, name) => { mixer.setTime(Math.min(t, clip.duration)); group.updateMatrixWorld(true); return bones[name].getWorldPosition(new THREE.Vector3()); };
+}
+
+describe('阿爾的專屬動作', () => {
+  it('平常不啟用：沒有登記時，模型與場景都維持原本的', () => {
+    expect(artModelFor({ design: 'alder' })).toBeNull();
+    expect(sceneLook()).toBeNull();
+  });
+
+  it('每一招的長度與原本完全相同，取代時不影響時間', () => {
+    for (const def of [...attacks, heavy, dash]) {
+      expect(clips[def.id].duration).toBeCloseTo(old[def.id].duration, 5);
+      expect(clips[def.id].duration).toBeCloseTo(def.windup + def.active + def.recovery, 5);
+    }
+  });
+
+  it('控制的骨骼與原本相同，混合時不會有骨骼留在舊姿勢', () => {
+    const names = (c) => c.tracks.map((t) => t.name).sort();
+    for (const name of Object.keys(clips)) expect(names(clips[name])).toEqual(names(old[name]));
+  });
+
+  it('所有數值都有效', () => {
+    for (const clip of Object.values(clips)) for (const track of clip.tracks) expect(track.values.every(Number.isFinite), `${clip.name} ${track.name}`).toBe(true);
+  });
+
+  it('判定期間劍掃過的方向就是判定的扇形', () => {
+    const path = createBladePath(character.weapon, SCALE);
+    for (const def of attacks.filter((d) => [SWING.RIGHT_TO_LEFT, SWING.LEFT_TO_RIGHT].includes(d.swing ?? SWING.RIGHT_TO_LEFT))) {
+      const way = def.swing === SWING.LEFT_TO_RIGHT ? -1 : 1;
+      for (const u of [0, 0.33, 0.66, 1]) {
+        const { blade } = path(def.id)(def.windup + u * def.active);
+        const goal = (u - 0.5) * def.arc * way;
+        const off = Math.atan2(blade.x, blade.z) - goal;
+        expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), `${def.id} ${u}`).toBeLessThan(0.26); // 15 度
+      }
+    }
+    expect(path('ember_edge')).toBeUndefined();
+  });
+
+  it('跑步著地時腳不滑：腳往後的速度等於前進速度', () => {
+    const at = player(clips.run);
+    const speed = CLIP_SPEED.run / SCALE;
+    for (const t of [0.03, 0.05, 0.07]) expect((at(t, 'footL').z - at(t + 0.017, 'footL').z) / 0.017).toBeGreaterThan(speed * 0.75);
+    for (const t of [0.03, 0.05, 0.07]) expect((at(t, 'footL').z - at(t + 0.017, 'footL').z) / 0.017).toBeLessThan(speed * 1.25);
+  });
+
+  it('腳不會踩進地面', () => {
+    for (const clip of Object.values(clips)) {
+      const at = player(clip);
+      for (let i = 0; i <= 24; i++) for (const foot of ['footL', 'footR']) expect(at((i / 24) * clip.duration, foot).y, `${clip.name} ${foot} ${i}`).toBeGreaterThan(0.075);
+    }
+  });
+
+  it('循環動作首尾相接', () => {
+    for (const name of ['idle', 'walk', 'run']) for (const { name: track, values } of clips[name].tracks) {
+      const size = track.endsWith('quaternion') ? 4 : 3;
+      const [a, b] = [values.slice(0, size), values.slice(-size)];
+      const gap = size === 4 ? 1 - Math.abs(a.reduce((s, v, i) => s + v * b[i], 0)) : Math.hypot(...a.map((v, i) => v - b[i]));
+      expect(gap, `${name} ${track}`).toBeLessThan(0.002);
+    }
+  });
+});

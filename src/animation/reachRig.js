@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import { HIPS_HEIGHT, createSkeleton } from '../models/skeleton.js';
+
+/**
+ * 以「落點」設計的姿勢：寫明手在哪裡、劍指向哪裡、腳踩在哪裡，再換算成骨骼角度。
+ * 座標以角色腳底為原點，+Z 為前方、+X 為左側，單位公尺（骨架原尺寸）。
+ *
+ * at/hips/spine/chest：臀部位移與軀幹旋轉（弧度，順序 YXZ）
+ * look：[俯仰, 左右]，頭實際看的方向，不受軀幹轉動影響
+ * hand/blade/edge/elbow：右手腕位置、劍尖方向、劍刃背向、手肘朝向
+ * left/leftElbow：左手腕位置與手肘朝向，以胸口為準（跟著上身轉）
+ * footL/footR：[x, z, 外張角, 腳跟抬起角, 離地高度]
+ * spin：整個姿勢繞身體中心轉的角度
+ */
+export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 3, leftElbow: 3, footL: 5, footR: 5, spin: 1 });
+const FPS = 60;
+const ANKLE = 0.09;
+const TOE = 0.13; // 腳踝到前腳掌
+const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+const rest = (() => {
+  const { bones } = createSkeleton();
+  const bone = (name) => { const v = bones[name].position.clone(); return { length: v.length(), offset: v, tilt: new THREE.Quaternion().setFromUnitVectors(v.clone().normalize(), DOWN) }; };
+  return Object.fromEntries(['spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'].map((n) => [n, bone(n)]));
+})();
+
+const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const turn = ([x, y, z], into = new THREE.Quaternion()) => into.setFromEuler(euler.set(x, y, z));
+const vec = (a) => new THREE.Vector3(...a);
+const basis = new THREE.Matrix4();
+
+/** 骨骼沿 -Y 延伸、+X 為彎曲軸時的世界旋轉 */
+function along(direction, front) {
+  const y = direction.clone().negate();
+  const x = new THREE.Vector3().crossVectors(y, front).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+}
+
+/** 兩節骨骼的反向運動。front 為彎曲時中間關節「正面」的方向 */
+function limb(root, target, pole, a, b, knee) {
+  const to = target.clone().sub(root);
+  const reach = Math.min((a.length + b.length) * 0.998, Math.max(Math.abs(a.length - b.length) + 0.03, to.length()));
+  to.normalize();
+  const side = pole.clone().addScaledVector(to, -pole.dot(to));
+  if (side.lengthSq() < 1e-8) side.set(0, 0, knee ? 1 : -1);
+  side.normalize();
+  const cos = (a.length ** 2 + reach ** 2 - b.length ** 2) / (2 * a.length * reach);
+  const joint = root.clone().addScaledVector(to, a.length * cos).addScaledVector(side, a.length * Math.sqrt(Math.max(0, 1 - cos * cos)));
+  const end = root.clone().addScaledVector(to, reach);
+  const front = knee ? side : side.clone().negate();
+  const first = joint.clone().sub(root).normalize();
+  const second = end.clone().sub(joint).normalize();
+  return { end, second, upper: along(first, front).multiply(a.tilt), lower: along(second, front).multiply(b.tilt) };
+}
+
+/** @returns {{position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向 */
+export function solve(p) {
+  const spin = new THREE.Quaternion().setFromAxisAngle(UP, p.spin[0]);
+  const out = {};
+  const hipsAt = new THREE.Vector3(p.at[0], HIPS_HEIGHT + p.at[1], p.at[2]);
+  const hips = turn(p.hips);
+  const spine = hips.clone().multiply(turn(p.spine));
+  const chest = spine.clone().multiply(turn(p.chest));
+  const chestAt = hipsAt.clone().add(rest.spine.offset.clone().applyQuaternion(hips)).add(rest.chest.offset.clone().applyQuaternion(spine));
+  out.spine = turn(p.spine);
+  out.chest = turn(p.chest);
+
+  // 頭：先看向目標，再把轉動分給脖子和頭
+  const gaze = turn([p.look[0], p.look[1], 0]);
+  const neck = chest.clone().slerp(gaze, 0.45);
+  const head = chest.clone().slerp(gaze, 0.92);
+  out.neck = chest.clone().invert().multiply(neck);
+  out.head = neck.clone().invert().multiply(head);
+
+  // 右臂與劍
+  const shoulder = rest.armR.offset.clone().applyQuaternion(chest).add(chestAt);
+  const R = limb(shoulder, vec(p.hand), vec(p.elbow), rest.foreR, rest.handR, false);
+  const z = vec(p.blade).normalize();
+  const y = vec(p.edge);
+  y.addScaledVector(z, -y.dot(z)).normalize();
+  const hand = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  // 手腕的扭轉分一半給前臂，袖口才不會像毛巾一樣擰在一起
+  const local = R.lower.clone().invert().multiply(hand);
+  const twist = new THREE.Quaternion(0, local.y, 0, local.w).normalize();
+  if (twist.w < 0) twist.set(0, -twist.y, 0, -twist.w);
+  const half = new THREE.Quaternion().slerp(twist, 0.5);
+  const lower = R.lower.clone().multiply(half);
+  out.armR = chest.clone().invert().multiply(R.upper);
+  out.foreR = R.upper.clone().invert().multiply(lower);
+  out.handR = lower.clone().invert().multiply(hand);
+
+  // 左臂：以胸口為準
+  const leftShoulder = rest.armL.offset.clone().applyQuaternion(chest).add(chestAt);
+  const L = limb(leftShoulder, vec(p.left).applyQuaternion(chest).add(chestAt), vec(p.leftElbow).applyQuaternion(chest), rest.foreL, rest.handL, false);
+  out.armL = chest.clone().invert().multiply(L.upper);
+  out.foreL = L.upper.clone().invert().multiply(L.lower);
+  out.handL = turn([-0.12, 0, 0.08]);
+
+  for (const side of ['L', 'R']) {
+    const [x, footZ, yaw, heel, lift] = p[`foot${side}`];
+    const flat = turn([heel, yaw, 0]);
+    // 腳跟抬起時以前腳掌為支點，腳踝會往上、往前
+    const ankle = new THREE.Vector3(x, ANKLE + lift, footZ);
+    const pivot = new THREE.Vector3(0, -ANKLE, TOE);
+    if (heel > 0) ankle.add(pivot.clone().applyQuaternion(turn([0, yaw, 0]))).sub(pivot.clone().applyQuaternion(flat));
+    const root = rest[`thigh${side}`].offset.clone().applyQuaternion(hips).add(hipsAt);
+    const forward = new THREE.Vector3(Math.sin(yaw), 0.12, Math.cos(yaw)).add(new THREE.Vector3(0, 0, 0.8).applyQuaternion(hips));
+    const leg = limb(root, ankle, forward, rest[`shin${side}`], rest[`foot${side}`], true);
+    out[`thigh${side}`] = hips.clone().invert().multiply(leg.upper);
+    out[`shin${side}`] = leg.upper.clone().invert().multiply(leg.lower);
+    out[`foot${side}`] = leg.lower.clone().invert().multiply(flat);
+  }
+  out.hips = spin.clone().multiply(hips);
+  return { position: hipsAt.applyQuaternion(spin), rotation: out, grip: R.end.clone().applyQuaternion(spin), blade: z.clone().applyQuaternion(spin) };
+}
+
+/** 單調三次內插：經過每個關鍵姿勢、不會衝過頭，速度也連續 */
+function curve(times, values) {
+  const n = times.length;
+  const slope = times.slice(1).map((t, i) => (values[i + 1] - values[i]) / (t - times[i]));
+  const m = values.map((_, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    const [a, b] = [slope[i - 1], slope[i]];
+    if (a * b <= 0) return 0;
+    const [h0, h1] = [times[i] - times[i - 1], times[i + 1] - times[i]];
+    return (3 * (h0 + h1)) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b);
+  });
+  return (t) => {
+    if (t <= times[0]) return values[0];
+    if (t >= times[n - 1]) return values[n - 1];
+    let i = 1;
+    while (times[i] < t) i += 1;
+    const h = times[i] - times[i - 1];
+    const s = (t - times[i - 1]) / h;
+    const [a, b] = [values[i - 1], values[i]];
+    return a + (b - a) * s * s * (3 - 2 * s) + h * (m[i - 1] * s * (1 - s) ** 2 - m[i] * s * s * (1 - s));
+  };
+}
+
+/** 各部位先後動的時間差（秒，正值較早）：腰先轉、胸跟上、劍最後，左手與頭稍晚 */
+const LEAD = { at: 0.012, hips: 0.03, spine: 0.02, chest: 0.01, left: -0.025, leftElbow: -0.025 };
+
+/** 關鍵姿勢 → 取樣函式。@param {[number, object][]} keys [秒, 姿勢] */
+export function choreograph(keys, { lead = 1 } = {}) {
+  const times = keys.map(([t]) => t);
+  const tracks = Object.entries(CHANNELS).map(([name, size]) => [name, (LEAD[name] ?? 0) * lead, Array.from({ length: size }, (_, i) => curve(times, keys.map(([, p]) => p[name][i])))]);
+  return (t) => Object.fromEntries(tracks.map(([name, ahead, list]) => [name, list.map((f) => f(t + ahead))]));
+}
+
+/** 取樣函式 → AnimationClip；與原本的片段使用相同的軌道，可以互相混合 */
+export function bakeReach(name, duration, sample) {
+  const frames = Math.max(2, Math.round(duration * FPS) + 1);
+  const times = new Float32Array(frames);
+  const hips = new Float32Array(frames * 3);
+  const rotations = {};
+  for (let i = 0; i < frames; i++) {
+    times[i] = (i / (frames - 1)) * duration;
+    const { position, rotation } = solve(sample(times[i]));
+    position.toArray(hips, i * 3);
+    for (const [bone, q] of Object.entries(rotation)) {
+      const track = (rotations[bone] ??= new Float32Array(frames * 4));
+      if (i > 0 && q.x * track[i * 4 - 4] + q.y * track[i * 4 - 3] + q.z * track[i * 4 - 2] + q.w * track[i * 4 - 1] < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      q.toArray(track, i * 4);
+    }
+  }
+  const tracks = Object.entries(rotations).map(([bone, values]) => new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values));
+  tracks.push(new THREE.VectorKeyframeTrack('hips.position', times, hips));
+  return new THREE.AnimationClip(name, duration, tracks);
+}

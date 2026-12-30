@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createAlderClips, createBladePath } from '../animation/alderClips.js';
+import { BladeSlash } from '../effects/BladeSlash.js';
 import { setArtProvider } from './artRegistry.js';
+import { LooseSway, addLooseness, bendLoose, flameLooseness, hairLooseness } from './looseParts.js';
 import { createSkeleton } from './skeleton.js';
-import { INK, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
+import { INK, SHADE, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
 /**
  * 以 Blender 製作的正式角色（art/）。檔案是標準 glTF 2.0：body、face、sword、shadow 四個網格與 25 根骨骼。
@@ -44,7 +47,7 @@ function remap(geometry, joints, names) {
 function shellOf(geometry) {
   const ink = geometry.getAttribute('_ink');
   const shell = new THREE.BufferGeometry();
-  for (const name of ['position', 'skinIndex', 'skinWeight']) if (geometry.hasAttribute(name)) shell.setAttribute(name, geometry.getAttribute(name));
+  for (const name of ['position', 'skinIndex', 'skinWeight', 'loose']) if (geometry.hasAttribute(name)) shell.setAttribute(name, geometry.getAttribute(name));
   shell.setAttribute('normal', ink);
   const keep = [];
   const { array } = geometry.index;
@@ -68,6 +71,10 @@ export function prepareArt(gltf) {
     if (o.isSkinnedMesh) remap(o.geometry, o.skeleton.bones, names);
   }
   geometry.face.setAttribute('shade', geometry.face.getAttribute('_shade'));
+  const { shade } = geometry.face.attributes;
+  addLooseness(geometry.face, (x, y, z, i) => (Math.abs(shade.getX(i) - SHADE.hair) < 0.1 ? hairLooseness(x, y, z) : 0));
+  addLooseness(geometry.body, flameLooseness);
+  addLooseness(geometry.sword, () => 0); // 劍和身體共用材質
   const shells = Object.fromEntries(['body', 'face', 'sword'].map((name) => [name, shellOf(geometry[name])]));
   const textures = { body: mesh.body.material.map, mask: mesh.body.material.metalnessMap, head: mesh.face.material.map };
   for (const t of Object.values(textures)) t.anisotropy = 4;
@@ -125,6 +132,8 @@ export function createArtModel({ geometry, shells, textures }, { rival = false }
   const head = createToonMaterial({ map: textures.head, zones: true, rival, vertexColors: false, rimStrength: 0.09 });
   const line = createOutlineMaterial(LINE, ART_INK.body);
   const blade = createOutlineMaterial(LINE, ART_INK.sword);
+  const sway = new LooseSway();
+  for (const m of [body, head, line]) bendLoose(m, sway.uniform);
   const caster = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // 只投影，不畫到畫面上
   const group = new THREE.Group();
   group.add(root);
@@ -152,7 +161,12 @@ export function createArtModel({ geometry, shells, textures }, { rival = false }
   bones.handR.add(sword);
   group.scale.setScalar(ART_SCALE);
   return {
-    group, bones, weapons: { right: sword }, flow: [],
+    group, bones, weapons: { right: sword }, flow: [], sway,
+    createClips(character, speed) {
+      this.bladePath = createBladePath(character.weapon, ART_SCALE);
+      return createAlderClips(character, { ...speed, scale: ART_SCALE });
+    },
+    createSlash: (...options) => new BladeSlash(...options),
     face: { object: null, line: null, materials: [head], controller: null, setExpression() {} },
     setFlash: (value) => { body.userData.flash.value = value; head.userData.flash.value = value; },
     dispose() {
