@@ -167,7 +167,7 @@ npx vitest run                    # 遊戲全部單元測試
 
 ## 8. 踩過的坑
 
-- **不要用舊樣板**（`art/remaster/alder.py`、`public/models/alder.glb`）。它不是真的 Blender 模型、面數 36,528、GLB 不能匯入 Blender，使用者已判定不合格。
+- **不要用舊樣板**（`art/remaster/alder.py`、`public/models/alder.glb`）。它不是真的 Blender 模型、本體 34,058 面、GLB 不能匯入 Blender，使用者已判定不合格。
 - 用 `half=True` 做左右對稱時，截面點數要是 4 的倍數，否則正中間會缺一條面。
 - 鏡射修改器要排在厚度修改器前面，否則中線會露出內襯。
 - 額外頂點資料的名稱要以底線開頭，例如 `_PART`、`_TINT`；Three.js 讀進來會變小寫。
