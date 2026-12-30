@@ -9,11 +9,12 @@ import { HIPS_HEIGHT, createSkeleton } from '../models/skeleton.js';
  * look：[俯仰, 左右]，頭實際看的方向，不受軀幹轉動影響
  * hand/blade/elbow：右手腕相對於右肩的位置、劍尖方向、手肘朝向（手臂全長 ARM，離肩膀越近手肘越彎）
  * edge：前臂與劍接近一直線時，決定手掌轉向的備用方向；其餘時候手掌順著前臂，手腕不會扭轉
- * left/leftElbow：左手腕相對於左肩的位置與手肘朝向，跟著上身轉
+ * left：左臂 [往前擺、往外張、前臂往內收、手肘彎曲]（弧度），跟著上身轉。用角度而不是位置，手才會繞著肩膀走弧線
+ * grab：0～1，左手握住劍柄的程度（雙手劈砍）
  * footL/footR：[x, z, 外張角, 腳跟抬起角, 離地高度]
  * spin：整個姿勢繞身體中心轉的角度
  */
-export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 3, leftElbow: 3, footL: 5, footR: 5, spin: 1 });
+export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 4, grab: 1, footL: 5, footR: 5, spin: 1 });
 const FPS = 60;
 const ANKLE = 0.09;
 export const ARM = 0.45;
@@ -93,12 +94,25 @@ export function solve(p) {
   out.foreR = R.upper.clone().invert().multiply(lower);
   out.handR = lower.clone().invert().multiply(hand);
 
-  // 左臂：以胸口為準
-  const leftShoulder = rest.armL.offset.clone().applyQuaternion(chest).add(chestAt);
-  const L = limb(leftShoulder, vec(p.left).applyQuaternion(chest).add(leftShoulder), vec(p.leftElbow).applyQuaternion(chest), rest.foreL, rest.handL, false);
-  out.armL = chest.clone().invert().multiply(L.upper);
-  out.foreL = L.upper.clone().invert().multiply(L.lower);
-  out.handL = turn([-0.12, 0, 0.08]);
+  // 左臂：像鐘擺一樣繞肩膀擺動，手肘只會往前彎
+  const [swing, open, inward, bend] = p.left;
+  const upperL = chest.clone().multiply(turn([-swing, 0, 0])).multiply(turn([0, 0, open])).multiply(turn([0, -inward, 0]));
+  const lowerL = upperL.clone().multiply(turn([-bend, 0, 0]));
+  const handL = lowerL.clone().multiply(turn([-0.1, 0, 0.05]));
+  if (p.grab[0] > 0.001) {
+    const root = rest.armL.offset.clone().applyQuaternion(chest).add(chestAt);
+    const hilt = R.end.clone().addScaledVector(z, -0.105);
+    const G = limb(root, hilt, new THREE.Vector3(0.8, -0.5, 0.1).applyQuaternion(chest), rest.foreL, rest.handL, false);
+    const palm = new THREE.Vector3().sub(G.second);
+    palm.addScaledVector(z, -palm.dot(z)).normalize();
+    const held = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(palm, z), palm, z));
+    upperL.slerp(G.upper, p.grab[0]);
+    lowerL.slerp(G.lower, p.grab[0]);
+    handL.slerp(held, p.grab[0]);
+  }
+  out.armL = chest.clone().invert().multiply(upperL);
+  out.foreL = upperL.clone().invert().multiply(lowerL);
+  out.handL = lowerL.clone().invert().multiply(handL);
 
   for (const side of ['L', 'R']) {
     const [x, footZ, yaw, heel, lift] = p[`foot${side}`];
@@ -142,7 +156,7 @@ function curve(times, values) {
 }
 
 /** 各部位先後動的時間差（秒，正值較早）：腰先轉、胸跟上、劍最後，左手與頭稍晚 */
-const LEAD = { at: 0.012, hips: 0.03, spine: 0.02, chest: 0.01, left: -0.025, leftElbow: -0.025 };
+const LEAD = { at: 0.012, hips: 0.03, spine: 0.02, chest: 0.01, left: -0.03 };
 
 /** 關鍵姿勢 → 取樣函式。@param {[number, object][]} keys [秒, 姿勢] */
 export function choreograph(keys, { lead = 1 } = {}) {

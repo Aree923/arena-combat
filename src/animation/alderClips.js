@@ -14,7 +14,7 @@ const pose = (base, change) => ({ ...base, ...change });
 export const READY = Object.freeze({
   at: [0.01, -0.075, -0.01], hips: [0.1, -0.42, 0.02], spine: [0.06, -0.1, 0], chest: [0.05, -0.12, 0], look: [0.03, 0.04],
   hand: [-0.12, -0.35, 0.15], blade: [-0.22, -0.3, 0.92], edge: [0, 1, 0.3], elbow: [-0.45, -0.1, -1],
-  left: [0.06, -0.27, 0.24], leftElbow: [0.5, -0.4, -1],
+  left: [0.12, 0.4, 0.25, 0.58], grab: [0],
   footL: foot(0.13, 0.24, 0.05), footR: foot(-0.15, -0.23, -0.75, 0.12), spin: [0],
 });
 
@@ -33,27 +33,27 @@ function slash(a, e, way, { lag = 0.3, sink = 0.5, extend = 0.96, body = 0.56, l
     at: [way * Math.sin(a) * -0.02, drop, 0.05], hips: [lean, turnBody * 0.5, way * 0.05], spine: [0.08, turnBody * 0.25, way * 0.04], chest: [0.06, turnBody * 0.45, -way * 0.03], look: [0.02, a * 0.08],
     hand: reach(a + lag * way, e * 0.8 - sink, extend), blade: aim(a, e),
     edge: [-way * Math.cos(a), 0.3, way * Math.sin(a)], elbow: [-0.35, -1, -0.15],
-    left: LEFT_OUT, leftElbow: [0.45, -0.1, -1],
+    left: LEFT_OUT,
     ...rest,
   });
 }
-/** 左手：起手時在身前，揮出後往側後方展開平衡，手肘微彎 */
-const LEFT_IN = [0.0, -0.22, 0.31];
-const LEFT_OUT = [0.2, -0.34, -0.18];
+/** 左手 [往前擺、往外張、往內收、手肘彎曲]：起手時護在身前，揮出後順勢擺到身後平衡 */
+const LEFT_IN = [0.75, 0.2, 0.35, 0.95];
+const LEFT_OUT = [-0.62, 0.42, 0.1, 0.42];
 
 /** 一段橫斬：起手 → 判定區間內等速掃過扇形 → 餘勢 → 備戰。bow：途中往下兜的幅度，從背後才看得到弧面 */
-function slashKeys(def, from, { wind, trail, rise, fall, bow = 0.42, feet, stepFeet, tuck = LEFT_IN, ...style }) {
+function slashKeys(def, from, { wind, trail, rise, fall, bow = 0.42, feet, stepFeet, tuck = LEFT_IN, open = LEFT_OUT, ...style }) {
   const way = def.swing === SWING.LEFT_TO_RIGHT ? -1 : 1;
   const { windup: w, active: v, recovery: r } = def;
   const half = (def.arc / 2) * way;
   const mixTo = (from_, to, u) => from_.map((x, i) => x + (to[i] - x) * u);
-  const at = (u) => slash(-half + 2 * half * u, rise + (fall - rise) * u - Math.sin(u * Math.PI) * bow, way, { ...style, lag: 0.95 - 0.8 * u, extend: 0.86 + 0.12 * Math.min(1, u * 2), left: mixTo(tuck, LEFT_OUT, u), ...feet });
+  const at = (u) => slash(-half + 2 * half * u, rise + (fall - rise) * u - Math.sin(u * Math.PI) * bow, way, { ...style, lag: 0.95 - 0.8 * u, extend: 0.86 + 0.12 * Math.min(1, u * 2), left: mixTo(tuck, open, u), ...feet });
   return [
     [0, from],
     [w * 0.55, slash(-half - wind * way, rise * 1.4, way, { ...style, lag: 1.15, sink: 0.35, extend: 0.72, lean: 0.12, drop: -0.13, left: tuck, ...stepFeet })],
     [w, at(0)], [w + v * 0.33, at(0.33)], [w + v * 0.66, at(0.66)], [w + v, at(1)],
-    [w + v + 0.07, slash(half + trail * way, fall * 1.15, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.97, ...feet })],
-    [w + v + r * 0.5, slash(half + (trail + 0.06) * way, fall * 1.2, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.94, ...feet })],
+    [w + v + 0.07, slash(half + trail * way, fall * 1.15, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.97, left: open, ...feet })],
+    [w + v + r * 0.5, slash(half + (trail + 0.06) * way, fall * 1.2, way, { ...style, lag: 0.22, sink: 0.6, extend: 0.94, left: open, ...feet })],
     [w + v + r, READY],
   ];
 }
@@ -65,21 +65,21 @@ const END1 = slash(65 * RAD + 0.51, -0.38, 1, { lag: 0.22, sink: 0.6, extend: 0.
 
 /** 第二段：左腳跨步，反手由左斬回右側，身體整個打開 */
 const FEET2 = { footL: foot(0.15, 0.42, 0.1), footR: foot(-0.19, -0.34, -0.7, 0.45) };
-const cut2 = (def) => slashKeys(def, END1, { wind: 0.55, tuck: [0.16, -0.32, 0.12], trail: 0.75, rise: -0.3, fall: 0.48, body: 0.55, feet: FEET2, stepFeet: { footL: foot(0.14, 0.02, 0.2, 0.2, 0.1), footR: foot(-0.15, 0.1, -0.3) } });
-const END2 = slash(-65 * RAD - 0.81, 0.58, -1, { lag: 0.22, sink: 0.6, extend: 0.94, body: 0.55, ...FEET2 });
+const cut2 = (def) => slashKeys(def, END1, { wind: 0.55, tuck: [-0.3, 0.38, 0.15, 0.55], open: [-0.3, 0.6, 0.1, 0.45], trail: 0.75, rise: -0.3, fall: 0.48, body: 0.55, feet: FEET2, stepFeet: { footL: foot(0.14, 0.02, 0.2, 0.2, 0.1), footR: foot(-0.15, 0.1, -0.3) } });
+const END2 = slash(-65 * RAD - 0.81, 0.58, -1, { lag: 0.22, sink: 0.6, extend: 0.94, body: 0.55, left: [-0.3, 0.6, 0.1, 0.45], ...FEET2 });
 
 /** 直刺：收劍到腰後，整個人弓步送出去 */
 const COIL = pose(READY, {
   at: [0, -0.17, -0.09], hips: [0.16, -0.75, 0], spine: [0.05, -0.18, 0], chest: [0.04, -0.25, 0], look: [0.02, 0],
   hand: [-0.06, -0.24, -0.1], blade: [0.1, 0.06, 1], edge: [0, 1, 0], elbow: [-0.3, 0.1, -1],
-  left: [-0.02, -0.12, 0.38], leftElbow: [0.6, -0.8, -0.3], footL: foot(0.13, 0.12, 0.2), footR: foot(-0.16, -0.1, -0.6, 0.1, 0.06),
+  left: [1.15, 0.12, 0.1, 0.4], footL: foot(0.13, 0.12, 0.2), footR: foot(-0.16, -0.1, -0.6, 0.1, 0.06),
 });
 const STAB = pose(READY, {
   at: [0, -0.27, 0.14], hips: [0.36, 0.42, 0], spine: [0.1, 0.16, 0], chest: [0.0, 0.3, 0], look: [-0.02, 0],
   hand: [0.05, -0.12, 0.42], blade: [0.03, 0.04, 1], edge: [0, 1, 0], elbow: [-0.4, -1, 0],
-  left: [0.15, -0.34, -0.23], leftElbow: [0.4, 0, -1], footR: foot(-0.11, 0.5, -0.05), footL: foot(0.14, -0.34, 0.4, 0.5),
+  left: [-0.85, 0.4, 0.05, 0.3], footR: foot(-0.11, 0.5, -0.05), footL: foot(0.14, -0.34, 0.4, 0.5),
 });
-const PULL = pose(STAB, { at: [0, -0.24, 0.05], hips: [0.26, 0.05, 0], chest: [0, 0.02, 0], hand: [-0.02, -0.23, 0.14], elbow: [-0.3, -0.4, -1], left: [0.1, -0.3, 0.02] });
+const PULL = pose(STAB, { at: [0, -0.24, 0.05], hips: [0.26, 0.05, 0], chest: [0, 0.02, 0], hand: [-0.02, -0.23, 0.14], elbow: [-0.3, -0.4, -1], left: [-0.35, 0.32, 0.2, 0.8] });
 function thrustKeys(def, from) {
   const { windup: w, active: v, recovery: r, multiHit } = def;
   const keys = [[0, from], [w * 0.62, COIL]];
@@ -97,8 +97,8 @@ function whirlKeys(def, from) {
   const { windup: w, active: v, recovery: r, arc } = def;
   const start = TAU - arc / 2; // 判定開始時劍的方向，已經先轉了大半圈
   const at = (blade, rel, spin, change) => slash(rel, 0.06, 1, { lag: 0.35, extend: 0.97, body: 0.7, lean: 0.2, drop: -0.21, spin: [spin ?? blade - rel], ...change });
-  const tuck = { footL: foot(0.12, 0.05, 0.1, 0.2), footR: foot(-0.14, -0.08, -0.2, 0.5, 0.07), left: [0.0, -0.24, 0.26], lag: 0.6, extend: 0.86 };
-  const wide = { footL: foot(0.15, 0.2, 0.1), footR: foot(-0.18, -0.2, -0.5, 0.4, 0.02), left: [0.3, -0.29, -0.12] };
+  const tuck = { footL: foot(0.12, 0.05, 0.1, 0.2), footR: foot(-0.14, -0.08, -0.2, 0.5, 0.07), left: [0.5, 0.18, 0.5, 1.15], lag: 0.6, extend: 0.86 };
+  const wide = { footL: foot(0.15, 0.2, 0.1), footR: foot(-0.18, -0.2, -0.5, 0.4, 0.02), left: [-0.25, 0.64, 0.1, 0.35] };
   const end = pose(at(0, 0.75, TAU, { lag: 0.15 }), { at: [0, -0.24, 0.05], footL: foot(0.17, 0.36, 0.1), footR: foot(-0.19, -0.29, -0.7, 0.3), look: [0.02, 0.05] });
   return [
     [0, pose(from, { spin: [0] })],
@@ -118,22 +118,22 @@ const chop = (b, change) => pose(READY, {
   blade: [0.04, Math.sin(b), Math.cos(b)], edge: [0, Math.cos(b), -Math.sin(b)], elbow: [-0.9, -0.2, 0.1], look: [0.08, 0], hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], ...change,
 });
 const CROUCH = chop(150 * RAD, {
-  at: [0, -0.27, -0.04], hips: [0.32, -0.35, 0], spine: [0.12, -0.1, 0], chest: [0.08, -0.15, 0], hand: [-0.15, 0.0, 0.17], left: [0.0, -0.2, 0.3],
+  at: [0, -0.27, -0.04], hips: [0.32, -0.35, 0], spine: [0.12, -0.1, 0], chest: [0.08, -0.15, 0], hand: [-0.15, 0.0, 0.17], left: [0.95, 0.15, 0.5, 0.95], grab: [0],
   footL: foot(0.14, 0.18, 0.1), footR: foot(-0.16, -0.16, -0.4, 0.35), elbow: [-0.5, -1, -0.1],
 });
 const RAISED = chop(128 * RAD, {
-  at: [0, 0.13, -0.02], hips: [-0.16, -0.14, 0], spine: [-0.16, -0.05, 0], chest: [-0.16, -0.05, 0], hand: [0.05, 0.31, 0.12], left: [-0.13, 0.31, 0.14], leftElbow: [0.9, 0.1, 0.5], look: [0.22, 0],
+  at: [0, 0.13, -0.02], hips: [-0.16, -0.14, 0], spine: [-0.16, -0.05, 0], chest: [-0.16, -0.05, 0], hand: [0.06, 0.31, 0.12], left: [2.3, 0.1, 0.3, 0.9], grab: [1], look: [0.22, 0],
   footL: foot(0.12, 0.16, 0.05, 0.3, 0.3), footR: foot(-0.13, -0.3, -0.2, 0.9, 0.26), elbow: [-0.9, 0.1, 0.5],
 });
 const DROP = chop(35 * RAD, {
-  at: [0, -0.1, 0.08], hips: [0.3, 0.1, 0], spine: [0.16, 0.05, 0], chest: [0.12, 0.06, 0], hand: [0.07, 0.08, 0.41], left: [-0.1, 0.02, 0.38], leftElbow: [0.8, -0.8, 0],
+  at: [0, -0.1, 0.08], hips: [0.3, 0.1, 0], spine: [0.16, 0.05, 0], chest: [0.12, 0.06, 0], hand: [0.1, 0.06, 0.38], left: [1.5, 0.05, 0.3, 0.4], grab: [1],
   footL: foot(0.15, 0.36, 0.05, 0, 0.03), footR: foot(-0.17, -0.32, -0.4, 0.6, 0.04), elbow: [-0.7, -0.8, 0],
 });
 const SMASH = chop(-26 * RAD, {
-  at: [0, -0.36, 0.14], hips: [0.58, 0.16, 0], spine: [0.24, 0.08, 0], chest: [0.14, 0.1, 0], hand: [0.08, -0.33, 0.28], left: [0.13, -0.32, 0.23], leftElbow: [0.7, 0, -0.8], look: [0.1, 0],
+  at: [0, -0.36, 0.14], hips: [0.58, 0.16, 0], spine: [0.24, 0.08, 0], chest: [0.14, 0.1, 0], hand: [0.12, -0.32, 0.27], left: [0.7, 0.15, 0.3, 0.5], grab: [1], look: [0.1, 0],
   footL: foot(0.17, 0.46, 0.08), footR: foot(-0.19, -0.4, -0.5, 0.7), elbow: [-0.6, 0, -0.8],
 });
-const SETTLE = pose(SMASH, { at: [0, -0.31, 0.12], hips: [0.48, 0.14, 0], hand: [0.04, -0.34, 0.26], blade: [0.02, -0.4, 0.92], left: [0.18, -0.34, 0.02] });
+const SETTLE = pose(SMASH, { at: [0, -0.31, 0.12], hips: [0.48, 0.14, 0], hand: [0.04, -0.34, 0.26], blade: [0.02, -0.4, 0.92], left: [0.0, 0.42, 0.15, 0.5], grab: [0] });
 function chopKeys(def, from) {
   const { windup: w, active: v, recovery: r } = def;
   return [[0, from], [w * 0.36, CROUCH], [w * 0.82, RAISED], [w + v * 0.3, DROP], [w + v * 0.8, SMASH], [w + v + 0.05, SMASH], [w + v + r * 0.5, SETTLE], [w + v + r, READY]];
@@ -145,7 +145,7 @@ function idle(t) {
   const add = (v, d) => v.map((x, i) => x + (d[i] ?? 0));
   return pose(READY, {
     at: add(READY.at, [0, b * 0.008, s * 0.004]), spine: add(READY.spine, [s * 0.012, 0, 0]), chest: add(READY.chest, [b * 0.03, s * 0.01, 0]),
-    hand: add(READY.hand, [0, s * 0.012, b * 0.006]), blade: add(READY.blade, [0, s * 0.03, 0]), left: add(READY.left, [0, s * 0.014, b * 0.008]),
+    hand: add(READY.hand, [0, s * 0.012, b * 0.006]), blade: add(READY.blade, [0, s * 0.03, 0]), left: add(READY.left, [b * 0.02, s * 0.015, 0, s * 0.03]),
   });
 }
 
@@ -173,7 +173,7 @@ function gait(phase, speed, period, g) {
   return pose(READY, {
     at: [Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2) * -0.012, g.drop - up * g.bounce, 0], hips: [g.lean, -s * g.twist, s * 0.03], spine: [g.lean * 0.35, s * g.twist * 0.8, 0], chest: [g.lean * 0.2, s * g.twist * 1.3 - g.carry * 0.16, 0], look: [0.02, 0],
     hand: [-0.13 - g.carry * 0.03, -0.35 + up * 0.012, 0.12 - g.carry * 0.3 + s * g.arms * 0.1], blade: [-0.3 - g.carry * 0.06, -0.42 + g.carry * 0.18 + up * 0.03, 0.86 - g.carry * 1.72 - s * 0.06], edge: [0, 1, 0.3 - g.carry * 0.6], elbow: [-0.6, 0.3, -0.8],
-    left: [0.07 - Math.max(0, -s) * g.arms * 0.08, -0.29 + (s < 0 ? -s * 0.1 * g.arms : s * 0.02 * g.arms), 0.05 - s * g.arms * 0.27], leftElbow: [0.35, -0.2, -1],
+    left: [0.12 * g.arms - s * g.arms * 0.8, 0.2, 0.2 + Math.max(0, -s) * 0.25 * g.arms, 0.5 + g.arms * (0.85 - s * 0.2)],
     footL: f(L, 1), footR: f(R, -1),
   });
 }

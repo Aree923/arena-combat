@@ -84,6 +84,30 @@ describe('阿爾的專屬動作', () => {
     }
   });
 
+  it('雙手下劈時左手真的握在劍柄上', () => {
+    for (const def of [attacks[4], heavy]) {
+      const at = player(clips[def.id]);
+      const path = createBladePath(character.weapon, 1)(def.id);
+      for (const t of [def.windup * 0.82, def.windup, def.windup + def.active * 0.8]) {
+        const { grip, blade } = path(t);
+        expect(at(t, 'handL').distanceTo(grip.addScaledVector(blade, -0.105)), `${def.id} ${t}`).toBeLessThan(0.06);
+      }
+    }
+  });
+
+  it('左手肘的角度變化平順，不會突然折起', () => {
+    for (const clip of Object.values(clips)) {
+      const at = player(clip);
+      let last = null;
+      for (let t = 0; t <= clip.duration; t += 1 / 60) {
+        const [a, b, c] = ['armL', 'foreL', 'handL'].map((n) => at(t, n));
+        const bend = THREE.MathUtils.radToDeg(b.clone().sub(a).angleTo(c.clone().sub(b)));
+        if (last !== null) expect(Math.abs(bend - last), `${clip.name} ${t.toFixed(2)}`).toBeLessThan(24);
+        last = bend;
+      }
+    }
+  });
+
   it('循環動作首尾相接', () => {
     for (const name of ['idle', 'walk', 'run']) for (const { name: track, values } of clips[name].tracks) {
       const size = track.endsWith('quaternion') ? 4 : 3;
