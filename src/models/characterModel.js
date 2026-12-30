@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math.js';
 import { createFace } from '../face/faceMesh.js';
 import { createDesignedModel } from './designedModel.js';
+import { createForgedModel, readyForged } from './forgedModel.js';
 import { SkinnedGeometryCollector, ellipsoid, loft, strand } from './geometryBuilder.js';
 import { BONE_NAMES, createSkeleton } from './skeleton.js';
 import { createWeaponModels } from './weaponModels.js';
@@ -298,6 +299,8 @@ const ACCESSORIES = {
  * 未來換成 GLB 時，只要回傳相同介面（group / bones / weapons / dispose）即可替換。
  */
 export function createCharacterModel(appearance, weaponType) {
+  const forged = readyForged(appearance.design);
+  if (forged) return createForgedModel(forged);
   if (appearance.design) return createDesignedModel(appearance);
   const male = appearance.gender === 'male';
   const shoulder = male ? 0.024 : 0;

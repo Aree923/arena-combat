@@ -6,3 +6,4 @@ playwright-report/
 out/
 perf-results/
 data/
+__pycache__/

@@ -4,6 +4,7 @@ import { SOUNDS } from './audio/soundDefinitions.js';
 import { playRecipe } from './audio/synth.js';
 import { AIController } from './controllers/AIController.js';
 import { Game } from './core/Game.js';
+import { loadForged } from './models/forgedModel.js';
 import { el } from './ui/dom.js';
 
 const ui = document.getElementById('ui');
@@ -22,7 +23,9 @@ try {
     window.__arena = game;
     window.__arenaTools = { allChoices, createCharacterConfig, SOUNDS, playRecipe, AIController, DIFFICULTY };
   }
-  game.init().catch(fail);
+  // 精緻模型試作：網址加上 ?art=new 才會使用，其餘一律維持原本的模型
+  const art = new URLSearchParams(location.search).get('art') === 'new' ? loadForged('alder').catch((error) => console.warn(error.message)) : null;
+  Promise.resolve(art).then(() => game.init()).catch(fail);
 } catch (error) {
   fail(error);
 }
