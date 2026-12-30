@@ -74,6 +74,16 @@ describe('阿爾的專屬動作', () => {
     }
   });
 
+  it('打到人的那一刻右手伸直、左手不折成直角', () => {
+    const bend = (at, t, side) => { const [a, b, c] = ['arm', 'fore', 'hand'].map((n) => at(t, `${n}${side}`)); return THREE.MathUtils.radToDeg(b.clone().sub(a).angleTo(c.clone().sub(b))); };
+    for (const def of [...attacks, heavy, dash]) {
+      const at = player(clips[def.id]);
+      const end = def.windup + def.active;
+      expect(bend(at, end, 'R'), `${def.id} 右手肘`).toBeLessThan(45);
+      expect(bend(at, end + 0.05, 'L'), `${def.id} 左手肘`).toBeLessThan(65);
+    }
+  });
+
   it('循環動作首尾相接', () => {
     for (const name of ['idle', 'walk', 'run']) for (const { name: track, values } of clips[name].tracks) {
       const size = track.endsWith('quaternion') ? 4 : 3;

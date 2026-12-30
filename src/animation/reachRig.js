@@ -7,14 +7,16 @@ import { HIPS_HEIGHT, createSkeleton } from '../models/skeleton.js';
  *
  * at/hips/spine/chest：臀部位移與軀幹旋轉（弧度，順序 YXZ）
  * look：[俯仰, 左右]，頭實際看的方向，不受軀幹轉動影響
- * hand/blade/edge/elbow：右手腕位置、劍尖方向、劍刃背向、手肘朝向
- * left/leftElbow：左手腕位置與手肘朝向，以胸口為準（跟著上身轉）
+ * hand/blade/elbow：右手腕相對於右肩的位置、劍尖方向、手肘朝向（手臂全長 ARM，離肩膀越近手肘越彎）
+ * edge：前臂與劍接近一直線時，決定手掌轉向的備用方向；其餘時候手掌順著前臂，手腕不會扭轉
+ * left/leftElbow：左手腕相對於左肩的位置與手肘朝向，跟著上身轉
  * footL/footR：[x, z, 外張角, 腳跟抬起角, 離地高度]
  * spin：整個姿勢繞身體中心轉的角度
  */
 export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 3, leftElbow: 3, footL: 5, footR: 5, spin: 1 });
 const FPS = 60;
 const ANKLE = 0.09;
+export const ARM = 0.45;
 const TOE = 0.13; // 腳踝到前腳掌
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -75,9 +77,10 @@ export function solve(p) {
 
   // 右臂與劍
   const shoulder = rest.armR.offset.clone().applyQuaternion(chest).add(chestAt);
-  const R = limb(shoulder, vec(p.hand), vec(p.elbow), rest.foreR, rest.handR, false);
+  const R = limb(shoulder, vec(p.hand).add(shoulder), vec(p.elbow), rest.foreR, rest.handR, false);
   const z = vec(p.blade).normalize();
-  const y = vec(p.edge);
+  // 手掌朝前臂的方向張開：手腕只往劍的方向彎，不會側折或扭轉
+  const y = vec(p.edge).normalize().multiplyScalar(0.12).sub(R.second);
   y.addScaledVector(z, -y.dot(z)).normalize();
   const hand = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
   // 手腕的扭轉分一半給前臂，袖口才不會像毛巾一樣擰在一起
@@ -92,7 +95,7 @@ export function solve(p) {
 
   // 左臂：以胸口為準
   const leftShoulder = rest.armL.offset.clone().applyQuaternion(chest).add(chestAt);
-  const L = limb(leftShoulder, vec(p.left).applyQuaternion(chest).add(chestAt), vec(p.leftElbow).applyQuaternion(chest), rest.foreL, rest.handL, false);
+  const L = limb(leftShoulder, vec(p.left).applyQuaternion(chest).add(leftShoulder), vec(p.leftElbow).applyQuaternion(chest), rest.foreL, rest.handL, false);
   out.armL = chest.clone().invert().multiply(L.upper);
   out.foreL = L.upper.clone().invert().multiply(L.lower);
   out.handL = turn([-0.12, 0, 0.08]);
