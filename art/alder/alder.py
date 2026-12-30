@@ -27,7 +27,7 @@ def w_leg(P):
     y = P[:, 1]; c = np.where(np.abs(P[:, 0]) < .02, 0, .0815+np.maximum(0, .86-y)*.008); foot = np.clip((.10-y)/.05, 0, 1); k = lerp(LEG_K, .90, foot)
     if (np.abs(P[:, 0]) < 1e-6).any(): P[:, 0] *= .80; P[:, 2] *= .86; P[:, 1] += .055*smooth(.86, .95, y); return P  # 褲腰
     P[:, 0] = c-.0045+(P[:, 0]-c)*k; h = 1-.20*smooth(.76, .92, y); P[:, 0] *= h; P[:, 2] = np.where(y < .09, P[:, 2]*.93, P[:, 2]*k*h); return P
-def w_neck(P): P[:, 0] *= .74; P[:, 2] = -.012+(P[:, 2]+.006)*.80; return P
+def w_neck(P): P[:, 0] *= .79; P[:, 2] = -.012+(P[:, 2]+.006)*.80; return P
 WARP.update(軍服=w_coat, 腰=w_waist, 下襬=w_skirt, 袖與手=w_arm, 肩=w_shoulder, 腿=w_leg, 身體=w_neck)
 VOL = .78  # 髮量：頭髮離頭皮的距離
 
@@ -267,6 +267,7 @@ def face(data):
         if p['name'] == 'irisRim': T = np.tile(lin(0x4a160c), (len(P), 1))
         if p['name'] == 'pupil': T = np.tile(lin(0x2c0a0a), (len(P), 1))
         if p['name'] == 'irisGlow': T = np.tile(lin(0xffd27a), (len(P), 1))
+        P[:, 0] *= 1+.15*smooth(.66, .92, -P[:, 1]/q['chinLength'])  # 下巴尖端加寬成自然的圓弧，不收成 V 字
         ex, ey = q['eyeSpacing']/2, q['eyeHeight']; squint = .19*np.exp(-((np.abs(P[:, 0])-ex)/.036)**2-np.maximum(0, np.abs(P[:, 1]-ey)-.012)**2/.017**2)
         P[:, 1] = ey-.002+(P[:, 1]-ey+.002)*(1-squint)  # 眼皮壓低：連同周圍的臉皮一起收，不會有縫
         if p['name'] in ('lash', 'crease', 'brow'): P[:, 2] -= .00025
