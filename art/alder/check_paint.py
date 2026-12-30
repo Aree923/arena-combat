@@ -24,3 +24,8 @@ for k, parts in T.items():
     r = sum(bad.values())/max((own >= 0).sum(), 1)*100; print(ok(r < 1), f'{k} 非刻意的重疊 {r:.2f}%（上限 1%，左右共用不算）', [(a if a == b else a+'／'+b, int(v)) for (a, b), v in bad.most_common(4)])
 S = {f: Image.open(f'{out}/{f}.png').size for f in ('alder_body', 'alder_head', 'alder_mask')}; mb = sum(w*h*4*4/3 for w, h in S.values())/1e6; print(ok(S == {'alder_body': (1024, 1024), 'alder_head': (1024, 1024), 'alder_mask': (512, 512)}), '貼圖尺寸', S); print(ok(mb <= 16), f'貼圖記憶體（含縮小版）{mb:.1f} MB（不合格線 16）')
 png = sum(os.path.getsize(f'{out}/{f}.png') for f in S)/1e6; print(ok(png < 2), f'三張 PNG 共 {png:.2f} MB')
+if os.path.exists(f'{out}/alder.glb'):
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{out}/alder.glb'); A = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; M = {o.name: o for o in bpy.data.objects if o.type == 'MESH' and o.name.split('.')[0] in ('body', 'face', 'sword', 'shadow')}; mx = 0; er = 0; none = 0
+    for n in ('body', 'face', 'shadow'):
+        for v in M[n].data.vertices: w = [g.weight for g in v.groups if g.weight > 0]; mx = max(mx, len(w)); none += not w; er = max(er, abs(sum(w)-1))
+    size = os.path.getsize(f'{out}/alder.glb')/1e6; print(ok(len(A.data.bones) == 25 and len(M) == 4), f'正式 GLB 重新匯入 Blender：骨骼 {len(A.data.bones)} 根，網格', {k: len(o.data.polygons) for k, o in M.items()}); print(ok(mx <= 4 and none == 0 and er < .005), f'權重：每點最多 {mx} 根，總和誤差 {er:.4f}，沒有權重的點 {none} 個'); print(ok(size <= 3), f'alder.glb {size:.2f} MB（目標 2，不合格線 3）')

@@ -1,0 +1,50 @@
+// 動作檢查用：真正的動畫控制器與防穿模程式，分別套在新舊兩個阿爾身上
+import * as THREE from 'three';
+import { Lighting } from '../../src/scene/Lighting.js';
+import { AnimationController } from '../../src/animation/AnimationController.js';
+import { BodyClearance } from '../../src/animation/BodyClearance.js';
+import { Character } from '../../src/entities/Character.js';
+import { COMBAT_STATE as C } from '../../src/combat/CombatState.js';
+import { createArtModel, loadArt } from '../../src/models/artModel.js';
+import { createCharacterModel } from '../../src/models/characterModel.js';
+import { createCharacterConfig } from '../../src/characters/characterFactory.js';
+
+export const config = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' });
+const art = await loadArt('alder', '/art_preview/');
+const HITS = ['flinch', 'light', 'heavy', 'knockback'];
+
+/** 一個只有外觀的角色：可以直接指定動作與時間 */
+export class Puppet {
+  constructor(kind) {
+    this.character = new Character({ id: kind, config, spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
+    this.model = kind === 'new' ? createArtModel(art) : createCharacterModel(config.appearance, 'sword');
+    this.animation = new AnimationController(this.model, this.character);
+    this.clearance = new BodyClearance(this.model, 'sword');
+    this.clips = Object.keys(this.animation.actions);
+  }
+  length(clip) { return this.animation.actions[clip].getClip().duration; }
+  /** t：0～1。前面先跑 1.5 秒讓混合與布料穩定下來 */
+  pose(clip, t, { warm = true } = {}) {
+    const c = this.character, at = { current: C.IDLE, time: 0, is: (...s) => s.includes(at.current) }, len = this.length(clip); c.velocity = { x: 0, y: 0, z: 0 }; c.attack = null;
+    const all = [...c.weapon.attacks, c.weapon.heavy, c.weapon.dash, ...c.skills.list], def = all.find((d) => d.id === clip);
+    if (clip === 'walk' || clip === 'run') { at.current = C.MOVING; c.velocity.z = clip === 'run' ? 5.4 : 2.2; } else if (clip === 'dodge') { at.current = C.DODGING; c.velocity.z = 6; } else if (clip.startsWith('hit_')) { at.current = C.HIT; c.reaction = clip.slice(4); } else if (clip === 'stunned') at.current = C.STUNNED; else if (clip === 'defeated') at.current = C.DEFEATED; else if (def) at.current = C.ATTACKING;
+    if (clip === 'idle') at.current = C.IDLE;
+    Object.defineProperty(c, 'state', { value: at, configurable: true, writable: true });
+    const step = (time, dt) => { at.time = time; if (def) c.attack = { def, elapsed: time }; const a = this.animation.actions[clip]; if (['idle', 'walk', 'run'].includes(clip)) a.time = time % len; this.animation.update(dt); if (['idle', 'walk', 'run'].includes(clip)) { a.time = time % len; this.animation.update(0); } this.clearance.update(at.current !== C.DEFEATED); };
+    if (warm) for (let i = 0; i < 90; i++) step(0, 1 / 60);
+    const n = Math.max(1, Math.round((t * len) * 60)); for (let i = warm ? 1 : n; i <= n; i++) step((i / n) * t * len, 1 / 60);
+    this.model.group.updateMatrixWorld(true);
+  }
+}
+
+const W = 420, H = 520, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); r.setPixelRatio(1); r.setSize(W, H); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const scene = new THREE.Scene(), light = new Lighting(scene); const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 40), new THREE.ShadowMaterial({ opacity: 0.25 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 60); export const puppets = { new: new Puppet('new'), old: new Puppet('old') };
+window.clips = puppets.new.clips;
+window.info = () => ({ clips: puppets.new.clips.map((c) => [c, puppets.new.length(c)]), draws: r.info.render });
+window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0 } = {}) => {
+  const p = puppets[kind]; for (const q of Object.values(puppets)) scene.remove(q.model.group); scene.add(p.model.group); p.model.setFlash(flash); p.pose(clip, t); const a = deg * Math.PI / 180;
+  cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); r.render(scene, cam); return r.domElement.toDataURL();
+};
+window.audit = async (...a) => (await import('./audit.js')).audit(...a); window.stretchMap = async (...a) => (await import('./audit.js')).stretchMap(...a); window.counts = async (k) => (await import('./audit.js')).counts(k);
+window.ready = true;

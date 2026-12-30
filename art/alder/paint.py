@@ -263,8 +263,11 @@ def finish(img, ok, size):
     """空白處往外補色（縮小時邊緣才不會滲出底色），再縮到輸出尺寸"""
     I = ndi.distance_transform_edt(~ok, return_distances=False, return_indices=True); a = img[tuple(I)]; k = a.shape[0]//size; a = a.reshape(size, k, size, k, -1).mean((1, 3)); return Image.fromarray((np.clip(a, 0, 1)*255+.5).astype(np.uint8))
 
-def tex_material(name, png, rough=.85):
-    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(png); t.image.pack(); nt.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough; return m
+def tex_material(name, png, rough=.85, mask=None):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(png); t.image.pack(); nt.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough
+    if mask:  # 遮罩的 B 是金屬，剛好是 glTF 金屬貼圖的位置；遊戲由這裡取得整張遮罩
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(mask); t.image.colorspace_settings.name = 'Non-Color'; t.image.pack(); q = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs['Color'], q.inputs['Color']); nt.links.new(q.outputs['Blue'], b.inputs['Metallic']); nt.links.new(q.outputs['Green'], b.inputs['Roughness'])
+    return m
 
 def run(out, HEAD, LIFT, pivot=(0, 1.412, -.012), centre=(0, 1.555, .012)):
     objs = bake_objects(); pv, ct = V(*pivot), V(*centre); head = lambda P: (P-pv-V(0, LIFT, 0))/HEAD+pv-ct  # 回到臉部產生器的座標
@@ -277,7 +280,7 @@ def run(out, HEAD, LIFT, pivot=(0, 1.412, -.012), centre=(0, 1.555, .012)):
         A = Atlas([d for d in objs if sel(d['coll'])], head); A.raster(); cave, vex = A.creases(); ao, sh = A.light(tree, sun); info[key] = (A.S, float(A.ok.mean()))
         if key == 'body': col, mask = paint_body(A, ao, sh, cave, vex); finish(mask, A.ok, 512).save(f'{out}/alder_mask.png', optimize=True)
         else: col = paint_head(A, ao, sh, cave, vex, head)
-        finish(col, A.ok, SIZE).save(f'{out}/alder_{key}.png', optimize=True); m = tex_material({'body': '阿爾_身體', 'head': '阿爾_頭'}[key], f'{out}/alder_{key}.png')
+        finish(col, A.ok, SIZE).save(f'{out}/alder_{key}.png', optimize=True); m = tex_material({'body': '阿爾_身體', 'head': '阿爾_頭'}[key], f'{out}/alder_{key}.png', mask=f'{out}/alder_mask.png' if key == 'body' else None)
         for d in A.objs:
             me = d['me']; me.materials.clear(); me.materials.append(m); me.polygons.foreach_set('material_index', [0]*len(me.polygons))
             for a in ('isl', '_TINT'):

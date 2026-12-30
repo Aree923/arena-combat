@@ -222,11 +222,11 @@ def pauldron():
     shell(-36, 0, .20, .034, 1, 2); shell(-14, 26, .19, .030, 0, 2); shell(14, 88, .17, .026, 0, 4)
     out = [m.build('左肩甲', ['金屬', '緋紅'], '肩', core=lambda p: c, sharp=35)]
     # 主焰裡包著餘燼，外側兩道金焰依序變小；往上、往後捲
-    m = Mesh(); f = (.28, .15, 1); main = [(.190, 1.312, -.026), (.238, 1.385, -.040), (.226, 1.462, -.066), (.262, 1.532, -.098), (.250, 1.604, -.146)]
+    m = Mesh(); f = (.28, .15, 1); main = [(.190, 1.312, -.026), (.238, 1.385, -.040), (.250, 1.462, -.066), (.298, 1.528, -.098), (.296, 1.598, -.146)]
     blade(m, main, .056, f, 10, thick=.30)
     blade(m, [(.228, 1.300, -.004), (.292, 1.336, -.018), (.306, 1.396, -.050), (.350, 1.432, -.082), (.352, 1.490, -.128)], .042, f, 9)
     blade(m, [(.252, 1.284, .012), (.312, 1.294, .002), (.342, 1.326, -.022), (.384, 1.336, -.048), (.402, 1.370, -.084)], .026, f, 8)
-    blade(m, [V(*main[0])+V(.004, .012, 0), V(*main[1])+V(-.002, -.004, 0), V(*main[2])+V(.004, -.012, .003), V(.249, 1.512, -.086)], .034, f, 7, thick=.92, mat=1)
+    blade(m, [V(*main[0])+V(.004, .012, 0), V(*main[1])+V(-.002, -.004, 0), V(*main[2])+V(.004, -.012, .003), V(.280, 1.508, -.086)], .034, f, 7, thick=.92, mat=1)
     out.append(m.build('左肩火焰', ['金屬', '餘燼'], '肩', sharp=30)); return out
 def epaulet():
     """右肩章：沿肩線貼合；兩道金繩掛到胸前"""
@@ -389,7 +389,7 @@ if __name__ == '__main__':
     for g, v in count.items(): print(f'{g} {sum(v.values())}', '' if g == '臉' else v)
     if '--no-paint' not in sys.argv: import paint; paint.run(out, HEAD, LIFT)
     print('合計', sum(sum(v.values()) for g, v in count.items() if g != '劍'))
-    bpy.ops.wm.save_as_mainfile(filepath=f'{out}/alder.blend', compress=True)
     for name, pick in (('blockout', lambda g: g != '劍'), ('sword', lambda g: g == '劍')):
         for o in bpy.data.objects: o.select_set(pick(o.users_collection[0].name))
         bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', use_selection=True, export_apply=True, export_attributes=True, export_animations=False, export_skins=False)
+    if '--no-paint' not in sys.argv: import rig; rig.run(out)
