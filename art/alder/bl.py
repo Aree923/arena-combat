@@ -10,6 +10,7 @@ lerp = lambda a, b, t: a+(b-a)*t
 smooth = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
 pc = lambda x, k, y: PchipInterpolator(x, k)(np.clip(y, x[0], x[-1]))
 
+WARP = {}    # 集合 → 比例函式（遊戲座標的點 → 點）；建立物件時套用，造型程式不用逐一改數字
 COLORS = {}  # 名稱 → sRGB
 def material(name, rgb=None):
     m = bpy.data.materials.get(name)
@@ -63,6 +64,7 @@ class Mesh:
             keep = P[:, 0] > -1e-6; idx = [i for i, f in enumerate(F) if all(keep[list(f)])]; F, M = [F[i] for i in idx], [M[i] for i in idx]
             P = P.copy(); P[np.abs(P[:, 0]) < 1e-6, 0] = 0
         F = orient(P, F, core)
+        if coll in WARP: P = WARP[coll](P.copy())
         me = bpy.data.meshes.new(name); me.from_pydata(to_bl(P).tolist(), [], F)
         for x in mats: me.materials.append(material(x))
         me.polygons.foreach_set('material_index', M); me.polygons.foreach_set('use_smooth', [True]*len(F))

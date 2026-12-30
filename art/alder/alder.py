@@ -2,14 +2,39 @@
 import sys, json
 from bl import *
 
-COLORS.update(皮膚=0xffe0cb, 頭髮=0xc9242c, 髮根=0x8c1420, 軍服=0x3f2e39, 內襯=0xa81c2a, 緋紅=0xb3202c, 金屬=0xe5a637, 餘燼=0xff6a1e, 皮革=0x5a3328, 手套=0x2e2429, 長褲=0x33272f, 靴子=0x3a262c, 鞋底=0x1d1518)
+COLORS.update(皮膚=0xffe0cb, 頭髮=0xc9242c, 髮根=0x8c1420, 軍服=0x3f2e39, 內襯=0xa81c2a, 緋紅=0xb3202c, 金屬=0xd99a35, 餘燼=0xff6a1e, 皮革=0x5a3328, 手套=0x2e2429, 長褲=0x33272f, 靴子=0x3a262c, 鞋底=0x1d1518)
 C0 = V(0, 1.557, -.004)  # 頭部中心
 SH = .176                # 肩關節 X
+
+# ── 全身比例 ──
+# 參考：7 頭身左右、肩寬約為頭寬的 1.5 倍、腰細、四肢修長、腰線高
+TX, TZ = .80, .86      # 軀幹寬、厚
+ARM_K, LEG_K = .80, .84  # 手臂、腿的粗細
+WAIST = 1.04           # 腰線（原本 1.00）
+def _up(y): y = np.asarray(y, float); return np.where(y > 1, WAIST+(y-1)*(1.38-WAIST)/.38, y+WAIST-1)
+def w_coat(P):
+    y = P[:, 1]; slim = 1-.07*np.exp(-((y-1.05)/.07)**2); P[:, 0] *= TX*slim; P[:, 2] *= TZ*slim; top = y > 1.38; P[:, 1] = np.where(top, 1.38+(y-1.38)*.62, _up(y)); return P
+def w_waist(P): P[:, 0] *= TX*.94; P[:, 2] *= TZ*.95; P[:, 1] = WAIST-.0+(P[:, 1]-1)*.86; return P
+def w_skirt(P): t = np.clip((.992-P[:, 1])/.6, 0, 1); P[:, 0] *= lerp(TX*.94, .80, t); P[:, 2] *= lerp(TZ*.95, .86, t); P[:, 1] = WAIST-.008-(.992-P[:, 1])*.86; return P
+def w_arm(P):
+    a = np.array(ARM); y = P[:, 1]; c = np.interp(-y, -a[2:, 1], a[2:, 0]); c = np.where(y < .925, .2075, c); k = np.where(y < .885, .86, ARM_K); top = np.clip((y-1.24)/.07, 0, 1)
+    x = c-.026+(P[:, 0]-c)*k; P[:, 0] = lerp(x, P[:, 0]*.80+.002, top); P[:, 2] *= k; P[:, 1] = np.where(y > 1.24, 1.24+(y-1.24)*.93, y); P[:, 1] = np.where(y < .86, .86+(y-.86)*.9, P[:, 1]); return P
+def w_shoulder(P):
+    L = P[:, 0].mean() > 0
+    if L: c = V(.196, 1.292, -.003); return V(.166, 1.284, -.003)+(P-c)*.78
+    P[:, 0] *= .815; P[:, 2] *= .82; P[:, 1] = np.where(P[:, 1] > 1.24, 1.24+(P[:, 1]-1.24)*.93, P[:, 1]); return P
+def w_leg(P):
+    y = P[:, 1]; c = np.where(np.abs(P[:, 0]) < .02, 0, .0815+np.maximum(0, .86-y)*.008); foot = np.clip((.10-y)/.05, 0, 1); k = lerp(LEG_K, .90, foot)
+    if (np.abs(P[:, 0]) < 1e-6).any(): P[:, 0] *= .80; P[:, 2] *= .86; P[:, 1] += .055*smooth(.86, .95, y); return P  # 褲腰
+    P[:, 0] = c-.0045+(P[:, 0]-c)*k; h = 1-.20*smooth(.76, .92, y); P[:, 0] *= h; P[:, 2] = np.where(y < .09, P[:, 2]*.93, P[:, 2]*k*h); return P
+def w_neck(P): P[:, 0] *= .74; P[:, 2] = -.012+(P[:, 2]+.006)*.80; return P
+WARP.update(軍服=w_coat, 腰=w_waist, 下襬=w_skirt, 袖與手=w_arm, 肩=w_shoulder, 腿=w_leg, 身體=w_neck)
+VOL = .78  # 髮量：頭髮離頭皮的距離
 
 # ── 頭髮 ──
 def H(az, el, r=1.0):
     """頭型外的點。az：0 為正前方、正值往左；el：仰角。低於眼睛後不往內縮，頭髮才會垂下來"""
-    a, e = math.radians(az), math.radians(el); k = math.cos(e) if e > 0 else math.cos(e*.42); y = math.sin(e)
+    r = 1.03+(r-1.03)*VOL if r > 1.03 else r; a, e = math.radians(az), math.radians(el); k = math.cos(e) if e > 0 else math.cos(e*.42); y = math.sin(e)
     return C0+V(math.sin(a)*k*.118, y*(.146 if y > 0 else .175), math.cos(a)*k*(.121 if math.cos(a) > 0 else .124))*V(r, r if y > 0 else 1, r)
 LOCK = [(-1, 0), (-.5, .62), (.12, 1), (.62, .55), (1, 0), (0, -.3)]
 def lock(m, P, w, thick=.36, n=9, belly=.45, tip=1.5, root=.5, mat=0, roll=0.0):
@@ -18,11 +43,11 @@ def lock(m, P, w, thick=.36, n=9, belly=.45, tip=1.5, root=.5, mat=0, roll=0.0):
     m.grid(tube(P, r, lambda c: c-(C0+V(0, -.045, -.01)), LOCK, n, twist=roll), wrap=True, mat=mat, ends=(True, True))
 def hair():
     out = []; rng = np.random.default_rng(7); J = lambda v: rng.normal(0, v)
-    m = Mesh(); el = [90, 72, 54, 36, 14, -10, -42]; low = lambda c: -13-29*max(0, -c)**.8+75*max(0, c)**.5; az = np.linspace(0, 360, 16, endpoint=False)
+    m = Mesh(); el = [90, 72, 54, 36, 14, -10, -42]; low = lambda c: -16-32*max(0, -c)**.45+75*max(0, c)**.5; az = np.linspace(0, 360, 16, endpoint=False)
     m.grid([[H(a, max(e, low(math.cos(math.radians(a)))), 1.04) for a in az] for e in el], wrap=True); out.append(m.build('頭皮', ['髮根'], '頭髮', core=lambda p: C0, sharp=0))
     # 後頸與內層：深色，貼近頭部
     m = Mesh()
-    for i, (az, lo) in enumerate(((106, -50), (131, -62), (157, -54), (182, -66), (208, -55), (232, -63), (255, -50))): lock(m, [H(az, 2, 1.04), H(az, -24, 1.10), H(az+4, lo, 1.02+.13*(i % 2))], .031, n=5, thick=.45, tip=1.3)
+    for i, (az, lo) in enumerate(((106, -50), (131, -62), (157, -54), (182, -66), (208, -55), (232, -63), (255, -50), (94, -44), (266, -44))): lock(m, [H(az, 2, 1.04), H(az, -24, 1.10), H(az+4, lo, 1.02+.13*(i % 2))], .031, n=5, thick=.45, tip=1.3)
     out.append(m.build('髮_後頸', ['髮根'], '頭髮', sharp=50))
     def arc(m, root, tip, w, up=.012, thick=.46, n=9, bend=0.0, sharp=1.25, mat=0):
         """由 root 沿頭型繞到 tip（az, el, 半徑）；前半段貼著頭，後半段逐漸離開並往上挑"""
@@ -30,7 +55,7 @@ def hair():
         A, B = U(*root), U(*tip[:2]); ang = math.acos(np.clip(A@B, -1, 1)); side = norm(np.cross(A, B)); P = []
         for t in np.linspace(0, 1, 6):
             d = (math.sin((1-t)*ang)*A+math.sin(t*ang)*B)/math.sin(ang)+side*bend*math.sin(t*math.pi); d = norm(d); r = 1.05+.20*float(smooth(0, .4, t))+(tip[2]-1.25)*max(0, (t-.25)/.75)**1.7
-            y = d[1]; k = r if y > 0 else r*(1+.16*min(1, -y*2)); P.append(C0+V(d[0]*.118*k, y*(.146 if y > 0 else .158)*(r if y > 0 else lerp(1, r, .35)), d[2]*.122*k)+V(0, up*t**3, 0))
+            r = 1.03+(r-1.03)*VOL; y = d[1]; k = r if y > 0 else r*(1+.16*min(1, -y*2)); P.append(C0+V(d[0]*.118*k, y*(.146 if y > 0 else .158)*(r if y > 0 else lerp(1, r, .35)), d[2]*.122*k)+V(0, up*t**3, 0))
         m.grid(tube(P, lambda t: (lambda k: (w*k, w*thick*max(k, .03)))(max(.012, (.5+.5*math.sin(min(1, t/.42)*math.pi/2))*(1-max(0, (t-.3)/.7)**sharp))), lambda c: c-(C0+V(0, -.045, -.01)), LOCK, n), wrap=True, mat=mat, ends=(True, True))
     back = lambda az, R: lerp(1.30, R, max(0, -math.cos(math.radians(az)))**.8)
     def rows(name, mat, items, n=9):
@@ -50,12 +75,12 @@ def hair():
     out.append(m.build('髮_瀏海內層', ['髮根'], '頭髮', sharp=50))
     # 瀏海：右側分線。左側兩道大弧、眉心一束較長、右側兩束，另有兩根細髮
     m = Mesh()
-    for P, w, tp in (([(-8, 70, 1.07), (18, 62, 1.31), (38, 38, 1.31), (44, 7, 1.15)], .050, 1.7), ([(4, 70, 1.07), (36, 62, 1.31), (62, 34, 1.31), (69, -8, 1.17)], .046, 1.6), ([(-15, 68, 1.07), (-2, 55, 1.27), (13, 33, 1.26), (17, 13, 1.14)], .036, 1.5), ([(-18, 68, 1.07), (-15, 50, 1.25), (-5, 26, 1.22), (3, 2, 1.12)], .027, 1.5),
-                     ([(-22, 69, 1.07), (-36, 54, 1.28), (-36, 32, 1.26), (-25, 11, 1.14)], .040, 1.7), ([(-28, 68, 1.07), (-54, 54, 1.30), (-61, 30, 1.28), (-56, 0, 1.16)], .042, 1.6), ([(-14, 68, 1.10), (10, 58, 1.35), (30, 38, 1.36), (29, 17, 1.24)], .015, 1.2), ([(-26, 66, 1.10), (-46, 48, 1.33), (-50, 28, 1.33), (-42, 13, 1.23)], .014, 1.2)):
+    for P, w, tp in (([(-8, 70, 1.07), (18, 62, 1.31), (37, 36, 1.31), (41, 1, 1.15)], .050, 1.7), ([(4, 70, 1.07), (36, 62, 1.31), (57, 32, 1.31), (60, -16, 1.17)], .046, 1.6), ([(-15, 68, 1.07), (-2, 55, 1.27), (13, 30, 1.26), (18, 5, 1.14)], .036, 1.5), ([(-18, 68, 1.07), (-15, 50, 1.25), (-6, 24, 1.22), (1, -7, 1.12)], .025, 1.5),
+                     ([(-22, 69, 1.07), (-36, 54, 1.28), (-36, 30, 1.26), (-27, 3, 1.14)], .040, 1.7), ([(-28, 68, 1.07), (-54, 54, 1.30), (-57, 28, 1.28), (-52, -8, 1.16)], .042, 1.6), ([(-14, 68, 1.10), (10, 58, 1.35), (30, 38, 1.36), (29, 17, 1.24)], .015, 1.2), ([(-26, 66, 1.10), (-46, 48, 1.33), (-50, 28, 1.33), (-42, 13, 1.23)], .014, 1.2)):
         lock(m, [H(*q) for q in P], w, n=9 if w > .02 else 7, thick=.36, tip=tp, belly=.5)
     out.append(m.build('髮_瀏海', ['頭髮'], '頭髮', sharp=50))
     m = Mesh()
-    for s in (1, -1): lock(m, [H(66*s, 46, 1.06), H(76*s, 18, 1.21), H(76*s, -14, 1.15), H(66*s, -44-5*s, 1.07)], .026, n=7, tip=1.4); lock(m, [H(80*s, 48, 1.07), H(91*s, 16, 1.25), H(93*s, -14, 1.24), H(89*s, -40, 1.27)], .036, n=8, tip=1.35)
+    for s in (1, -1): lock(m, [H(62*s, 46, 1.06), H(68*s, 18, 1.24), H(66*s, -14, 1.18), H(55*s, -46-6*s, 1.09)], .027, n=7, tip=1.4); lock(m, [H(80*s, 48, 1.07), H(91*s, 16, 1.25), H(93*s, -14, 1.24), H(89*s, -40, 1.27)], .036, n=8, tip=1.35)
     out.append(m.build('髮_鬢角', ['頭髮'], '頭髮', sharp=50)); return out
 
 # ── 頸 ──
@@ -193,7 +218,7 @@ def leg_x(y): return .0815+max(0, .86-y)*.008
 def legs():
     m = Mesh(); L = lambda y, r, f, b, z=0, dx=0: (y, r, f, b, leg_x(y)+dx, z)
     m.grid(loft([L(.40, .050, .052, .056, -.006), L(.47, .054, .059, .053, .002), L(.53, .058, .062, .058), L(.62, .067, .072, .067, .001), L(.72, .076, .080, .078, 0, .002), L(.81, .081, .084, .088, -.002, .002), L(.88, .082, .084, .092, -.003, 0), L(.93, .070, .080, .088, -.002, -.008)], 12, 2.1), wrap=True); m.build('長褲', ['長褲'], '腿', mirror=True, sharp=0)
-    m = Mesh(); m.grid(loft([(.80, .012, .03, .035), (.825, .075, .066, .078), (.87, .124, .088, .10), (.93, .125, .092, .098), (.985, .120, .092, .092)], 14), wrap=True, ends=(True, False)); m.build('褲腰', ['長褲'], '腿', core=axis, half=True, sharp=0)
+    m = Mesh(); m.grid(loft([(.80, .012, .03, .035), (.825, .075, .066, .078), (.87, .124, .088, .10), (.93, .125, .092, .098), (.985, .120, .092, .092)], 16), wrap=True, ends=(True, False)); m.build('褲腰', ['長褲'], '腿', core=axis, half=True, sharp=0)
 BOOT = [(.085, .040, .046, .043, -.002), (.12, .0375, .042, .042, -.003), (.165, .0395, .0425, .047, -.004), (.22, .046, .0465, .058, -.007), (.285, .0525, .051, .067, -.010), (.345, .055, .0545, .067, -.009), (.40, .056, .058, .062, -.005), (.44, .058, .061, .061, -.002)]
 _B = np.array(BOOT)
 def on_boot(a, y, off):
@@ -224,7 +249,7 @@ def boots():
             y = lerp(y0, y1, t); w = half*(.70+.30*math.sin(min(1, t/.35)*math.pi/2))*(1-max(0, (t-.3)/.7)**1.6)+.004; c = center+sway*math.sin(t*math.pi*1.15)*t; yy = min(y, .455); up = lift*max(0, t-.62)**1.6*6+.013*float(smooth(.36, .41, y))-.016*float(smooth(.47, .56, y))
             rows.append([on_boot(c+w*s, yy, o+up)+V(0, y-yy, 0) for s, o in ((-1.0, -.003), (-.94, .005), (0, .0125), (.94, .005), (1.0, -.003))])
         m.grid([np.array(rows[0])-V(0, .001, .008)]+rows)
-    flame(0, .58, .200, .560, 0, .012, 9); flame(1.0, .46, .235, .485, -.34, .010, 8); flame(-1.0, .46, .235, .485, .34, .010, 8)
+    flame(0, .50, .215, .540, 0, .010, 9); flame(.92, .36, .265, .436, -.12, .0, 7); flame(-.92, .36, .265, .436, .12, .0, 7)
     out.append(m.build('火焰脛甲', ['金屬'], '腿', mirror=True, sharp=30, core=lambda p: V(leg_x(.3)*np.sign(p[0]), p[1], -.02)))
     m = Mesh(); g = on_boot(0, .425, .027); m.grid([[g+V(x*k, y*k, h) for x, y in ((0, .024), (.0095, .011), (.0115, 0), (.0085, -.012), (0, -.021), (-.0085, -.012), (-.0115, 0), (-.0095, .011))] for k, h in ((1, -.004), (1, .003), (.55, .0085), (.05, .010))], wrap=True, ends=(False, True)); out.append(m.build('脛甲寶石', ['餘燼'], '腿', mirror=True, sharp=30)); return out
 
@@ -238,10 +263,13 @@ def face(data):
             cy = q['eyeHeight']+.1*q['eyeWidth']*q['eyeScale']/2*math.sin(q['eyeTilt']); k = q['eyeWidth']*.74*1.02/(q['eyeOpen']*.97); P[:, 1] = cy+(P[:, 1]-cy)*k
             if p['name'] == 'shine': P[:, 1] -= .0042*np.sign(P[:, 1]-cy)
         lin = lambda h: np.array([((v/255+.055)/1.055)**2.4 for v in (h >> 16 & 255, h >> 8 & 255, h & 255)])
-        if p['name'] == 'iris': y = np.array(p['position'])[:, 1]; t = ((y-y.min())/np.ptp(y))[:, None]; T = np.where(t < .45, lerp(lin(0xffb84a), lin(0xd9661a), t/.45), lerp(lin(0xd9661a), lin(0x6e2409), (t-.45)/.55))  # 上深下亮
+        if p['name'] == 'iris': y = np.array(p['position'])[:, 1]; t = ((y-y.min())/np.ptp(y))[:, None]; T = np.where(t < .42, lerp(lin(0xffc060), lin(0xd9661a), t/.42), lerp(lin(0xd9661a), lin(0x330d08), np.clip((t-.42)/.3, 0, 1)))  # 上深下亮
         if p['name'] == 'irisRim': T = np.tile(lin(0x4a160c), (len(P), 1))
         if p['name'] == 'pupil': T = np.tile(lin(0x2c0a0a), (len(P), 1))
         if p['name'] == 'irisGlow': T = np.tile(lin(0xffd27a), (len(P), 1))
+        ex, ey = q['eyeSpacing']/2, q['eyeHeight']; squint = .20*np.exp(-((np.abs(P[:, 0])-ex)/.036)**2-np.maximum(0, np.abs(P[:, 1]-ey)-.012)**2/.017**2)
+        P[:, 1] = ey-.002+(P[:, 1]-ey+.002)*(1-squint)  # 眼皮壓低：連同周圍的臉皮一起收，不會有縫
+        if p['name'] in ('lash', 'crease', 'brow'): P[:, 2] -= .00025
         if p['name'] in ('skin', 'ear'): base = np.array([1, .753, .597]); T = base+(T-T[0])*.35  # 膚色較白、腮紅減弱
         for a, b, d, e in p['quads']: F += [(a, b, e), (b, d, e)] if sum(P[k][0] for k in (a, b, d, e)) < 0 else [(a, b, d), (a, d, e)]
         F = [f for f in F if np.linalg.norm(np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]])) > 1e-12]; me = bpy.data.meshes.new(f"face.{p['name']}"); me.from_pydata(to_bl(P+c).tolist(), [], F); me.polygons.foreach_set('use_smooth', [True]*len(F)); me.normals_split_custom_set_from_vertices(to_bl(np.array(p['normal'])).tolist())
@@ -253,13 +281,13 @@ def build(data):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.system = 'METRIC'
     armature(data['bones']); face(data); hair(); neck(); coat(); sleeve(); hand(); pauldron(); epaulet(); waist(); skirt(); legs(); boots()
 
-HEAD = .87  # 頭部縮放：由約 6 頭身改為接近 7 頭身
+HEAD, LIFT = .76, .020  # 頭部縮放與下巴抬高（露出頸部）；約 6 頭身 → 7 頭身
 def scale_head(k, pivot=(0, 1.412, -.012)):
     """比例試做：頭髮與臉一起等比縮放，骨架不動"""
     p = to_bl(V(*pivot))
     for c in ('臉', '頭髮'):
         for o in bpy.data.collections[c].objects:
-            for v in o.data.vertices: v.co = [p[i]+(v.co[i]-p[i])*k for i in range(3)]
+            for v in o.data.vertices: v.co = [p[i]+(v.co[i]-p[i])*k+(LIFT if i == 2 else 0) for i in range(3)]
 
 if __name__ == '__main__':
     data = json.load(open(sys.argv[1])); out = sys.argv[2]; build(data); scale_head(float(sys.argv[3]) if len(sys.argv) > 3 else HEAD); dg = bpy.context.evaluated_depsgraph_get(); count = {}
