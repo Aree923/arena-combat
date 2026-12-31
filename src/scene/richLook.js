@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRng } from '../core/math.js';
 import { INK, createOutlineMaterial, createToonMaterial } from '../models/toonMaterials.js';
 import { bakeClouds } from './Arena.js';
 import { LeafCards } from './leafCards.js';
@@ -10,10 +11,28 @@ import { PostGlow } from './PostGlow.js';
  * 新畫面（試用中）：光線對比、柔和的雲、葉叢、石材質感、腳下陰影、光暈與調色。
  * 只替換材質與裝飾，場地大小、邊界與任何碰撞都不變。
  */
-const NOISE = `float rlHash(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+/**
+ * 三維雜訊只查一次貼圖：第二個通道存的是「往上一層」的值，兩層用線性過濾一次取完。
+ * 原本每次要算 8 個三角函數，地面一個像素就要 48 個，內顯負擔很重。
+ */
+const NOISE = `uniform sampler2D rlMap;
   float rlNoise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(mix(rlHash(i),rlHash(i+vec3(1,0,0)),f.x),mix(rlHash(i+vec3(0,1,0)),rlHash(i+vec3(1,1,0)),f.x),f.y),
-      mix(mix(rlHash(i+vec3(0,0,1)),rlHash(i+vec3(1,0,1)),f.x),mix(rlHash(i+vec3(0,1,1)),rlHash(i+vec3(1)),f.x),f.y),f.z); }`;
+    vec2 t=textureLod(rlMap,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/256.,0.).rg; return mix(t.x,t.y,f.z); }`;
+function noiseTexture(size = 256) {
+  const rng = createRng(41);
+  const value = Uint8Array.from({ length: size * size }, () => Math.floor(rng() * 256));
+  const data = new Uint8Array(size * size * 2);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    data[(y * size + x) * 2] = value[y * size + x];
+    data[(y * size + x) * 2 + 1] = value[((y + 17) % size) * size + ((x + 37) % size)];
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+const noise = { value: null };
 
 function patch(material, key, edit) {
   const [base, name] = [material.onBeforeCompile, material.customProgramCacheKey()];
@@ -24,6 +43,7 @@ function patch(material, key, edit) {
 
 /** 把世界座標交給片段著色器 */
 function worldSpace(shader) {
+  shader.uniforms.rlMap = noise;
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\n${NOISE}`);
 }
@@ -76,6 +96,7 @@ const softClouds = (shader) => {
 
 function dress(manager) {
   const { arena, lighting, renderer, scene } = manager;
+  noise.value ??= noiseTexture();
   const find = (name) => arena.group.getObjectByName(name);
 
   // 光線：主光更強更暖，環境光更暗更藍，明暗才拉得開

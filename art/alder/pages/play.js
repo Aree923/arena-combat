@@ -1,0 +1,7 @@
+// 試玩頁專用：決定用新模型還是原本的模型；按鈕切換後重新載入
+      { let art = 'new'; try { art = localStorage.getItem('alder-art') || 'new'; } catch {}
+        if (art === 'new') document.documentElement.dataset.art = 'new';
+        addEventListener('DOMContentLoaded', () => { const f = document.createElement('div'); f.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;padding:3px 8px;font:600 13px/1.3 ui-monospace,monospace;color:#fff;background:#0009;border-radius:6px;pointer-events:none'; f.textContent = 'FPS —'; document.body.append(f); let n = 0, from = performance.now(); const tick = (now) => { n += 1; if (now - from >= 1000) { f.textContent = 'FPS ' + Math.round(n * 1000 / (now - from)); n = 0; from = now; } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+         const b = document.createElement('button'); b.textContent = art === 'new' ? '目前：新版（點此換回原本）' : '目前：原本（點此換成新版）'; b.style.cssText = 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#8c1420;border:1px solid #f0b050;border-radius:999px;opacity:.88;cursor:pointer';
+          b.onclick = () => { try { localStorage.setItem('alder-art', art === 'new' ? 'old' : 'new'); } catch {} location.reload(); }; document.body.append(b);
+          setInterval(() => { const ui = document.getElementById('ui'); b.style.display = /battle/i.test(ui?.dataset.state || ui?.dataset.screen || '') ? 'none' : ''; }, 500); }); }

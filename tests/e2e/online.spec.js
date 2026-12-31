@@ -10,6 +10,8 @@ import { center, createFingers } from './helpers.js';
 const SERVER = 'ws://127.0.0.1:8787/ws';
 const PC = { viewport: { width: 960, height: 540 } };
 const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+/** E2E_ART=1：改用新模型與新畫面，並讓雙方都選焰心・阿爾（只適用於「手機對電腦」「手機對手機」兩項） */
+const ART = Boolean(process.env.E2E_ART);
 const FIGHT = 400_000; // 兩個沒有顯示卡的瀏覽器擠在同一台機器，打完一場要好幾分鐘
 const contexts = [];
 test.describe.configure({ timeout: 600_000 });
@@ -33,7 +35,7 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   const page = await context.newPage();
   page.phone = kind === PHONE;
   page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
-  await page.goto(`/?debug&server=${server}`);
+  await page.goto(`/?debug&server=${server}${ART ? '&art=new' : ''}`);
   const failed = page.locator('.screen.error');
   await expect(page.getByRole('button', { name: '真人 1V1' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
   if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);
@@ -60,13 +62,15 @@ async function privateRoom(a, b) {
   await expect(a.locator('.seats')).toContainText('選擇角色中');
   return code;
 }
-async function fight(a, b, picks) {
+async function fight(a, b, wanted) {
+  const picks = ART ? ['fire_sword_male', 'fire_sword_male'] : wanted;
   for (const [page, pick] of [[a, picks[0]], [b, picks[1]]]) {
     await page.locator('#character').selectOption(pick);
     await press(page, '準備');
   }
   await Promise.all([flow(a, 'BATTLE'), flow(b, 'BATTLE')]);
   await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).tick).toBeGreaterThan(30)));
+  if (ART) for (const p of [a, b]) expect(await p.evaluate(() => window.__arena.session.views.map((v) => Boolean(v.model.createClips)))).toEqual([true, true]); // 兩邊畫面上的雙方都是新模型
 }
 /** 同一步的狀態必須相同：兩邊播放進度不同，所以比對各自記下的同一個時刻 */
 const record = (page) => page.evaluate(() => {
