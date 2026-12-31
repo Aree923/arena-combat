@@ -46,7 +46,7 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
 }
 const press = (page, name) => { const b = page.getByRole('button', { name, exact: true }); return page.phone ? b.tap() : b.click(); };
 const view = (page) => page.evaluate(() => {
-  if (!window.__arena) return { flow: null, tick: 0 }; // 剛重新整理，遊戲還沒建立
+  if (!window.__arena?.session) return { flow: null, tick: 0 }; // 剛重新整理，遊戲還沒建立完成
   const { state, session, online } = window.__arena;
   const pick = (c) => ({ name: c.config.name, hp: c.hp, max: c.stats.maxHp, x: c.position.x, z: c.position.z, facing: c.facing, state: c.state.current, energy: c.skills.energy, alive: c.isAlive });
   return { flow: state.current, tick: online.playback?.tick ?? 0, corrections: online.playback?.corrections ?? 0, left: pick(session.simulation.player), right: pick(session.simulation.enemy), mine: pick(session.local) };
