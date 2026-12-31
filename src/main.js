@@ -23,7 +23,7 @@ async function start() {
   if (useArt) await import('./scene/richLook.js').then(({ enableRichLook }) => enableRichLook()).catch(fallback);
   const game = new Game({ canvas: document.getElementById('scene'), ui });
   // 供自動化測試與除錯讀取狀態；一般遊玩不會暴露
-  if (new URLSearchParams(location.search).has('debug')) {
+  if (new URLSearchParams(location.search).has('debug') || document.documentElement.dataset.debug === 'on') {
     window.__arena = game;
     window.__arenaTools = { allChoices, createCharacterConfig, SOUNDS, playRecipe, AIController, DIFFICULTY };
   }
