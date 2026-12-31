@@ -16,7 +16,7 @@
   const running = state && state.step < STEPS.length;
   if (running) {
     document.documentElement.dataset.debug = 'on';
-    if (STEPS[state.step][0] !== 'old') document.documentElement.dataset.art = 'new';
+    if (STEPS[state.step][0] !== 'old') Object.assign(document.documentElement.dataset, { art: 'new', artWait: '90000' });
   }
 
   const stats = (frames) => {
@@ -30,7 +30,7 @@
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
   async function measure(note) {
-    for (let i = 0; !window.__arena?.session; i++) { if (i > 600) throw new Error('遊戲沒有啟動'); await wait(100); }
+    for (let i = 0; !window.__arena?.session; i++) { if (i > 1200) throw new Error('遊戲沒有啟動'); await wait(100); }
     const g = window.__arena;
     const [kind] = STEPS[state.step];
     const model = g.session.views[0]?.model;

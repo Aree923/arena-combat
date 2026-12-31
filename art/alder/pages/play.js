@@ -1,7 +1,33 @@
-// 試玩頁專用：決定用新模型還是原本的模型；按鈕切換後重新載入
-      { let art = 'new'; try { art = localStorage.getItem('alder-art') || 'new'; } catch {}
-        if (art === 'new') document.documentElement.dataset.art = 'new';
-        addEventListener('DOMContentLoaded', () => { const f = document.createElement('div'); f.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;padding:3px 8px;font:600 13px/1.3 ui-monospace,monospace;color:#fff;background:#0009;border-radius:6px;pointer-events:none'; f.textContent = 'FPS —'; document.body.append(f); let n = 0, from = performance.now(); const tick = (now) => { n += 1; if (now - from >= 1000) { f.textContent = 'FPS ' + Math.round(n * 1000 / (now - from)); n = 0; from = now; } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-         const b = document.createElement('button'); b.textContent = art === 'new' ? '目前：新版（點此換回原本）' : '目前：原本（點此換成新版）'; b.style.cssText = 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#8c1420;border:1px solid #f0b050;border-radius:999px;opacity:.88;cursor:pointer';
-          b.onclick = () => { try { localStorage.setItem('alder-art', art === 'new' ? 'old' : 'new'); } catch {} location.reload(); }; document.body.append(b);
-          setInterval(() => { const ui = document.getElementById('ui'); b.style.display = /battle/i.test(ui?.dataset.state || ui?.dataset.screen || '') ? 'none' : ''; }, 500); }); }
+// 試玩頁專用：預設一定是新版；按鈕顯示「畫面上實際用的模型」，不是設定值
+{
+  const KEY = 'alder-old';
+  const root = document.documentElement;
+  let old = window.name === KEY;
+  try { old ||= sessionStorage.getItem(KEY) === '1'; sessionStorage.removeItem(KEY); localStorage.removeItem('alder-art'); } catch { /* 不能用儲存空間時只靠視窗名稱 */ }
+  if (window.name === KEY) window.name = ''; // 只對這一次重新載入有效，下次打開又是新版
+  root.dataset.debug = 'on';
+  if (!old) { root.dataset.art = 'new'; root.dataset.artWait = '90000'; } // 網路慢也等模型下載完，不要悄悄換成舊的
+  const go = (toOld) => { if (toOld) { window.name = KEY; try { sessionStorage.setItem(KEY, '1'); } catch { /* 同上 */ } } location.reload(); };
+  addEventListener('DOMContentLoaded', () => {
+    const add = (tag, css, text) => { const e = document.createElement(tag); e.style.cssText = css; e.textContent = text; document.body.append(e); return e; };
+    const fps = add('div', 'position:fixed;left:8px;top:8px;z-index:9999;padding:3px 8px;font:600 13px/1.3 ui-monospace,monospace;color:#fff;background:#0009;border-radius:6px;pointer-events:none', 'FPS —');
+    let n = 0, from = performance.now();
+    const tick = (now) => { n += 1; if (now - from >= 1000) { fps.textContent = `FPS ${Math.round(n * 1000 / (now - from))}`; n = 0; from = now; } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    const b = add('button', 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#8c1420;border:1px solid #f0b050;border-radius:999px;opacity:.92;cursor:pointer;white-space:nowrap', old ? '載入中…' : '正在下載新模型…');
+    let act = null;
+    b.onclick = () => act?.();
+    setInterval(() => {
+      const g = window.__arena, view = g?.session?.views[0];
+      if (!view) return;
+      b.style.display = /BATTLE/.test(g.state.current) ? 'none' : '';
+      const c = g.session.simulation.player.config, isAlder = c.id === 'fire_sword_male';
+      const [text, next] = old ? ['目前：原本的模型（點此換成新版）', () => go(false)]
+        : view.model.createClips ? ['目前：新模型（點此換回原本）', () => go(true)]
+          : !isAlder ? [`${c.name}還沒有新模型，只有焰心・阿爾有`, null]
+            : ['新模型沒有載入成功（點此重試）', () => go(false)];
+      if (b.textContent !== text) b.textContent = text;
+      act = next;
+    }, 300);
+  });
+}
