@@ -41,10 +41,17 @@ const W = 420, H = 520, r = new THREE.WebGLRenderer({ antialias: true, preserveD
 const scene = new THREE.Scene(), light = new Lighting(scene); const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 40), new THREE.ShadowMaterial({ opacity: 0.25 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 60); export const puppets = { new: new Puppet('new'), old: new Puppet('old') };
 window.clips = puppets.new.clips;
+/** 骨架圖：把身體畫淡，骨骼畫成錐體疊在上面 */
+function skeletonShot(p) {
+  r.render(scene, cam); const body = r.domElement.toDataURL(); const over = new THREE.Scene(), V = THREE.Vector3; let count = 0;
+  p.model.group.traverse((b) => { if (!b.isBone) return; count += 1; const from = b.getWorldPosition(new V()); over.add(new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })).translateX(from.x).translateY(from.y).translateZ(from.z));
+    for (const k of b.children.filter((c) => c.isBone)) { const to = k.getWorldPosition(new V()), d = to.clone().sub(from), m = new THREE.Mesh(new THREE.ConeGeometry(0.02, 1, 4), new THREE.MeshBasicMaterial({ color: 0x1f7ae0 })); m.scale.y = d.length(); m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new V(0, 1, 0), d.normalize()); over.add(m); } });
+  r.render(over, cam); const lines = r.domElement.toDataURL(); return JSON.stringify({ body, lines, count });
+}
 window.info = () => ({ clips: puppets.new.clips.map((c) => [c, puppets.new.length(c)]), draws: r.info.render });
-window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0 } = {}) => {
+window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0, bones = false } = {}) => {
   const p = puppets[kind]; for (const q of Object.values(puppets)) scene.remove(q.model.group); scene.add(p.model.group); p.model.setFlash(flash); p.pose(clip, t); const a = deg * Math.PI / 180;
-  cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); r.render(scene, cam); return r.domElement.toDataURL();
+  cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); if (bones) return skeletonShot(p); r.render(scene, cam); return r.domElement.toDataURL();
 };
 window.audit = async (...a) => (await import('./audit.js')).audit(...a); window.stretchMap = async (...a) => (await import('./audit.js')).stretchMap(...a); window.counts = async (k) => (await import('./audit.js')).counts(k);
 window.ready = true;

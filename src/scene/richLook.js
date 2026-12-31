@@ -94,6 +94,21 @@ const softClouds = (shader) => {
   return out;
 };
 
+/**
+ * 換角色或開新的一場時，引擎會先丟掉舊角色的著色器，再把一模一樣的重新編譯，畫面因此停頓。
+ * 這裡替每一支多登記一個使用者，編譯過就留著。ShaderMaterial 每次的識別碼都不同，留著只會累積，所以不留。
+ */
+export function keepPrograms(renderer) {
+  const kept = new WeakSet();
+  return () => {
+    for (const program of renderer.info.programs) {
+      if (kept.has(program) || program.type === 'ShaderMaterial') continue;
+      program.usedTimes += 1;
+      kept.add(program);
+    }
+  };
+}
+
 function dress(manager) {
   const { arena, lighting, renderer, scene } = manager;
   noise.value ??= noiseTexture();
@@ -140,7 +155,8 @@ function dress(manager) {
   puffs.fragmentShader = puffs.fragmentShader.replace('vec3 c=l>.42?vec3(1.,.88,.78):l>-.05?vec3(.90,.60,.60):vec3(.55,.37,.56);', 'vec3 c=mix(vec3(.40,.30,.58),vec3(.86,.54,.60),smoothstep(-.5,.15,l)); c=mix(c,vec3(1.,.86,.74),smoothstep(.15,.75,l));');
 
   const glow = new PostGlow(renderer);
-  return { glow, finish: () => { if (manager.quality !== 'smooth') glow.render(); } };
+  const keep = keepPrograms(renderer);
+  return { glow, finish: () => { keep(); if (manager.quality !== 'smooth') glow.render(); } };
 }
 
 export const enableRichLook = () => setSceneLook(dress);
