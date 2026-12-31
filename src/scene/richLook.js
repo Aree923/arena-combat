@@ -19,7 +19,7 @@ const NOISE = `uniform sampler2D rlMap;
   float rlNoise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     vec2 t=textureLod(rlMap,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/256.,0.).rg; return mix(t.x,t.y,f.z); }`;
 function noiseTexture(size = 256) {
-  const rng = createRng(41);
+  const rng = createRng(1739); // 挑過的一組：場中央的明暗最接近使用者看過的樣子
   const value = Uint8Array.from({ length: size * size }, () => Math.floor(rng() * 256));
   const data = new Uint8Array(size * size * 2);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
