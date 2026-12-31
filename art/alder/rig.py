@@ -1,6 +1,10 @@
 """綁定與匯出。權重一律由位置計算（遊戲座標、公尺），左右自動對稱；每個頂點最多 4 根骨骼，總和為 1。由 alder.py 在上色後呼叫。"""
 import bpy, numpy as np
 from bl import V, norm, smooth, lerp, to_bl, collection
+# 過渡區寬度（公尺、度）。太窄時少數幾條邊會被拉到 3 倍；這組讓全部動作不超過 2 倍，六項穿模也合格
+HIP, WRIST, MID = (.83, .095), .036, .05  # 骨盆→大腿（中心、半寬）；前臂→手；褲襠左右交界
+SHOULDER, EPAULET, SLEEVE = (.045, .195, 1.15, 1.35), (.045, .190), (.060, .170, 1.13, 1.31)  # 胸→上臂：x 起迄、y 起迄
+HEM = (12, 180, .84, 1.07)  # 下襬：大腿→燕尾的角度起迄、腰→下垂的高度起迄
 SHADE = {'skin': 1.0, 'hair': .5}
 NO_INK = lambda n: n in ('頭皮', '額頭', '掌心') or (n.startswith('face.') and not n.startswith(('face.skin', 'face.ear')))
 game = lambda P: np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)
@@ -19,7 +23,7 @@ class W:
 def torso(w, y, k=1):
     """骨盆 → 腰 → 胸。腰線比舊模型高 4 公分，過渡區跟著上移"""
     a, b = up(y, 1.075, .050), up(y, 1.165, .065); return w.add('hips', k*(1-a)).add('spine', k*a*(1-b)).add('chest', k*a*b)
-def arm_share(x, y): return smooth(.088, .158, np.abs(x))*smooth(1.225, 1.300, y)  # 肩頭由胸口漸變到上臂
+def arm_share(x, y): return smooth(SHOULDER[0], SHOULDER[1], np.abs(x))*smooth(SHOULDER[2], SHOULDER[3], y)  # 肩頭由胸口漸變到上臂
 def weights(name, P, side):
     x, y, z = P.T; n = len(P); w = W(n, side); ax = np.abs(x)
     if name.startswith('髮') or name in ('頭皮', '額頭') or name.startswith('face.'): return w.add('head', 1)
@@ -28,20 +32,20 @@ def weights(name, P, side):
         s = arm_share(x, y)*.62; torso(w, y, 1-s); return w.lr('arm', s, x)
     if name in ('軍服_胸前紅布', '軍服_金扣'): return torso(w, y)
     if name == '軍服_立領': return w.add('chest', 1)
-    if name in ('右肩章', '右肩金繩'): s = smooth(.088, .158, ax) if name == '右肩章' else arm_share(x, y); return w.add('chest', 1-s).lr('arm', s, x)
+    if name in ('右肩章', '右肩金繩'): s = smooth(EPAULET[0], EPAULET[1], ax) if name == '右肩章' else arm_share(x, y); return w.add('chest', 1-s).lr('arm', s, x)
     if name in ('左肩甲', '左肩火焰'): return w.add('armL', 1)
     if name == '袖':
-        f = up(y, 1.08, .045); s = 1-(1-smooth(.082, .158, ax))*smooth(1.16, 1.29, y); return w.add('chest', 1-s).lr('arm', s*f, x).lr('fore', s*(1-f), x)
+        f = up(y, 1.08, .045); s = 1-(1-smooth(SLEEVE[0], SLEEVE[1], ax))*smooth(SLEEVE[2], SLEEVE[3], y); return w.add('chest', 1-s).lr('arm', s*f, x).lr('fore', s*(1-f), x)
     if name == '袖口': return w.lr('fore', 1, x)
     if name in ('手', '手背金片'):
-        h = 1-up(y, .874, .026) if name == '手' else np.ones(n); return w.lr('hand', h, x).lr('fore', 1-h, x)
+        h = 1-up(y, .874, WRIST) if name == '手' else np.ones(n); return w.lr('hand', h, x).lr('fore', 1-h, x)
     if name in ('腰帶', '斜腰帶', '火焰陣釦'): return w.add('hips', 1)
     if name == '火舌下襬':
-        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(44, 128, a); hang = 1-smooth(.885, 1.030, y)  # 0 在腰、1 往下
+        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(HEM[0], HEM[1], a); hang = 1-smooth(HEM[2], HEM[3], y)  # 0 在腰、1 往下
         t2, t3 = 1-up(y, .82, .07), 1-up(y, .68, .07); T = front*.93; tail = hang*(1-front)
         w.add('hips', 1-hang*T-tail).lr('thigh', hang*T, x); return w.lr('tail', tail*(1-t2), x).lr('tail2', tail*t2*(1-t3), x).lr('tail3', tail*t2*t3, x)
     if name in ('長褲', '褲腰'):
-        h, k = up(y, .865, .060), up(y, .48, .055); mid = smooth(-.022, .022, x) if name == '褲腰' else (side >= 0)*1.; T = (1-h)*k; S = (1-h)*(1-k)
+        h, k = up(y, *HIP), up(y, .48, .055); mid = smooth(-MID, MID, x) if name == '褲腰' else (side >= 0)*1.; T = (1-h)*k; S = (1-h)*(1-k)
         return w.add('hips', h).add('thighL', T*mid).add('thighR', T*(1-mid)).add('shinL', S*mid).add('shinR', S*(1-mid))
     if name in ('靴筒', '靴帶', '鞋身', '鞋底'): a = up(y, .100, .038); return w.lr('shin', a, x).lr('foot', 1-a, x)
     if name in ('靴口', '火焰脛甲', '脛甲寶石'): return w.lr('shin', 1, x)

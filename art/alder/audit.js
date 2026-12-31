@@ -61,3 +61,9 @@ export const counts = (kind) => { const s = setup(kind); return { edges: s.edges
 export function stretchMap(kind, clip, samples = 12) {
   const s = setup(kind), p = puppets[kind], out = {}; for (let f = 0; f < samples; f++) { p.pose(clip, f / (samples - 1), { warm: f === 0 }); const O = skin(s), m = {}; for (const [u, v, l] of s.edges) { const r = Math.hypot(O[u * 3] - O[v * 3], O[u * 3 + 1] - O[v * 3 + 1], O[u * 3 + 2] - O[v * 3 + 2]) / l; if (r > 2 || r < 0.5) { const [x, y, z] = s.R(u), k = `${s.dom[u]}@y${y.toFixed(1)}x${Math.abs(x).toFixed(2)}`; m[k] = (m[k] ?? 0) + 1; } } for (const k in m) out[k] = Math.max(out[k] ?? 0, m[k]); } return out;
 }
+/** 所有動作裡拉伸超過 limit 倍的邊：最大倍率、動作、兩端位置與權重 */
+export function stretchEdges(kind, clips, limit = 2, samples = 30) {
+  const s = setup(kind), p = puppets[kind], top = new Map(); for (const clip of clips) for (let f = 0; f < samples; f++) { p.pose(clip, f / (samples - 1), { warm: f === 0 }); const O = skin(s); s.edges.forEach(([u, v, l], i) => { const r = Math.hypot(O[u * 3] - O[v * 3], O[u * 3 + 1] - O[v * 3 + 1], O[u * 3 + 2] - O[v * 3 + 2]) / l; if (r > limit && r > (top.get(i)?.r ?? 0)) top.set(i, { r, clip }); }); }
+  const w = (i) => [0, 1, 2, 3].filter((k) => s.W[i * 4 + k] > 0.004).map((k) => `${s.names[s.I[i * 4 + k]]} ${s.W[i * 4 + k].toFixed(2)}`).join('+'), at = (i) => s.R(i).map((v) => v.toFixed(3)).join(',');
+  return [...top].map(([i, t]) => { const [u, v, l] = s.edges[i]; return { ...t, l, a: at(u), wa: w(u), b: at(v), wb: w(v) }; }).sort((a, b) => b.r - a.r);
+}
