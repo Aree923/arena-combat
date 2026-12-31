@@ -16,8 +16,8 @@ function fail(error) {
 }
 
 async function start() {
-  // 新模型、新動作、新畫面試用：網址加上 ?art=new 才會下載與使用，其餘一律維持原本的樣子
-  const useArt = new URLSearchParams(location.search).get('art') === 'new' || document.documentElement.dataset.art === 'new'; // 私人試玩頁不能帶網址參數，改用標記
+  // 新模型、新動作、新畫面是預設；網址加上 ?art=old 可以換回原本的樣子（比較或排查問題用）。私人頁不能帶網址參數，改用標記
+  const useArt = (new URLSearchParams(location.search).get('art') ?? document.documentElement.dataset.art) !== 'old';
   const fallback = (error) => console.warn(`改用原本的模型或畫面：${error.message}`);
   const models = useArt ? import('./models/artModel.js').then(({ enableArt }) => enableArt({ wait: Number(document.documentElement.dataset.artWait) || undefined })).catch(fallback) : null; // 與場景同時載入
   if (useArt) await import('./scene/richLook.js').then(({ enableRichLook }) => enableRichLook()).catch(fallback);

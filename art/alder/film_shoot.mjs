@@ -5,7 +5,7 @@ const [,,mode,out,...pick]=process.argv;fs.mkdirSync(out,{recursive:true});
 const s=await createServer({root:process.cwd(),logLevel:'error',server:{port:mode==='new'?5331:5332,hmr:false,watch:null}});await s.listen();
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>/warn|error/.test(m.type())&&!/GPU stall|ERR_|502|404/.test(m.text())&&console.log(m.type(),m.text().slice(0,900)));
-await p.goto(`http://127.0.0.1:${mode==='new'?5331:5332}/?debug${mode==='new'?'&art=new':''}`);await p.waitForFunction(()=>window.__arena?.session,null,{timeout:90000});await p.waitForTimeout(1000);
+await p.goto(`http://127.0.0.1:${mode==='new'?5331:5332}/?debug${mode==='new'?'':'&art=old'}`);await p.waitForFunction(()=>window.__arena?.session,null,{timeout:90000});await p.waitForTimeout(1000);
 await p.evaluate(()=>{const g=window.__arena;g.loop.stop();g.input.requestLock=()=>{};g.scene.adaptive=false;g.scene.ratio=1;g.scene.resize();document.getElementById('ui').style.visibility='hidden'});
 // 腳本：每段 [按鍵, 幀數]；連段直接連點
 const SC={film:{dist:9.5,frames:Array.from({length:150},(_,i)=>i*2+1),cmd:(f)=>f<50?{moveX:-1,moveZ:.45}:f<78?{moveX:.5,moveZ:1}:f<100?{moveX:0,moveZ:1}:f<250?{attack:f%2===0}:{}}};

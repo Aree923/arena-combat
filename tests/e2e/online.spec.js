@@ -35,7 +35,7 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
   const page = await context.newPage();
   page.phone = kind === PHONE;
   page.on('pageerror', (e) => problems.push(`${name} pageerror: ${e.message}`));
-  await page.goto(`/?debug&server=${server}${ART ? '&art=new' : ''}`);
+  await page.goto(`/?debug&server=${server}`);
   const failed = page.locator('.screen.error');
   await expect(page.getByRole('button', { name: '真人 1V1' }).or(failed)).toBeVisible({ timeout: 90_000 }); // 三個頁面同時軟體渲染時載入很慢
   if (await failed.count()) throw new Error(`${name}：${await failed.textContent()}`);

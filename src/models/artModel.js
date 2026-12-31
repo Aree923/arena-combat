@@ -94,7 +94,7 @@ const failures = new Map();
 export function loadArt(name, base = 'models/') {
   if (ready.has(name)) return Promise.resolve(ready.get(name));
   if (!pending.has(name)) {
-    pending.set(name, new GLTFLoader().loadAsync(`${base}${name}.glb`).then((gltf) => {
+    pending.set(name, new GLTFLoader().loadAsync(`${base}${name}.glb?v=${__ART_VERSION__}`).then((gltf) => {
       const art = prepareArt(gltf);
       ready.set(name, art);
       return art;

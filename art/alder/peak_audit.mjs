@@ -7,7 +7,7 @@ const OUT = process.argv[2], SECONDS = Number(process.argv[3] ?? 60);
 await preview({ preview: { port: 5203, strictPort: true }, logLevel: 'error' });
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const result = {};
-for (const [label, query] of [['原本', ''], ['新版', '&art=new']].filter(([l]) => !process.argv[4] || l === process.argv[4])) {
+for (const [label, query] of [['原本', '&art=old'], ['新版', '']].filter(([l]) => !process.argv[4] || l === process.argv[4])) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', (e) => console.log('Error', e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_|502|500/.test(m.text()) && console.log(m.text().slice(0, 400)));
   await p.goto(`http://127.0.0.1:5203/?debug${query}`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 60000 }); await p.waitForTimeout(800);
   result[label] = await p.evaluate((seconds) => {

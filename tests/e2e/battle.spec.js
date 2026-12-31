@@ -45,8 +45,9 @@ test('從主選單進入戰鬥，以普攻連段擊敗 AI，看到結算並重�
 });
 
 test('AI 會主動接近並擊敗不動的玩家', async ({ page }) => {
+  test.setTimeout(600_000); // 沒有顯示卡時遊戲以慢動作前進，實測 3.7～4.8 分鐘
   await start(page);
-  await expect.poll(async () => (await read(page)).flow, { timeout: 270_000 }).toBe('DEFEAT');
+  await expect.poll(async () => (await read(page)).flow, { timeout: 480_000 }).toBe('DEFEAT');
   await expect(page.getByRole('heading', { name: '落敗' })).toBeVisible();
 });
 

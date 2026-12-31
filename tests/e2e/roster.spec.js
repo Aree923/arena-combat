@@ -14,6 +14,7 @@ watchPage(test);
 
 for (const { id, number, name } of roster) {
   test(`${String(number).padStart(2, '0')} ${name}：鍵鼠操作整套連段、長按重攻擊、閃避、Q、E、右鍵大招，結束後資源釋放`, async ({ page }) => {
+    test.setTimeout(600_000); // 沒有顯示卡時遊戲以慢動作前進
     const range = RANGE[id.split('_')[1]];
     await page.locator('#character').selectOption(id);
     await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -53,7 +54,7 @@ for (const { id, number, name } of roster) {
         await page.mouse.up();
       }
       return wanted.filter(missing);
-    }, { timeout: 240_000, intervals: [40] }).toEqual([]);
+    }, { timeout: 480_000, intervals: [40] }).toEqual([]);
     if (walking) await page.keyboard.up('KeyW');
 
     // 重新開始數次，殘影、石柱、飛斧等專屬物件不可累積

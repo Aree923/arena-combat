@@ -12,7 +12,7 @@ import { simulationHash } from './simHash.js';
 import { MemoryStore } from './store/MemoryStore.js';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
 
 /**
  * 對戰伺服器：WebSocket 在 /ws，狀態在 /health；有建置好的 dist 時也一併提供網頁，
@@ -50,7 +50,7 @@ export async function startServer({ port = 8787, host = '0.0.0.0', rules, trialR
       res.end('找不到');
       return;
     }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': /^\/(assets|models)\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache' });
     if (req.method === 'HEAD') res.end();
     else createReadStream(file).pipe(res);
   });

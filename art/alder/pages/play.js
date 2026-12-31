@@ -6,6 +6,7 @@
   try { old ||= sessionStorage.getItem(KEY) === '1'; sessionStorage.removeItem(KEY); localStorage.removeItem('alder-art'); } catch { /* 不能用儲存空間時只靠視窗名稱 */ }
   if (window.name === KEY) window.name = ''; // 只對這一次重新載入有效，下次打開又是新版
   root.dataset.debug = 'on';
+  root.dataset.art = 'old';
   if (!old) { root.dataset.art = 'new'; root.dataset.artWait = '90000'; } // 網路慢也等模型下載完，不要悄悄換成舊的
   const go = (toOld) => { if (toOld) { window.name = KEY; try { sessionStorage.setItem(KEY, '1'); } catch { /* 同上 */ } } location.reload(); };
   addEventListener('DOMContentLoaded', () => {

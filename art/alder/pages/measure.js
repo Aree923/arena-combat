@@ -15,7 +15,7 @@
   const state = read(() => window.name) ?? read(() => sessionStorage.getItem(KEY));
   const running = state && state.step < STEPS.length;
   if (running) {
-    document.documentElement.dataset.debug = 'on';
+    Object.assign(document.documentElement.dataset, { debug: 'on', art: 'old' });
     if (STEPS[state.step][0] !== 'old') Object.assign(document.documentElement.dataset, { art: 'new', artWait: '90000' });
   }
 
