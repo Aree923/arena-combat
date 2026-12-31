@@ -1,0 +1,9 @@
+// 骨架圖：node art/alder/skeleton_shoot.mjs <輸出.jpg> <glb 資料夾>
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { chromium } from '@playwright/test'; import { createServer } from 'vite';
+const [, , out, dir] = process.argv, tmp = fs.mkdtempSync('/tmp/skeleton-');
+const s = await createServer({ root: new URL('../../', import.meta.url).pathname, logLevel: 'error', server: { port: 5199, hmr: false, watch: null }, plugins: [{ name: 'glb', configureServer: (v) => { v.middlewares.use('/art_preview/', (q, r) => { r.setHeader('Content-Type', 'model/gltf-binary'); r.end(fs.readFileSync(path.join(dir, path.basename(q.url)))); }); } }] }); await s.listen();
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('Error', e.message));
+await p.goto('http://127.0.0.1:5199/art/alder/motion.html'); await p.waitForFunction(() => window.ready, null, { timeout: 60000 });
+const files = []; let count = 0;
+for (const [clip, t, deg] of [['idle', 0, 0], ['idle', 0, 90], ['idle', 0, 180], ['run', 0.3, 60], ['sword_heavy', 0.55, 40]]) { const r = JSON.parse(await p.evaluate((a) => window.shot('new', ...a, { bones: true }), [clip, t, deg])); count = r.count; for (const k of ['body', 'lines']) fs.writeFileSync(`${tmp}/${k}.png`, Buffer.from(r[k].split(',')[1], 'base64')); const f = `${tmp}/${files.length}.png`; execFileSync('convert', ['-size', '420x520', 'xc:#e8e4e6', '(', `${tmp}/body.png`, '-channel', 'A', '-evaluate', 'multiply', '0.35', '+channel', ')', '-composite', `${tmp}/lines.png`, '-composite', f]); files.push(f); }
+execFileSync('convert', [...files, '+append', '-quality', '90', out]); console.log('骨骼', count); process.exit(0);
