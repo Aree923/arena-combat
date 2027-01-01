@@ -4,6 +4,7 @@ import { CLIP_SPEED, createClips } from '../../src/animation/animationClips.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../../src/animation/dornClips.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { Character } from '../../src/entities/Character.js';
+import { ribbon } from '../../src/effects/BladeSlash.js';
 import { ART_SPECS } from '../../src/models/artSpecs.js';
 import { createSkeleton } from '../../src/models/skeleton.js';
 
@@ -53,6 +54,11 @@ describe('多恩的專屬動作', () => {
       expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), `${def.id} ${u}`).toBeLessThan(0.26); // 15 度
     }
     expect(path('dorn_pillars')).toBeUndefined();
+  });
+
+  it('每一招的刀光形狀都是有效數值，包含沒有 range 的範圍攻擊', () => {
+    const path = createDornBlades(character.weapon, SCALE);
+    for (const def of strikes) expect(ribbon(def, path(def.id), [def.windup, def.active]).getAttribute('position').array.every(Number.isFinite), def.id).toBe(true);
   });
 
   it('待機、走路與每一招普攻，左手都握在劍柄上', () => {
