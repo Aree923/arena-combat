@@ -44,4 +44,4 @@
 - 場景最多多畫 6 次、1,500 面；同場高峰不超過 200,000 面（`peak_audit.mjs`）。
 - `tests/render/ultimateStage.test.js`：把新角色加進 `CAST`。會檢查命中與傷害完全沒變、結束後收乾淨、中途倒下不會卡住。
 - 穿模：`CLIPS=大招編號 node art/alder/motion_audit.mjs x x <glb 資料夾>`。
-- 每人一支同鏡頭的前後對照影片，使用者同意才上線。
+- 每人一支同鏡頭的前後對照影片（`ultimate_film.py`：遊戲實際鏡頭、慢動作、側面），使用者同意才上線。
