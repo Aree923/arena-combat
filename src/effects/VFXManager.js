@@ -132,6 +132,15 @@ export class VFXManager {
     this.#dust(p, 14, 3.4);
   }
 
+  /** 登場演出的落地或出招：腳下噴出該角色的元素。@param {number} power 約 0.3～1.3 */
+  arrive(character, power) {
+    const p = this.#p.copy(character.position);
+    p.y += 0.08;
+    this.#mark(character, p, { flat: true, form: power > 1 ? 'quake' : 'round', size: 0.8 + power * 0.9, life: 0.28 + power * 0.18 });
+    this.emitter.burst(character, p, Math.round(6 + power * 14), { power: 0.55 + power * 0.4, spread: 0.25 + power * 0.2 });
+    this.#dust(character.position, Math.round(power * 9), 1 + power * 1.4);
+  }
+
   #onStaggered(target) {
     const p = this.#p.copy(target.position);
     p.y += 1.2;

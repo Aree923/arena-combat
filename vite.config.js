@@ -12,7 +12,7 @@ export default defineConfig({
   // 相對路徑：dist 可放在任何子目錄下
   base: './',
   // 網頁與對戰伺服器的戰鬥程式必須相同，連線時會比對
-  define: { __SIM_HASH__: JSON.stringify(simulationHash()), __ART_VERSION__: JSON.stringify(artVersion) },
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url))).version), __SIM_HASH__: JSON.stringify(simulationHash()), __ART_VERSION__: JSON.stringify(artVersion) },
   // 開發與預覽時，把連線轉給本機的遊戲伺服器（npm run server）
   server: { host: '127.0.0.1', port: 5173, proxy },
   preview: { host: '127.0.0.1', port: 4173, proxy },

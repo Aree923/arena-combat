@@ -12,6 +12,7 @@ import { parseId } from '../pve/stages.js';
 import { InputController } from '../controllers/InputController.js';
 import { initPhysics } from '../physics/PhysicsWorld.js';
 import { DEFAULT_QUALITY, isQuality } from '../scene/ResolutionScaler.js';
+import { Backdrop } from '../scene/Backdrop.js';
 import { SceneManager } from '../scene/SceneManager.js';
 import { RANDOM } from '../ui/CharacterSelect.js';
 import { progressOf } from '../ui/CollectionScreen.js';
@@ -49,6 +50,7 @@ export class Game {
     this.choice = { ...DEFAULT_CHOICE };
     this.rival = { ...DEFAULT_CHOICE };
     this.scene = new SceneManager(canvas);
+    this.backdrop = new Backdrop(this.scene);
     this.fullscreen = new Fullscreen();
     this.camera = new CameraController(this.scene.camera);
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
@@ -181,7 +183,7 @@ export class Game {
     };
   }
 
-  #createSession(fighters = this.#soloFighters(), region = null) {
+  #createSession(fighters = this.#soloFighters(), region = this.backdrop.region) {
     this.session?.dispose();
     this.trials.end();
     this.scene.setRegion(region);
@@ -275,6 +277,8 @@ export class Game {
   /** 中間的 3D 角色：一次只有一名，切換時釋放上一名 */
   #showcase(id) {
     if (this.session.local.config.id !== id) this.#createSession({ playerConfig: createCharacterConfig(parseId(id)), enemyConfig: createCharacterConfig({ ...this.choice, rival: true }) });
+    else return;
+    this.session.introduce();
   }
 
   // —— 試煉與收藏 ——
@@ -351,7 +355,7 @@ export class Game {
     const { current } = this.trials;
     if (!this.state.change(G.UNLOCK)) return;
     this.trials.current = null; // 建立展示場景時不可關閉這一場
-    this.#createSession({ playerConfig: createCharacterConfig(parseId(stageId)), enemyConfig: createCharacterConfig({ ...this.choice, rival: true }) });
+    this.#createSession({ playerConfig: createCharacterConfig(parseId(stageId)), enemyConfig: createCharacterConfig({ ...this.choice, rival: true }) }, null);
     this.trials.current = current;
     this.scene.prepare();
     this.#entrance = ENTRANCE.delay;
@@ -380,6 +384,7 @@ export class Game {
       if (this.online.room) this.online.pick(choice);
     }
     this.#createSession();
+    this.session.introduce();
     this.ui.select.setCharacter(this.session.local.config);
   }
 
@@ -402,7 +407,7 @@ export class Game {
   startBattle() {
     if (!this.state.change(G.LOADING)) return;
     this.input.requestLock(); // 必須在按鈕點擊的手勢內呼叫
-    this.#createSession();
+    this.#createSession(this.#soloFighters(), null); // AI 練習在雲上神殿
     this.session.start();
     this.#enterBattle();
   }
@@ -447,8 +452,10 @@ export class Game {
   }
 
   quitToMenu() {
+    const fought = this.session.simulation.controllers.length > 0 || this.online.playback;
     if (!this.state.change(G.MENU)) return;
     if (this.online.active) this.online.leave();
+    if (fought) this.backdrop.advance();
     this.#createSession();
   }
 
@@ -499,7 +506,9 @@ export class Game {
       this.ui.hud.preparing = this.countdown.active;
       this.ui.hud.update(dt, { ...session, camera: this.scene.camera });
     }
+    this.backdrop.update(delta, state.is(G.MENU));
     this.scene.render(delta, session.views[0].position);
+    this.backdrop.afterRender();
   }
 
   #playEntrance(dt) {

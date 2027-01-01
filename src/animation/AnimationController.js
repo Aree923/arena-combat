@@ -5,6 +5,7 @@ import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
+import { createEntrance } from './entrances.js';
 import { Footwork } from './Footwork.js';
 import { Settle } from './Settle.js';
 
@@ -28,6 +29,7 @@ export class AnimationController {
   #dodgeTurn = 0; // 閃避方向與最接近的四個正方向之間的差
   #lastTime = 0;
   #stepping = false; // 正在邊走邊出手
+  #entrance = null; // 正在播的登場演出
   #part = 0; // 閃避時下襬往兩側分開的程度
   /** 混合器最後輸出的純動畫姿勢，不含之後加上的轉向與防穿模修正 */
   #pose = [];
@@ -57,8 +59,41 @@ export class AnimationController {
     this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone(), scale: bone.scale.clone() }));
   }
 
+  /** 播一次登場演出，播完接回待機。只用在展示角色的畫面；一旦角色開始行動就立刻讓開 */
+  enter() {
+    const entrance = createEntrance(this.character.weapon.id, this.model.createClips && this.character.config.appearance.design);
+    const action = this.mixer.clipAction(entrance.clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    action.setEffectiveWeight(0);
+    this.actions.entrance = action;
+    this.#entrance = { ...entrance, time: 0, next: 0 };
+  }
+
+  /** 登場演出中，整個人離站立點多遠（公尺）；沒有演出時為 null */
+  get entranceOffset() {
+    return this.#entrance?.offset(this.#entrance.time) ?? null;
+  }
+
+  /** 這一幀經過的落地或出招瞬間，回傳力道；沒有時為 0 */
+  takeCue() {
+    const e = this.#entrance;
+    if (!e || e.next >= e.cues.length || e.time < e.cues[e.next][0]) return 0;
+    return e.cues[e.next++][1];
+  }
+
+  #advanceEntrance(dt) {
+    if (!this.#entrance) return;
+    this.#entrance.time += Math.min(dt, 0.05); // 剛換角色的那一幀可能很久，不能讓它吃掉開頭
+    if (this.#entrance.time < this.#entrance.duration && this.character.state.is(C.IDLE)) return;
+    this.#entrance = null;
+    this.actions.idle.time = 0; // 從待機的第一格接下去
+  }
+
   /** @returns {{name:string, time?:number, rate?:number, fade:number}} */
   #select() {
+    if (this.#entrance) return { name: 'entrance', time: this.#entrance.time, fade: 1e3 };
     const { state, attack, velocity } = this.character;
     switch (state.current) {
       case C.ATTACKING:
@@ -109,6 +144,7 @@ export class AnimationController {
   }
 
   update(dt) {
+    this.#advanceEntrance(dt);
     const choice = this.#select();
     const heading = this.#localHeading();
     // 換動作，或同一個動作從頭再來（連續受擊）
@@ -131,7 +167,7 @@ export class AnimationController {
     this.mixer.update(dt);
     this.#savePose();
     this.#walkWhileAttacking(dt, active);
-    this.settle?.update(dt, changed ? SETTLE_TIME[this.character.state.current] ?? 0.18 : 0);
+    this.settle?.update(dt, changed && choice.name !== 'entrance' ? SETTLE_TIME[this.character.state.current] ?? 0.18 : 0);
     this.#turnLegs(heading.yaw, dt);
     this.#swayCloth(dt);
   }
