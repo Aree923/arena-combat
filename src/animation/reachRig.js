@@ -169,7 +169,7 @@ function freeArm(p, chest, chestAt, grip, z, hand) {
     const hilt = grip.clone().addScaledVector(z, -(p.span?.[0] ?? p.gap?.[0] ?? 0.105));
     let G = limb(root, hilt, pole, rest.foreL, rest.handL, false);
     let held = palmAt(G.second);
-    if (p.span || p.gap) { // 柄穿過拳心（手腕下方 FIST），不在手腕上：兩手的前臂方向不同，要用拳心對準，左拳才會真的握住
+    if (p.span || p.gap) { // 柄穿過拳心，不在手腕上：兩手的前臂方向不同，要用拳心對準柄，左拳才會真的握住
       hilt.add(new THREE.Vector3(0, -FIST, 0).applyQuaternion(hand));
       for (let i = 0; i < (p.span ? 3 : 6); i++) { G = limb(root, new THREE.Vector3(0, FIST, 0).applyQuaternion(held).add(hilt), pole, rest.foreL, rest.handL, false); held = palmAt(G.second); }
     }

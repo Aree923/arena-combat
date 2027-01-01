@@ -65,11 +65,11 @@ export class StormShot extends BowShot {
     geometry.setAttribute('slot', new THREE.InstancedBufferAttribute(new Float32Array(slot), 2));
     geometry.instanceCount = QUILLS * 2;
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { ...this.uniforms, open: { value: 0 }, fade: { value: 0 }, heat: { value: 0 } },
+      uniforms: { ...this.uniforms, open: { value: 0 }, fade: { value: 0 }, heat: { value: 0 }, behind: { value: 0 } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `attribute vec2 slot; uniform float open; uniform float time; varying vec3 vQ;
+      vertexShader: `attribute vec2 slot; uniform float open; uniform float behind; uniform float time; varying vec3 vQ;
         void main(){ float k=slot.y, o=clamp(open*1.5-(1.-k)*.5,0.,1.); o=o*o*(3.-2.*o);
-          float a=mix(-1.45,mix(-.72,1.12,k),o)+sin(time*7.+k*2.)*.035*o, l=mix(.62,1.52,sin((k*.72+.28)*1.5708))*(.35+.65*o), w=mix(.11,.17,k);
+          float a=mix(-1.45,mix(mix(-.72,.72,behind),mix(1.12,1.38,behind),k),o)+sin(time*7.+k*2.)*.035*o, l=mix(.62,1.52,sin((k*.72+.28)*1.5708))*(.35+.65*o), w=mix(.11,.17,k)*(1.-.3*behind);
           vec2 d=vec2(cos(a),sin(a)), n=vec2(-d.y,d.x), p=vec2(.1,.02+k*.1)+d*position.y*l+n*position.x*w;
           vQ=vec3(position.x,position.y,k+slot.x); gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x*slot.x,p.y,-.16-position.y*(.3+.45*k)*o-k*.03,1.); }`,
       fragmentShader: `varying vec3 vQ; uniform float time; uniform float fade; uniform float heat; uniform vec3 color; uniform vec3 light; ${QUILL}
@@ -167,11 +167,11 @@ export class StormShot extends BowShot {
       this.#strike(from, this.#v.set(from.x, CLOUD + 1.5, from.z), 0.75); // 一箭射進雲裡
       this.mark?.(character, this.#v.set(view.position.x, 0.07, view.position.z), { flat: true, form: 'round', size: 2.2, life: 0.45, color: VIOLET, light: PALE });
     }
-    this.#drawWings(dt, view, storm);
+    this.#drawWings(dt, view, storm, camera);
     this.#followStorm(dt, character, camera);
   }
 
-  #drawWings(dt, { model, character }, storm) {
+  #drawWings(dt, { model, character }, storm, camera) {
     const { windup = 1, active = 0, recovery = 1 } = storm?.def ?? {};
     const t = storm?.elapsed ?? 0;
     const goal = storm && t > windup * 0.44 && t < windup + active + recovery * 0.45 ? 1 : 0;
@@ -182,6 +182,11 @@ export class StormShot extends BowShot {
     uniforms.open.value = this.#open;
     uniforms.fade.value = Math.min(1, this.#open * 1.5);
     uniforms.heat.value = this.#pulse;
+    if (camera) { // 從自己背後看：翅膀往上收、淡一點，才看得到前面的對手
+      const at = this.#v.copy(camera.position).sub(this.wings.position).setY(0).normalize();
+      uniforms.behind.value = Math.min(1, Math.max(0, (-at.x * Math.sin(character.yaw) - at.z * Math.cos(character.yaw) - 0.3) * 2.5));
+      uniforms.fade.value *= 1 - uniforms.behind.value * 0.5;
+    }
     const { chest } = model.bones;
     chest.getWorldPosition(this.wings.position).y += 0.08;
     this.wings.quaternion.setFromAxisAngle(this.#v.set(0, 1, 0), character.yaw); // 朝著對手張開；跟著側身轉的話，近的那一邊會蓋住身體
