@@ -9,7 +9,7 @@ const ROCKS = 60;
 const CAGE_PILLARS = 11;
 const PHANTOM_FADE = 0.22; // 揮擊落下後殘影消散的時間
 
-const [STONE, SANDSTONE, BASALT, LAVA] = [0xa89272, 0xc4a878, 0x4a3431, 0xff7a2a].map((c) => new THREE.Color(c));
+const [STONE, SANDSTONE, BASALT, LAVA, GRANITE] = [0xa89272, 0xc4a878, 0x4a3431, 0xff7a2a, 0x7a5c42].map((c) => new THREE.Color(c));
 
 const usesStyle = (character, style) => character.skills.list.some((s) => s.projectile?.style === style);
 /** 該角色的技能或衍生打擊是否會用到殘影 */
@@ -21,8 +21,20 @@ const CRYSTAL = new Set(['aisa', 'vicky', 'elen', 'rico']);
 function pillarStyle(character) {
   const { appearance: look, element } = character.config;
   if (element === 'fire') return { sharp: true, colors: [BASALT, LAVA] };
+  if (look.design === 'dorn') return { sharp: true, slim: 0.9, tall: 0.72, colors: [GRANITE, SANDSTONE] }; // 大招外圈已有群山，近處的岩柱收細、變矮，才看得到人
   if (element === 'earth' && !CRYSTAL.has(look.design)) return { sharp: false, colors: [STONE, SANDSTONE] };
   return { sharp: true, colors: [new THREE.Color(look.glow).lerp(new THREE.Color(look.light), 0.35), new THREE.Color(look.light)] };
+}
+
+/** 殘影的另一種畫法：身體偏暗、輪廓發亮，看得出是同一個人而不是一片色塊 */
+function outlined(material, light) {
+  material.customProgramCacheKey = () => 'phantom-outlined';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.edge = { value: new THREE.Color(light) };
+    shader.vertexShader = `varying vec3 vFace;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_SKINNING\n vFace = transformedNormal;\n#else\n vFace = normalMatrix * normal;\n#endif');
+    shader.fragmentShader = `varying vec3 vFace; uniform vec3 edge;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+      float rim = 1. - abs( normalize( vFace ).z ); diffuseColor.rgb = mix( diffuseColor.rgb, edge, smoothstep( .35, .75, rim ) ); diffuseColor.a *= .7 + .6 * smoothstep( .3, .8, rim );`);
+  };
 }
 
 /**
@@ -41,6 +53,7 @@ export class CharacterVFX {
 
   constructor(scene, events, views, hazards, particles) {
     Object.assign(this, { scene, hazards, particles });
+    this.staged = new Set(views.flatMap((v) => [...(v.model.stageOwns ?? [])])); // 由專屬場景演出的招式
     this.phantoms = views.filter((v) => usesPhantom(v.character)).flatMap((v) => Array.from({ length: PHANTOMS }, () => this.#createPhantom(v)));
     this.axes = views.filter((v) => usesStyle(v.character, 'axe')).map((v) => this.#createAxe(v));
     /** 自地面升起後沉沒的石柱 */
@@ -59,7 +72,7 @@ export class CharacterVFX {
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2 + strike.id;
         const r = strike.radius * (0.62 + (k % 2) * 0.24);
-        this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, (style.sharp ? 0.17 : 0.24) + (k % 3) * 0.05, height * (1 - (k % 3) * 0.24), 0.6, style, k, a);
+        this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, ((style.sharp ? 0.17 : 0.24) + (k % 3) * 0.05) * (style.slim ?? 1), height * (style.tall ?? 1) * (1 - (k % 3) * 0.24), 0.6, style, k, a);
       }
     });
   }
@@ -98,7 +111,9 @@ export class CharacterVFX {
   #createPhantom(view) {
     const { group, weapons } = view.model;
     const { glow } = view.character.config.appearance;
-    const material = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0, depthWrite: false });
+    const look = view.model.phantomLook;
+    const material = new THREE.MeshBasicMaterial({ color: look?.color ?? glow, transparent: true, opacity: 0, depthWrite: Boolean(look) });
+    if (look) outlined(material, look.light);
     const copy = clone(group);
     const drop = [];
     copy.traverse((o) => {
@@ -233,6 +248,7 @@ export class CharacterVFX {
     for (const zone of this.hazards.zones) {
       const weather = zone.def.fx?.zone;
       if (weather !== 'cloud' && weather !== 'rain') continue;
+      if (this.staged.has(zone.def.id)) continue;
       const { glow, light } = zone.owner.config.appearance;
       const cloud = weather === 'cloud' ? 0x4a4468 : 0x9db9d6;
       const at = () => {

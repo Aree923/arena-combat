@@ -34,11 +34,13 @@ export class SkillSignature {
 
   #onHit({ attacker, target, direction, attack }) {
     if (!attack.slot || this.#time - (this.#lastHit.get(attacker) ?? -1) < HIT_GAP) return;
+    const { model } = this.views.find((v) => v.character === attacker) ?? {};
+    if (model?.stageOwns?.has(attack.id)) return; // 專屬場景自己演出
     this.#lastHit.set(attacker, this.#time);
     const name = this.#look(attacker, attack.slot)[2];
     this.moves.hit(name, attacker, target, direction);
     const finisher = attack.slot === 'ultimate' && attack.reaction === 'knockback';
-    if (name === 'stamp' || finisher) this.crests.brand(attacker, target, finisher ? 1.25 : 0.85, finisher ? this.views.find((v) => v.character === attacker)?.model.crestLift : 0);
+    if (name === 'stamp' || finisher) this.crests.brand(attacker, target, finisher ? 1.25 : 0.85, finisher ? model?.crestLift : 0);
   }
 
   update(dt, camera) {

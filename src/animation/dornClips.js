@@ -143,8 +143,9 @@ function moves({ attacks: [a, b, c], heavy, dash }) {
 }
 
 /** 刀光用：某一招在時間 t 時握劍的位置與劍的方向（已含模型放大倍率） */
-export function createDornBlades(weapon, scale) {
-  const paths = new Map(moves(weapon).map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
+export function createDornBlades(weapon, scale, skills = []) {
+  const ultimate = skills.filter(({ id }) => id === 'dorn_colossus').map((def) => [def, choreograph(dornSkills(def))]);
+  const paths = new Map([...moves(weapon), ...ultimate].map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
   return (id) => paths.get(id);
 }
 

@@ -1,5 +1,5 @@
 import { HIT_REACTIONS, POISE } from '../config/balanceConfig.js';
-import { COIL, RAD, READY, STAB, chop, foot, pose } from './alderPoses.js';
+import { COIL, RAD, READY, STAB, TAU, chop, foot, pose } from './alderPoses.js';
 
 /** 焰心・阿爾的閃避、受擊、倒下與技能。時間全部取自平衡設定與技能定義，這裡只決定樣子 */
 
@@ -121,28 +121,49 @@ const BRAKE = pose(STAB, {
   left: [0.1, 0.62, 0.1, 0.4], footR: foot(-0.15, 0.44, -0.1), footL: foot(0.17, -0.34, 0.5, 0.55),
 });
 
-/** 大招 烈焰領域：雙手舉劍向天，跳起後把劍插進地面 */
-const GATHER = chop(165 * RAD, {
-  at: [0, -0.2, 0], hips: [0.24, -0.25, 0], spine: [0.1, -0.05, 0], chest: [0.06, -0.08, 0], hand: [-0.12, 0.02, 0.2], left: [0.9, 0.15, 0.5, 1.0], elbow: [-0.6, -1, 0], footL: foot(0.16, 0.18, 0.1), footR: foot(-0.17, -0.16, -0.4, 0.2),
+/**
+ * 大招 烈焰領域：壓低身體、左手抹過劍身點火 → 轉一整圈在地上畫出火環 → 雙手舉劍跳到最高 → 單膝跪地把劍插進地面，抬頭定格。
+ * 之後的火劍陣與終焰由 FlameStage 演出
+ */
+const SMEAR = pose(READY, {
+  at: [0, -0.31, -0.06], hips: [0.34, -0.9, 0], spine: [0.12, -0.2, 0], chest: [0.06, -0.24, 0], look: [-0.02, 0.06],
+  hand: [-0.16, -0.16, -0.06], blade: [0.5, 0.1, 0.86], edge: [0, 1, 0.1], elbow: [-0.7, 0.3, -0.8], left: [0.95, 0.1, 0.75, 1.15],
+  footL: foot(0.2, 0.4, 0.15), footR: foot(-0.22, -0.32, -0.9, 0.3),
 });
-const SKYWARD = chop(97 * RAD, {
-  at: [0, -0.01, 0], hips: [-0.1, -0.05, 0], spine: [-0.12, 0, 0], chest: [-0.14, 0, 0], look: [-0.42, 0], hand: [0.09, 0.32, 0.18], left: [2.4, 0.1, 0.3, 0.7], grab: [1], elbow: [-0.9, 0, 0.5],
-  footL: foot(0.15, 0.12, 0.1), footR: foot(-0.16, -0.14, -0.3, 0.2),
+const WIPED = pose(SMEAR, { at: [0, -0.34, -0.08], hand: [-0.22, -0.13, -0.14], blade: [0.3, 0.02, 0.95], left: [0.95, 0.35, 0.1, 0.3] });
+/** 轉圈：劍貼著地面拖一整圈。a 為劍相對於身體的方向 */
+const ring = (a, spin, change) => pose(READY, {
+  at: [0, -0.24, 0.02], hips: [0.24, a * 0.2, 0.05], spine: [0.1, a * 0.14, 0.03], chest: [0.06, a * 0.22, 0], look: [0.05, a * 0.1],
+  hand: [Math.sin(a - 0.3) * 0.4, -0.2, Math.cos(a - 0.3) * 0.38], blade: [Math.sin(a) * 0.96, -0.28, Math.cos(a) * 0.96], edge: [-Math.cos(a), 0.3, Math.sin(a)], elbow: [-0.35, -1, -0.15],
+  left: [-0.35, 0.6, 0.1, 0.3], spin: [spin], footL: foot(0.2, 0.12, 0.1, 0.3, 0.02), footR: foot(-0.22, -0.1, -0.4, 0.5, 0.03), ...change,
 });
-const LEAP = chop(112 * RAD, {
-  at: [0, 0.18, 0], hips: [-0.12, 0, 0], spine: [-0.14, 0, 0], chest: [-0.14, 0, 0], look: [0.24, 0], hand: [0.09, 0.32, 0.12], left: [2.4, 0.1, 0.3, 0.8], grab: [1], elbow: [-0.9, 0.1, 0.5],
-  footL: foot(0.13, 0.14, 0.05, 0.4, 0.36), footR: foot(-0.13, -0.28, -0.1, 0.9, 0.3),
+const turned = (p) => pose(p, { spin: [TAU] });
+const SKYWARD = chop(96 * RAD, {
+  at: [0, -0.16, 0], hips: [0.06, -0.05, 0], spine: [-0.06, 0, 0], chest: [-0.1, 0, 0], look: [-0.3, 0], hand: [0.09, 0.28, 0.2], left: [2.3, 0.1, 0.3, 0.7], grab: [1], elbow: [-0.9, 0, 0.5],
+  footL: foot(0.17, 0.16, 0.1), footR: foot(-0.18, -0.2, -0.3, 0.4),
+});
+const LEAP = chop(128 * RAD, {
+  at: [0, 0.44, 0], hips: [-0.26, 0, 0], spine: [-0.2, 0, 0], chest: [-0.2, 0, 0], look: [0.4, 0], hand: [0.09, 0.33, 0.06], left: [2.5, 0.1, 0.3, 0.8], grab: [1], elbow: [-0.9, 0.1, 0.5],
+  footL: foot(0.15, 0.16, 0.05, 0.9, 0.7), footR: foot(-0.16, -0.36, -0.1, 1.4, 0.62),
+});
+const PLUNGE = chop(10 * RAD, {
+  at: [0, 0.16, 0.05], hips: [0.24, 0, 0], spine: [0.14, 0, 0], chest: [0.1, 0, 0], look: [0.3, 0], hand: [0.11, 0.1, 0.4], left: [1.8, 0.1, 0.3, 0.5], grab: [1], elbow: [-0.9, -0.3, 0.2],
+  footL: foot(0.18, 0.36, 0.05, 0, 0.26), footR: foot(-0.2, -0.38, -0.3, 0.9, 0.22),
 });
 const PLANT = chop(-86 * RAD, {
-  at: [0, -0.36, 0.06], hips: [0.4, 0, 0], spine: [0.12, 0, 0], chest: [0.06, 0, 0], look: [0.18, 0], hand: [0.13, -0.16, 0.36], edge: [0, 0, -1], left: [1.2, 0.1, 0.3, 0.4], grab: [1], elbow: [-0.9, -0.5, 0],
-  footL: foot(0.17, 0.36, 0.1), footR: foot(-0.18, -0.34, -0.3, 0.85),
+  at: [0, -0.46, 0.06], hips: [0.42, 0, 0], spine: [0.16, 0, 0], chest: [0.1, 0, 0], look: [0.24, 0], hand: [0.13, -0.1, 0.38], edge: [0, 0, -1], left: [1.2, 0.1, 0.3, 0.4], grab: [1], elbow: [-0.9, -0.5, 0],
+  footL: foot(0.22, 0.46, 0.15), footR: foot(-0.22, -0.4, -0.35, 1.0),
 });
-const DRAWN = pose(PLANT, { at: [0, -0.2, 0], hips: [0.2, -0.2, 0], hand: [-0.06, -0.2, 0.34], blade: [-0.12, -0.55, 0.82], left: [0.5, 0.3, 0.25, 0.6], grab: [0], elbow: [-0.6, -1, 0], roll: 0.5 });
+const STARE = pose(PLANT, { at: [0, -0.44, 0.05], hips: [0.34, 0, 0], chest: [0.02, 0, 0], look: [-0.14, 0], hand: [0.13, -0.14, 0.38] });
+const DRAWN = pose(PLANT, { at: [0, -0.22, 0], hips: [0.2, -0.2, 0], look: [0, 0], hand: [-0.06, -0.2, 0.34], blade: [-0.12, -0.55, 0.82], left: [0.5, 0.3, 0.25, 0.6], grab: [0], elbow: [-0.6, -1, 0], roll: 0.5, footL: foot(0.17, 0.34, 0.1), footR: foot(-0.18, -0.3, -0.5, 0.5) });
 
 const SKILLS = {
   ember_edge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.55, KINDLE], [w * 0.9, LIT], [w + 0.05, FLARE], [w + v + r * 0.35, FLARE], [w + v + r, READY]],
   ember_rush: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.65, pose(COIL, { at: [0, -0.24, -0.08] })], [w + 0.035, LANCE], [w + v * 0.85, LANCE], [w + v + 0.07, BRAKE], [w + v + r * 0.5, BRAKE], [w + v + r, READY]],
-  blazing_domain: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.25, GATHER], [w * 0.44, SKYWARD], [w * 0.58, SKYWARD], [w * 0.8, LEAP], [w + 0.01, PLANT], [w + v + r * 0.4, PLANT], [w + v + r * 0.68, DRAWN], [w + v + r, READY]],
+  blazing_domain: ({ windup: w, active: v, recovery: r }) => [
+    [0, READY], [w * 0.17, SMEAR], [w * 0.29, WIPED], [w * 0.4, ring(-0.9, 1.0)], [w * 0.49, ring(-0.2, 3.2)], [w * 0.58, ring(0.7, 5.2, { left: [0.5, 0.5, 0.25, 0.8] })], [w * 0.68, turned(SKYWARD)],
+    [w * 0.84, turned(LEAP)], [w * 0.94, turned(PLUNGE)], [w + 0.01, turned(PLANT)], [w + 0.1, turned(STARE)], [w + v + r * 0.46, turned(STARE)], [w + v + r * 0.72, turned(DRAWN)], [w + v + r, turned(READY)],
+  ],
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */
 export const skillKeys = (def) => SKILLS[def.id]?.(def);

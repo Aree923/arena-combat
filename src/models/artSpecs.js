@@ -5,6 +5,7 @@ import { AXE_BONES } from '../animation/axeRig.js';
 import { createLeiaBlades, createLeiaClips } from '../animation/leiaClips.js';
 import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
 import { BowShot } from '../effects/BowShot.js';
+import { StormShot } from '../effects/StormShot.js';
 import { GunShot } from '../effects/GunShot.js';
 import { featherArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
@@ -14,7 +15,11 @@ import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
+import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
+import { PhantomStage } from '../effects/PhantomStage.js';
+import { StarStage } from '../effects/StarStage.js';
+import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
 import { flameLooseness } from './looseParts.js';
 
@@ -33,12 +38,14 @@ import { flameLooseness } from './looseParts.js';
  * thrown：會丟出去的武器所在的骨骼；飛行時手上那把會收起來，飛出去的那把用同一份模型
  * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
  * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
+ * stage：大招的專屬場景（見 UltimateStage.js）。owns 列出的招式由它演出，共用的徽記、命中圖案與天氣就不再畫；phantom 為殘影的顏色（暗部、輪廓）
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
 export const ALDER_ART = Object.freeze({
   bones: [], flow: [], scale: 1.09, held: true, veil: false, brow: false,
   ink: Object.freeze({ body: 0x2c1218 }), loose: flameLooseness, slashTint: null, slashSlim: [1, 1],
   createClips: createAlderClips, createBladePath,
+  stage: Object.freeze({ Effect: FlameStage, owns: new Set(['blazing_domain', 'domain_eruption', 'domain_finale']) }),
 });
 
 /** 綠換成紫：皮膚、金色與白色的紅都不低於綠，不會被換到 */
@@ -51,13 +58,14 @@ export const LISE_ART = Object.freeze({
   bones: LISE.bones, flow: LISE.flow, scale: 1.03, held: false, veil: true, brow: true,
   ink: Object.freeze({ body: 0x17332f, face: 0x7a3a30, hair: 0x2f7772 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.05), rival: VIOLET, slashTint: [0.3, 0.72, 0.78], slashSlim: [0.45, 0.72],
   createClips: createLiseClips, createBladePath: createLiseBlades,
+  stage: Object.freeze({ Effect: PhantomStage, owns: new Set(['lise_myriad']), phantom: Object.freeze({ color: 0x0f7f68, light: 0xc8ffec }) }),
 });
 
 /** 弓綁在左手骨，弦、箭與弓臂各有骨骼，由動作帶動 */
 export const ETHAN_ART = Object.freeze({
   bones: [...ETHAN.bones, ...BOW_BONES], flow: ETHAN.flow, scale: 1.05, held: false, veil: false, brow: true,
   ink: Object.freeze({ body: 0x17152c, hair: 0x2c2568 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.29, -0.05), slashTint: null, slashSlim: [1, 1],
-  shot: Object.freeze({ Effect: BowShot, style: 'arrow', shape: featherArrow, height: 1.45 }),
+  shot: Object.freeze({ Effect: StormShot, style: 'arrow', shape: featherArrow, height: 1.45 }),
   steps: ETHAN_STEPS, createClips: createEthanClips, createBladePath: () => () => undefined,
 });
 
@@ -73,13 +81,17 @@ export const AMY_ART = Object.freeze({
   ink: Object.freeze({ body: 0x22335c, face: 0x7a3a30, hair: 0x3f74ad }), loose: () => 0, rival: CORAL, slashTint: null, slashSlim: [1, 1],
   shot: Object.freeze({ Effect: GunShot, style: 'bullet', shape: rainDrop, height: 1.36 }),
   steps: AMY_STEPS, createClips: createAmyClips, createBladePath: () => () => undefined,
+  stage: Object.freeze({ Effect: StarStage, owns: new Set(['amy_downpour', 'amy_drop', 'amy_burst']) }),
 });
 
 /** 全場最寬：骨架的肩膀每側多 5 公分。大劍雙手握，刀光寬而厚 */
+const rips = new Map();
+const dornBeats = (def) => (def.id === 'dorn_colossus' ? rips.get(def) ?? rips.set(def, mountainBeats(def)).get(def) : undefined);
 export const DORN_ART = Object.freeze({
   bones: [], flow: [], shoulder: DORN_SHOULDER, scale: 1.12, held: true, veil: false, brow: false,
   ink: Object.freeze({ body: 0x2a1c14, hair: 0x5a3a18 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.31, -0.04), hemSpread: 0.1, slashTint: [0.72, 0.5, 0.34], slashSlim: [1, 0.92],
   createClips: createDornClips, createBladePath: createDornBlades,
+  Slash: MountainSlash, slashBeats: dornBeats, crestLift: 1.75,
 });
 
 /** 緋紅換成靛藍：皮膚、鋼與頭髮的紅都沒有高出綠藍這麼多，不會被換到 */
