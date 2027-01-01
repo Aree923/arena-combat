@@ -9,7 +9,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/u
 const result = {};
 for (const [label, query] of [['原本', '&art=old'], ['新版', '']].filter(([l]) => !process.argv[4] || l === process.argv[4])) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', (e) => console.log('Error', e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_|502|500/.test(m.text()) && console.log(m.text().slice(0, 400)));
-  await p.goto(`http://127.0.0.1:5203/?debug${query}`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 60000 }); await p.waitForTimeout(800);
+  const [element, weapon, gender] = (process.env.WHO || 'fire_sword_male').split('_'); await p.addInitScript((me) => { window.__me = me; }, { element, weapon, gender }); await p.goto(`http://127.0.0.1:5203/?debug${query}`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 60000 }); await p.waitForTimeout(800);
   result[label] = await p.evaluate((seconds) => {
     const g = window.__arena, { renderer } = g.scene, me = window.__me; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false;
     let seed = 11; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
