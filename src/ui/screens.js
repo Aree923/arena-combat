@@ -1,6 +1,6 @@
 import { formatTime, nameOf } from './characterInfo.js';
 import { SENSITIVITY, VOLUME, slider } from './ProfileScreen.js';
-import { fullscreenButton, qualityChoice } from './DisplayOptions.js';
+import { fullscreenButton, musicSetting, qualityChoice } from './DisplayOptions.js';
 import { button, el, keyList } from './dom.js';
 
 export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollection, onProfile, onSettings, fullscreen, onInstallHelp }) {
@@ -31,7 +31,7 @@ export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollec
   };
 }
 
-export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensitivity, onVolume, onQuality, fullscreen, onInstallHelp }) {
+export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensitivity, onVolume, onMusic, onMusicVolume, onQuality, fullscreen, onInstallHelp }) {
   const bosses = button('返回試煉', onTrials);
   const root = el(
     'section',
@@ -52,7 +52,8 @@ export function createPauseMenu({ onResume, onRestart, onQuit, onTrials, onSensi
       el(
         'div',
         { class: 'pause-settings' },
-        el('label', {}, '音量', slider('volume', 'volume', VOLUME, onVolume)),
+        el('label', {}, '音效', slider('volume', 'volume', VOLUME, onVolume)),
+        musicSetting('music', { onMusic, onMusicVolume }),
         el('label', {}, '鏡頭靈敏度', slider('sensitivity', 'sensitivity', SENSITIVITY, onSensitivity)),
         qualityChoice('pause-quality', onQuality),
       ),

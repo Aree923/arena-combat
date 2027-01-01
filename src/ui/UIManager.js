@@ -2,7 +2,7 @@ import { GAME_STATE as G } from '../core/GameState.js';
 import { el } from './dom.js';
 import { CharacterSelect } from './CharacterSelect.js';
 import { CollectionScreen, progressOf } from './CollectionScreen.js';
-import { createInstallHelp, syncQuality } from './DisplayOptions.js';
+import { createInstallHelp, syncMusic, syncQuality } from './DisplayOptions.js';
 import { HUD } from './HUD.js';
 import { OnlineLobby, createOnlineMenu } from './OnlineLobby.js';
 import { ProfileScreen, createSettingsScreen } from './ProfileScreen.js';
@@ -76,6 +76,7 @@ export class UIManager {
   /** 同一項設定可能出現在好幾個畫面 */
   syncSettings(values) {
     for (const input of this.container.querySelectorAll('input[data-setting]')) if (input !== document.activeElement) input.value = String(values[input.dataset.setting]);
+    syncMusic(this.container, values.music > 0);
   }
 
   syncQuality(id) {

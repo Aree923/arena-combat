@@ -105,6 +105,8 @@ kbd {
 .dialog h2 { font-size: 44px; flex-basis: 100%; }
 .dialog label { display: grid; gap: 8px; font-size: 15px; }
 .pause-settings { --panel-solid: rgb(255 245 232 / 0.18); --line: transparent; --el: var(--gold); --dim: rgb(255 245 232 / 0.8); display: grid; align-content: start; gap: 16px; width: min(300px, 100%); }
+.music-setting { display: grid; gap: 8px; } .music-setting > div { display: flex; align-items: center; justify-content: space-between; }
+.music-toggle { min-width: 52px; min-height: 30px; padding: 2px 12px; font: inherit; font-size: 14px; font-weight: 700; color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 999px; cursor: pointer; } .music-toggle[aria-pressed='true'] { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 .install { background: #26161f; z-index: 6; } .install-text { flex: 1 1 300px; font-size: 16px; line-height: 1.7; } .install-text :is(p, ol) { margin: 0 0 10px; } .install-text ol { padding-left: 1.4em; }
 .install-warn { padding: 8px 12px; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--gold); }
 .quality-text { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); }

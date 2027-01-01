@@ -38,6 +38,16 @@ export class AudioManager {
     if (this.#context.state === 'suspended') this.#context.resume().catch(() => {});
   }
 
+  /** 音樂與音效共用；第一次點擊前為 null */
+  get context() {
+    return this.#context;
+  }
+
+  /** 切到背景分頁時全部停住，回來從原處繼續 */
+  setHidden(hidden) {
+    if (this.#context) (hidden ? this.#context.suspend() : this.#context.resume()).catch(() => {});
+  }
+
   setVolume(value) {
     this.volume = value;
     if (this.#master) this.#master.gain.value = value;

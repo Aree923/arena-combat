@@ -19,6 +19,20 @@ export function qualityChoice(name, onQuality) {
     ...QUALITIES.map((q) => el('label', {}, el('input', { type: 'radio', name, value: q.id, 'data-quality': '', onchange: () => onQuality(q.id) }), el('span', {}, q.name))), text);
 }
 
+/** 音樂的開關與音量；滑桿拉到 0 等於關閉 */
+export function musicSetting(id, { onMusic, onMusicVolume }) {
+  const toggle = el('button', { type: 'button', class: 'music-toggle', 'aria-pressed': 'true', onclick: () => onMusic(toggle.getAttribute('aria-pressed') !== 'true') }, '開');
+  return el('div', { class: 'setting music-setting' }, el('div', {}, el('label', { for: id }, '音樂'), toggle), el('input', { type: 'range', id, min: '0', max: '1', step: '0.05', 'data-setting': 'music', oninput: (e) => onMusicVolume(Number(e.target.value)) }));
+}
+
+export function syncMusic(container, on) {
+  for (const toggle of container.querySelectorAll('.music-toggle')) {
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.setAttribute('aria-label', on ? '關閉音樂' : '開啟音樂');
+    toggle.textContent = on ? '開' : '關';
+  }
+}
+
 export function syncQuality(container, id) {
   for (const input of container.querySelectorAll('input[data-quality]')) input.checked = input.value === id;
   for (const text of container.querySelectorAll('.quality-text')) text.textContent = QUALITIES.find((q) => q.id === id).summary;
