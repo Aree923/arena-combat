@@ -71,7 +71,9 @@ export function bakeClouds(renderer, paint = (shader) => shader) {
   };
   draw();
   // 顯示卡重置後貼圖內容會消失，必須重畫
-  renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(draw));
+  const restore = () => setTimeout(draw);
+  renderer.domElement.addEventListener('webglcontextrestored', restore);
+  target.addEventListener('dispose', () => { renderer.domElement.removeEventListener('webglcontextrestored', restore); quad.geometry.dispose(); material.dispose(); });
   return target;
 }
 

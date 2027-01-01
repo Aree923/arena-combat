@@ -1,16 +1,14 @@
 import * as THREE from 'three';
 import { ARENA } from '../../config/gameConfig.js';
 import { createRng } from '../../core/math.js';
-import { CLOUD_BASE, CLOUD_TOP, NOISE, bakeClouds } from '../Arena.js';
+import { CLOUD_BASE, CLOUD_TOP, NOISE } from '../Arena.js';
 import { LeafCards } from '../leafCards.js';
-import { paintFloor, softClouds } from '../richLook.js';
+import { paintFloor } from '../richLook.js';
 import { SceneKit, at, box, tiers, turned } from '../sceneKit.js';
-import { createMood, disposeGroup, inkedMeshes } from './common.js';
+import { FLOOR_RADIUS, TAU, createMood, disposeGroup, inkedMeshes, polar, streams, tintedClouds } from './common.js';
 import { createWaterFloor } from './waterFloor.js';
 
 /** 水之領域「鏡湖」：一望無際的鏡面湖、月洞門後的大月亮、湧泉石柱、荷花與有瀑布的石峰 */
-const TAU = Math.PI * 2;
-const FLOOR_RADIUS = 14.7;
 const LAKE = -0.62;
 const GATE_RADIUS = 20.6;
 const STONE = tiers(0xdbe6ea, 0.045);
@@ -18,7 +16,6 @@ const SHADE = tiers(0x9fb6c6, 0.05);
 const LAPIS = tiers(0x3b7fb4, 0.05);
 const PEARL = 0xf4fbff;
 const PINE = [0x1f5f62, 0x2f8a7c, 0x58b096, 0xa4dcb4].map((h) => new THREE.Color(h));
-const polar = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
 
 /** 天空的顏色只寫一次：天幕、湖面倒影、地面薄水都用它 */
 const SKY = `uniform sampler2D clouds; uniform float time;
@@ -33,15 +30,6 @@ const SKY = `uniform sampler2D clouds; uniform float time;
     if(v<1.){ vec4 c=textureLod(clouds,vec2(atan(d.x,d.z)/6.2831853+time*.00012,max(v,.16)),soft*8.); col=mix(col,c.rgb/max(c.a,.001),c.a*.9); }
     return mix(col,vec3(.68,.89,.93),smoothstep(.05,-.01,d.y)*.6);
   }`;
-
-const coolClouds = (shader) => {
-  let out = softClouds(shader);
-  for (const [from, to] of [['mix(vec3(.93,.68,.68),vec3(1.,.86,.62),lit)', 'mix(vec3(.84,.94,.98),vec3(1.,1.,.96),lit)'], ['mix(vec3(.66,.43,.56),vec3(.95,.56,.42),lit)', 'mix(vec3(.46,.68,.84),vec3(.62,.82,.90),lit)'], ['mix(vec3(.40,.30,.54),vec3(.66,.36,.42),lit)', 'mix(vec3(.26,.46,.72),vec3(.36,.58,.78),lit)']]) {
-    if (!out.includes(from)) throw new Error('Water scene: cloud colors changed');
-    out = out.replace(from, to);
-  }
-  return out;
-};
 
 /** 平台外緣：兩階往下沒入湖裡，外圈一排珍珠石樁 */
 function dais(kit) {
@@ -179,29 +167,6 @@ function peaks(kit, falls, leaves, rng) {
   });
 }
 
-/** 流水：圓筒狀水幕，石柱與山壁共用一次繪製 */
-function waterfalls(list, time) {
-  const geometry = new THREE.CylinderGeometry(1, 1.12, 1, 14, 3, true).translate(0, -0.5, 0);
-  const material = new THREE.ShaderMaterial({
-    uniforms: { time },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec2 vUv; varying vec2 vRun; varying float vFar; varying float vBand; void main(){ vUv=uv; vBand=length(instanceMatrix[0].xyz)*6.+3.; float tall=length(instanceMatrix[1].xyz); vRun=vec2(instanceMatrix[3].x,tall); vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.); vFar=-v.z; gl_Position=projectionMatrix*v; }`,
-    fragmentShader: `uniform float time; varying vec2 vUv; varying vec2 vRun; varying float vFar; varying float vBand; ${NOISE}
-      void main(){ float down=(1.-vUv.y)*vRun.y; float x=vUv.x*vBand+vRun.x*3.; // 一束一束的水，越往下越散
-        float strand=noise(vec2(x+noise(vec2(down*.8-time*1.5,x))*.35,down*.05+time*.12)), n=noise(vec2(x*2.6,down*.6-time*2.8));
-        float foam=smoothstep(.10,.0,vUv.y); float core=smoothstep(.50,.56,strand); float a=max(core*(.72+.25*step(.5,n)),foam*.75*step(.42,n)); if(a<.02) discard;
-        vec3 c=mix(vec3(.50,.80,.93),vec3(1.),max(step(.5,n),foam)); gl_FragColor=vec4(mix(c,vec3(.80,.93,.96),smoothstep(40.,110.,vFar)*.5),a);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-  list.forEach((m, i) => mesh.setMatrixAt(i, m));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 4;
-  return mesh;
-}
-
 /** 湖面：半透明，底下是上下翻轉的山，所以看起來像倒影；再疊上天空倒影、波紋與亮線 */
 function lake(uniforms) {
   const mesh = new THREE.Mesh(new THREE.RingGeometry(16.3, 190, 72, 6).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -254,7 +219,7 @@ export function buildWater(manager, glow) {
   const { arena, renderer } = manager;
   const group = new THREE.Group();
   const rng = createRng(41);
-  const clouds = bakeClouds(renderer, coolClouds);
+  const clouds = tintedClouds(renderer, [['.84,.94,.98', '1.,1.,.96'], ['.46,.68,.84', '.62,.82,.90'], ['.26,.46,.72', '.36,.58,.78']]);
   const uniforms = { time: arena.time, clouds: { value: clouds.texture } };
 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(FLOOR_RADIUS, 96).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: createWaterFloor(FLOOR_RADIUS, ARENA.radius) }));
@@ -305,7 +270,7 @@ export function buildWater(manager, glow) {
     barrier: [[0.3, 0.75, 1], [0.8, 0.97, 1]], warm: [0.0, 0.010, 0.014],
   });
   mood.enter(); // 葉叢的霧色在建立時複製
-  group.add(floor, ...inkedMeshes(ground), gates, gateLines, ridge, reflection, ...inkedMeshes(plants, { outline: false, side: THREE.DoubleSide }), leaves.build(arena.time, manager.scene.fog), dome, lake(uniforms), waterfalls(falls, arena.time), droplets(arena.time));
+  group.add(floor, ...inkedMeshes(ground), gates, gateLines, ridge, reflection, ...inkedMeshes(plants, { outline: false, side: THREE.DoubleSide }), leaves.build(arena.time, manager.scene.fog), dome, lake(uniforms), streams(falls, arena.time, { colors: ['.50,.80,.93', '1.,1.,1.', '.80,.93,.96'] }), droplets(arena.time));
   mood.leave();
   return { group, ...mood, dispose: () => { disposeGroup(group); clouds.dispose(); } };
 }

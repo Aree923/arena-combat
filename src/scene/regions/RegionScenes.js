@@ -1,11 +1,15 @@
+import { buildEarth } from './earth.js';
+import { buildFire } from './fire.js';
+import { buildPhysical } from './physical.js';
+import { buildThunder } from './thunder.js';
 import { buildWater } from './water.js';
+import { buildWind } from './wind.js';
 
 /**
  * 試煉各區場景的切換。每一區是一個函式 (manager, glow) => ({ group, enter(), leave(), dispose() })，第一次進入時才建立。
  * 只留最近一區：再打同一區不必重建，換區時釋放上一區的顯示卡記憶體。
- * 沒有登記的區域沿用雲上神殿。
  */
-const BUILDERS = { water: buildWater };
+const BUILDERS = { wind: buildWind, thunder: buildThunder, water: buildWater, fire: buildFire, earth: buildEarth, physical: buildPhysical };
 
 export class RegionScenes {
   #built = new Map();

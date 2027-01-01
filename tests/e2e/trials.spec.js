@@ -187,6 +187,31 @@ test('打輸：不解鎖，可以重新挑戰；暫停、返回試煉正常', as
   expect(await temple(page)).toBe(true); // 離開後換回神殿
 });
 
+test('六個區域各有自己的場景：面數與繪製次數都不超過神殿，反覆切換不會累積顯示卡資源', async ({ browser }) => {
+  const page = await open(browser);
+  const result = await page.evaluate(() => {
+    const { scene } = window.__arena;
+    const { renderer, arena } = scene;
+    window.__arena.loop.stop();
+    const cost = () => { const draw = () => { renderer.render(scene.scene, scene.camera); return { ...renderer.info.render }; }; const all = draw(); arena.group.visible = false; const rest = draw(); arena.group.visible = true; return { triangles: all.triangles - rest.triangles, calls: all.calls - rest.calls }; };
+    const regions = ['wind', 'thunder', 'water', 'fire', 'earth', 'physical'];
+    const look = () => JSON.stringify([scene.scene.fog, scene.lighting.sun.color, scene.lighting.sun.intensity, scene.lighting.sky.color]);
+    const before = look();
+    const home = cost();
+    const round = () => { const costs = Object.fromEntries(regions.map((id) => { scene.setRegion(id); return [id, { ...cost(), own: !arena.home.visible }]; })); return { costs, memory: { ...renderer.info.memory } }; };
+    const [{ costs, memory }, , last] = [round(), round(), round()];
+    scene.setRegion(null);
+    return { home, costs, memory, after: last.memory, restored: arena.home.visible && look() === before };
+  });
+  for (const [id, c] of Object.entries(result.costs)) {
+    expect(c.own, id).toBe(true);
+    expect(c.triangles, id).toBeLessThanOrEqual(result.home.triangles);
+    expect(c.calls, id).toBeLessThanOrEqual(result.home.calls);
+  }
+  expect(result.after).toEqual(result.memory);
+  expect(result.restored).toBe(true);
+});
+
 test('手機橫向：全部用手指操作，真實觸控進入戰鬥並上傳紀錄；每個畫面都沒有超出螢幕的按鈕', async ({ browser }) => {
   const page = await open(browser, PHONE);
   const inside = async (names) => { for (const name of names) { const b = await button(page, name).boundingBox(); expect(b, name).toBeTruthy(); expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= 845 && b.y + b.height <= 391, `${name} ${JSON.stringify(b)}`).toBe(true); expect(b.height, name).toBeGreaterThanOrEqual(40); } };
