@@ -13,12 +13,15 @@ export { HIPS_HEIGHT };
  * edge：前臂與劍接近一直線時，決定手掌轉向的備用方向；其餘時候手掌順著前臂，手腕不會扭轉
  * left：左臂 [往前擺、往外張、前臂往內收、手肘彎曲]（弧度），跟著上身轉。用角度而不是位置，手才會繞著肩膀走弧線
  * grab：0～1，左手握住劍柄的程度（雙手劈砍）
+ * gap：左手握在右手後方多遠（公尺），預設 0.105；大劍的握把長，兩手分得比較開
+ * elbowL：雙手握同一把劍時，左手肘的朝向（跟著胸口轉），預設往外下方
+ * wide：肩寬比標準骨架每側多多少（公尺），和 createSkeleton 的 shoulder 相同
  * handL/bladeL/edgeL/elbowL：雙手各拿一把時，左手也用位置與方向指定（意義與右手相同），這時不看 left 與 grab
  * footL/footR：[x, z, 外張角, 腳跟抬起角, 離地高度]
  * spin：整個姿勢繞身體中心轉的角度
  * hold/arrow：弓專用，見 bowRig.js
  */
-export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 4, grab: 1, handL: 3, bladeL: 3, edgeL: 3, elbowL: 3, footL: 5, footR: 5, spin: 1, hold: 1, arrow: 1 });
+export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 4, grab: 1, gap: 1, wide: 1, handL: 3, bladeL: 3, edgeL: 3, elbowL: 3, footL: 5, footR: 5, spin: 1, hold: 1, arrow: 1 });
 const FPS = 60;
 const ANKLE = 0.09;
 export const ARM = 0.45;
@@ -69,16 +72,22 @@ function palmOf(forearm, blade, edge) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
 }
 
+/** 肩關節相對於胸骨的位置 */
+const armRoot = (s, wide) => rest[`arm${s}`].offset.clone().add(new THREE.Vector3((s === 'L' ? 1 : -1) * (wide?.[0] ?? 0), 0, 0));
+
+/** 寬護臂用：手腕扭轉超過 120 度後，分給前臂的部分逐漸收回，到 180 度剛好為 0，正轉與反轉才接得起來，護臂不會突然翻面 */
+const shareOf = (twist) => { const angle = 2 * Math.acos(Math.min(1, twist.w)); const limit = (2 * Math.PI) / 3; return angle <= limit ? 0.5 : Math.max(0, Math.PI - angle) / angle; };
+
 /** 握著武器的手臂：由手腕位置與刀尖方向反算三節骨骼 */
-function armed(s, chest, chestAt, { hand: to, elbow, blade, edge, palm }) {
-  const shoulder = rest[`arm${s}`].offset.clone().applyQuaternion(chest).add(chestAt);
+function armed(s, chest, chestAt, { hand: to, elbow, blade, edge, palm, wide }) {
+  const shoulder = armRoot(s, wide).applyQuaternion(chest).add(chestAt);
   const limbs = limb(shoulder, vec(to).add(shoulder), vec(elbow), rest[`fore${s}`], rest[`hand${s}`], false);
   const hand = palm ? new THREE.Quaternion(...palm).normalize() : palmOf(limbs.second, blade, edge);
   // 手腕的扭轉分一半給前臂，袖口才不會像毛巾一樣擰在一起
   const local = limbs.lower.clone().invert().multiply(hand);
   const twist = new THREE.Quaternion(0, local.y, 0, local.w).normalize();
   if (twist.w < 0) twist.set(0, -twist.y, 0, -twist.w);
-  const lower = limbs.lower.clone().multiply(new THREE.Quaternion().slerp(twist, 0.5));
+  const lower = limbs.lower.clone().multiply(new THREE.Quaternion().slerp(twist, wide ? shareOf(twist) : 0.5));
   return { upper: limbs.upper, lower, hand, grip: limbs.end, z: new THREE.Vector3(0, 0, 1).applyQuaternion(hand) };
 }
 
@@ -88,10 +97,10 @@ export function shouldersOf(p) {
   const spine = hips.clone().multiply(turn(p.spine));
   const chest = spine.clone().multiply(turn(p.chest));
   const at = new THREE.Vector3(p.at[0], HIPS_HEIGHT + p.at[1], p.at[2]).add(rest.spine.offset.clone().applyQuaternion(hips)).add(rest.chest.offset.clone().applyQuaternion(spine));
-  return Object.fromEntries(['L', 'R'].map((s) => [s, rest[`arm${s}`].offset.clone().applyQuaternion(chest).add(at)]));
+  return Object.fromEntries(['L', 'R'].map((s) => [s, armRoot(s, p.wide).applyQuaternion(chest).add(at)]));
 }
 
-/** @returns {{position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向 */
+/** @returns {{fores:THREE.Vector3[][], waist:object, position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向。fores：左右前臂的兩端（還沒算 spin） */
 export function solve(p) {
   const spin = new THREE.Quaternion().setFromAxisAngle(UP, p.spin[0]);
   const out = {};
@@ -117,16 +126,19 @@ export function solve(p) {
   out.foreR = R.upper.clone().invert().multiply(R.lower);
   out.handR = R.lower.clone().invert().multiply(hand);
 
-  const L = p.handL && armed('L', chest, chestAt, { hand: p.handL, elbow: p.elbowL, blade: p.bladeL, edge: p.edgeL, palm: p.palmL });
+  const L = p.handL && armed('L', chest, chestAt, { hand: p.handL, elbow: p.elbowL, blade: p.bladeL, edge: p.edgeL, palm: p.palmL, wide: p.wide });
   const [upperL, lowerL, handL] = L ? [L.upper, L.lower, L.hand] : freeArm(p, chest, chestAt, R.grip, z);
   out.armL = chest.clone().invert().multiply(upperL);
   out.foreL = upperL.clone().invert().multiply(lowerL);
   out.handL = lowerL.clone().invert().multiply(handL);
 
+  const wrist = (s, upper, lower) => { const from = armRoot(s, p.wide).applyQuaternion(chest).add(chestAt).add(rest[`fore${s}`].offset.clone().applyQuaternion(upper)); return [from, rest[`hand${s}`].offset.clone().applyQuaternion(lower).add(from)]; };
+  const fores = [wrist('L', upperL, lowerL), wrist('R', R.upper, R.lower)];
+
   legs(p, hips, hipsAt, out);
   out.hips = spin.clone().multiply(hips);
   const held = ({ grip, z: to }) => ({ grip: grip.clone().applyQuaternion(spin), blade: to.clone().applyQuaternion(spin) });
-  return { position: hipsAt.applyQuaternion(spin), rotation: out, ...held(R), palm: hand, left: L && { ...held(L), palm: L.hand } };
+  return { fores, waist: { at: hipsAt.clone(), turn: spine }, position: hipsAt.applyQuaternion(spin), rotation: out, ...held(R), palm: hand, left: L && { ...held(L), palm: L.hand } };
 }
 
 /** 左臂：像鐘擺一樣繞肩膀擺動，手肘只會往前彎 */
@@ -136,9 +148,9 @@ function freeArm(p, chest, chestAt, grip, z) {
   const lowerL = upperL.clone().multiply(turn([-bend, 0, 0]));
   const handL = lowerL.clone().multiply(turn([-0.1, 0, 0.05]));
   if (p.grab[0] > 0.001) {
-    const root = rest.armL.offset.clone().applyQuaternion(chest).add(chestAt);
-    const hilt = grip.clone().addScaledVector(z, -0.105);
-    const G = limb(root, hilt, new THREE.Vector3(0.8, -0.5, 0.1).applyQuaternion(chest), rest.foreL, rest.handL, false);
+    const root = armRoot('L', p.wide).applyQuaternion(chest).add(chestAt);
+    const hilt = grip.clone().addScaledVector(z, -(p.gap?.[0] ?? 0.105));
+    const G = limb(root, hilt, vec(p.elbowL ?? [0.8, -0.5, 0.1]).applyQuaternion(chest), rest.foreL, rest.handL, false);
     const palm = new THREE.Vector3().sub(G.second);
     palm.addScaledVector(z, -palm.dot(z)).normalize();
     const held = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(palm, z), palm, z));

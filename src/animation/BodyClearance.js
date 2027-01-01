@@ -55,7 +55,7 @@ export class BodyClearance {
     // 每條飄動骨鏈：要避開的部位、作為左右軸的骨骼、讓開的方向（1 往後、-1 往前）
     const pick = (names) => names.map((name) => this.byName[name]);
     this.cloth = [
-      ...TAILS.map((names) => ({ names, tip: model.hemTip ?? TAIL_TIP, avoid: pick(LEGS), pivot: 'hips', sign: 1 })),
+      ...TAILS.map((names, i) => ({ names, tip: model.hemTip ?? TAIL_TIP, corner: model.hemSpread && (model.hemTip ?? TAIL_TIP).clone().setX(model.hemSpread * (i ? -1 : 1)), avoid: pick(LEGS), pivot: 'hips', sign: 1 })),
       ...model.flow.filter((f) => f.avoid).map(({ bones: names, avoid }) => ({
         names, avoid: pick(avoid === 'front' ? ['chest', 'pelvis'] : ['chest', 'pelvis', ...LEGS]), pivot: 'chest', sign: avoid === 'front' ? -1 : 1,
         tip: model.bones[names.at(-1)].position.clone(), // 末節沒有子骨骼，沿用上一節的長度
@@ -164,7 +164,7 @@ export class BodyClearance {
   /** 衣襬、披帶與長髮由根部到末端逐節避開身體，一律往指定的方向讓開，不會被腿帶到前面 */
   #clearCloth() {
     const { bones } = this.model;
-    for (const { names, tip, avoid, pivot: anchor, sign } of this.cloth) names.forEach((name, link) => {
+    for (const { names, tip, corner, avoid, pivot: anchor, sign } of this.cloth) names.forEach((name, link) => {
       side.setFromMatrixColumn(bones[anchor].matrixWorld, 0).normalize(); // 側移時骨盆會轉向，必須用骨骼自己的方向
       const bone = bones[name];
       for (let round = 0; round < CLOTH_ROUNDS; round++) {
@@ -173,10 +173,12 @@ export class BodyClearance {
         if (link < names.length - 1) bones[names[link + 1]].getWorldPosition(end);
         else end.copy(tip).applyMatrix4(bone.matrixWorld);
         let angle = 0;
-        for (const w of avoid) {
+        const measure = () => { for (const w of avoid) {
           const depth = w.radius + CLEARANCE.cloth - closestPoints(a, end, w.p, w.q, u, v);
           if (depth > 0.002) angle = Math.max(angle, depth / Math.max(0.07, u.distanceTo(pivot)));
-        }
+        } };
+        measure();
+        if (corner && link === names.length - 1) { end.copy(corner).applyMatrix4(bone.matrixWorld); measure(); } // 寬裙片：外側下角也要避開
         if (angle === 0) break;
         rotate(bone, turn.setFromAxisAngle(side, Math.min(0.5, angle) * sign));
       }

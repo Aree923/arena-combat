@@ -18,8 +18,8 @@ const HAIR_INK = Object.freeze({ scale: 0.0048, min: 0.002, max: 0.0066 });
 const BROW = 13; // _PART：眉毛
 const TOLERANCE = 1e-4; // 公尺
 
-function checkBones(gltf, extra) {
-  const { bones, names } = createSkeleton({ extra });
+function checkBones(gltf, { bones: extra, shoulder }) {
+  const { bones, names } = createSkeleton({ extra, shoulder });
   const found = {};
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => { if (o.isBone) found[o.name] = o; });
@@ -70,7 +70,7 @@ function part(geometry, keep) {
 
 /** glTF → 可重複使用的資料。骨架或網格不符規格時丟出錯誤，由呼叫端改用原本的模型 */
 export function prepareArt(gltf, spec = ALDER_ART) {
-  const names = checkBones(gltf, spec.bones);
+  const names = checkBones(gltf, spec);
   const inkable = ['body', 'face', ...(spec.held ? ['sword'] : [])];
   const mesh = Object.fromEntries([...inkable, 'shadow', ...(spec.veil ? ['veil'] : [])].map((name) => {
     const o = gltf.scene.getObjectByName(name);
@@ -157,7 +157,7 @@ function throughHair(material) {
 
 /** rival：雙方是同一名角色時，對手換成另一組配色。@param {ReturnType<typeof prepareArt>} art 幾何與貼圖由多個角色共用，dispose 只釋放自己的材質與骨架 */
 export function createArtModel({ geometry, shells, textures, spec }, { rival = false } = {}) {
-  const { skeleton, bones, root } = createSkeleton({ extra: spec.bones });
+  const { skeleton, bones, root } = createSkeleton({ extra: spec.bones, shoulder: spec.shoulder });
   const look = { rival: rival && (spec.rival ?? true), vertexColors: false, rimStrength: 0.09 };
   const body = createToonMaterial({ map: textures.body, mask: textures.mask, ...look });
   const head = createToonMaterial({ map: textures.head, zones: true, ...look });
@@ -218,6 +218,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     slashTint: spec.slashTint,
     slashSlim: spec.slashSlim,
     hemTip: spec.hemTip,
+    hemSpread: spec.hemSpread,
     steps: spec.steps && { ...spec.steps, scale: spec.scale },
     createClips(character, speed) {
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);

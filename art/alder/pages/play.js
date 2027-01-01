@@ -21,12 +21,12 @@
     setInterval(() => {
       const g = window.__arena, view = g?.session?.views[0];
       if (!view) return;
-      if (!picked && g.state.current === 'MENU') { picked = true; for (const [k, v] of [['element', 'water'], ['weapon', 'pistol'], ['gender', 'female']]) document.querySelector(`input[name="${k}"][value="${v}"]`)?.click(); return; } // 一打開就是這次要試的角色
+      if (!picked && g.state.current === 'MENU') { picked = true; for (const [k, v] of [['element', 'earth'], ['weapon', 'greatsword'], ['gender', 'male']]) document.querySelector(`input[name="${k}"][value="${v}"]`)?.click(); return; } // 一打開就是這次要試的角色
       b.style.display = /BATTLE/.test(g.state.current) ? 'none' : '';
-      const c = g.session.simulation.player.config, ready = ['alder', 'lise', 'ethan', 'amy'].includes(c.appearance.design);
+      const c = g.session.simulation.player.config, ready = ['alder', 'lise', 'ethan', 'amy', 'dorn'].includes(c.appearance.design);
       const [text, next] = old ? ['目前：原本的模型（點此換成新版）', () => go(false)]
         : view.model.createClips ? ['目前：新模型（點此換回原本）', () => go(true)]
-          : !ready ? [`${c.name}還沒有新模型，請選艾米、伊森、莉絲或阿爾`, null]
+          : !ready ? [`${c.name}還沒有新模型，請選多恩、艾米、伊森、莉絲或阿爾`, null]
             : ['新模型沒有載入成功（點此重試）', () => go(false)];
       if (b.textContent !== text) b.textContent = text;
       act = next;
