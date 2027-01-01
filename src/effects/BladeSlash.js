@@ -24,7 +24,7 @@ export class BladeSlash {
     this.onSlam = onSlam;
     this.path = view.model.bladePath;
     this.geometries = new Map();
-    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) } };
+    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) } };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       transparent: true,
@@ -34,7 +34,7 @@ export class BladeSlash {
       blendSrc: THREE.OneFactor, // 預乘：中心發亮、邊緣仍能壓過淺色地面
       blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec2 vUv; uniform float time; uniform float head; uniform float fade; uniform float thrust; uniform vec3 color; uniform vec3 light;
+      fragmentShader: `varying vec2 vUv; uniform float time; uniform float head; uniform float fade; uniform float thrust; uniform vec3 color; uniform vec3 light; uniform vec3 tint;
         float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
         void main(){
@@ -56,7 +56,7 @@ export class BladeSlash {
               a=1.-smoothstep(thick*.86,thick+.02,w); core=1.-smoothstep(0.,thick*.62,w); }
           }
           a*=smoothstep(gone*1.15-.25,gone*1.15,flow+.12); if(a<.02) discard;
-          vec3 deep=color*vec3(.86,.42,.40); vec3 c=mix(deep,color*1.08,smoothstep(.25,.62,flow+core*.35)); c=mix(c,light,smoothstep(.35,.75,core)); c=mix(c,vec3(1.),smoothstep(.82,1.,core)*.8);
+          vec3 deep=color*tint; vec3 c=mix(deep,color*1.08,smoothstep(.25,.62,flow+core*.35)); c=mix(c,light,smoothstep(.35,.75,core)); c=mix(c,vec3(1.),smoothstep(.82,1.,core)*.8);
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
           float body=a*mix(.72,.96,core); gl_FragColor=vec4(gl_FragColor.rgb*a,body);
@@ -72,9 +72,12 @@ export class BladeSlash {
     scene.add(this.mesh);
   }
 
-  #geometry(def) {
-    if (!this.geometries.has(def.id)) this.geometries.set(def.id, def.swing === SWING.THRUST ? spear(def, this.path) : ribbon(def, this.path));
-    return this.geometries.get(def.id);
+  /** 同一招裡連續兩刀時，每一刀各有自己的路徑 */
+  #geometry(def, round) {
+    const split = sweeps(def);
+    const key = split ? `${def.id}:${round}` : def.id;
+    if (!this.geometries.has(key)) this.geometries.set(key, def.swing === SWING.THRUST ? spear(def, this.path) : ribbon(def, this.path(def.id, round), split ? [def.windup + round * def.multiHit.interval, def.multiHit.interval] : [def.windup, def.active]));
+    return this.geometries.get(key);
   }
 
   update(dt, view) {
@@ -92,11 +95,11 @@ export class BladeSlash {
       const round = def.multiHit ? attack.round : 0;
       if (this.attack !== attack || this.round !== round) {
         Object.assign(this, { attack, round, after: 0 });
-        this.mesh.geometry = this.#geometry(def);
+        this.mesh.geometry = this.#geometry(def, round);
         this.uniforms.thrust.value = thrust ? 1 : 0;
       }
       const since = attack.elapsed - def.windup - (def.multiHit ? round * def.multiHit.interval : 0);
-      const progress = thrust ? since / 0.05 : since / (def.active + LINGER);
+      const progress = thrust ? since / 0.05 : since / ((sweeps(def) ? def.multiHit.interval : def.active) + LINGER);
       this.uniforms.head.value = Math.min(1, progress) * 1.02;
       if (progress >= 1) this.after += dt;
       if (def.swing === SWING.OVERHEAD && since >= def.active * 0.8 && this.#slammed !== attack) {
@@ -129,13 +132,15 @@ const build = (position, uv, index) => {
   return g;
 };
 
+/** 連續多刀的橫斬（多段突刺不算） */
+const sweeps = (def) => Boolean(def.multiHit) && def.swing !== SWING.THRUST;
+
 /** 劍身掃過的帶狀面；外緣的水平距離就是判定距離 */
-function ribbon(def, path) {
-  const at = path(def.id);
+function ribbon(def, at, [from, span]) {
   const [position, uv, index] = [[], [], []];
   const edge = [];
   for (let i = 0; i <= STEPS; i++) {
-    const { grip, blade } = at(def.windup + (i / STEPS) * (def.active + LINGER));
+    const { grip, blade } = at(from + (i / STEPS) * (span + LINGER));
     const flat = Math.hypot(blade.x, blade.z);
     // 由握把沿劍身延伸到水平距離等於 range；劍接近垂直時以劍長為準
     const along = grip.x * blade.x + grip.z * blade.z;

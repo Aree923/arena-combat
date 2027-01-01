@@ -55,7 +55,7 @@ export class BodyClearance {
     // 每條飄動骨鏈：要避開的部位、作為左右軸的骨骼、讓開的方向（1 往後、-1 往前）
     const pick = (names) => names.map((name) => this.byName[name]);
     this.cloth = [
-      ...TAILS.map((names) => ({ names, tip: TAIL_TIP, avoid: pick(LEGS), pivot: 'hips', sign: 1 })),
+      ...TAILS.map((names) => ({ names, tip: model.hemTip ?? TAIL_TIP, avoid: pick(LEGS), pivot: 'hips', sign: 1 })),
       ...model.flow.filter((f) => f.avoid).map(({ bones: names, avoid }) => ({
         names, avoid: pick(avoid === 'front' ? ['chest', 'pelvis'] : ['chest', 'pelvis', ...LEGS]), pivot: 'chest', sign: avoid === 'front' ? -1 : 1,
         tip: model.bones[names.at(-1)].position.clone(), // 末節沒有子骨骼，沿用上一節的長度

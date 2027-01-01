@@ -60,7 +60,7 @@ if (RAMP_CHUNK === THREE.ShaderChunk.gradientmap_pars_fragment || LIGHT_CHUNK ==
 /**
  * 賽璐璐材質：三階硬邊明暗、硬邊受光側亮線、受擊閃白。
  * mask 與 zones 是選用的：沒有給時，著色器文字與原本完全相同（tests/render/toonZones.test.js）。
- * @param {{shading?:'body'|'face', rim?:number, rimStrength?:number, mask?:THREE.Texture, zones?:boolean, rival?:boolean}} [options] 其餘欄位交給 MeshToonMaterial
+ * @param {{shading?:'body'|'face', rim?:number, rimStrength?:number, mask?:THREE.Texture, zones?:boolean, rival?:boolean|string}} [options] 其餘欄位交給 MeshToonMaterial
  * @returns {THREE.MeshToonMaterial & {userData:{flash:{value:number}}}}
  */
 export function createToonMaterial({ shading = 'body', rim = 0xffffff, rimStrength = 0.2, mask = null, zones = false, rival = false, ...params } = {}) {
@@ -116,11 +116,12 @@ export const SHADE = Object.freeze({ cloth: 0, hair: 0.5, skin: 1 });
 /**
  * 材質分區。遮罩貼圖：R 陰影偏移（0.5 不調整、越小越早變暗）、G 發光（維持原色，不吃明暗）、B 金屬（硬邊反光）。
  * rival：同一名角色對打時的對手配色（銀髮、深藍衣、銀色金屬、洋紅發光），由原貼圖換算，不需要第二張貼圖。
+ * rival 也可以是一段 GLSL，由角色提供自己的換色函式 rivalColor。
  * 頂點屬性 shade：皮膚改用臉部明暗；頭髮上畫好的光澤隨光線增減。受擊閃白永遠最後套用，發光處也會閃。
  */
 function addZones(material, mask, zones, rival) {
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => `toon-zones:${mask ? 1 : 0}${zones ? 1 : 0}${rival ? 1 : 0}`; // 與一般材質分開編譯
+  material.customProgramCacheKey = () => `toon-zones:${mask ? 1 : 0}${zones ? 1 : 0}${rival ? (typeof rival === 'string' ? rival.length : 1) : 0}`; // 與一般材質分開編譯
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     const swap = (stage, from, to) => {
@@ -137,7 +138,7 @@ function addZones(material, mask, zones, rival) {
         ${mask ? 'uniform sampler2D toonMask;' : ''}
         ${zones ? 'uniform sampler2D skinRamp; varying float vShade;' : ''}
         float toonShift = 0.0; float toonGlow = 0.0; float toonMetal = 0.0; float toonSkin = 0.0; float toonHair = 0.0; float toonShine = 0.0;
-        ${rival ? RIVAL_COLORS : ''}`);
+        ${rival ? (typeof rival === 'string' ? rival : RIVAL_COLORS) : ''}`);
     swap('fragmentShader', 'dotNL * 0.5 + 0.5, 0.0', 'dotNL * 0.5 + 0.5 + toonShift, 0.0');
     if (zones) swap('fragmentShader', 'textureLod( gradientMap, coord, 0.0 ).rgb', 'mix( textureLod( gradientMap, coord, 0.0 ).rgb, textureLod( skinRamp, coord, 0.0 ).rgb, toonSkin )');
     swap('fragmentShader', '#include <lights_toon_fragment>', `

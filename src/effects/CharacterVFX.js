@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { ARENA } from '../config/gameConfig.js';
-import { createClips } from '../animation/animationClips.js';
+import { CLIP_SPEED, createClips } from '../animation/animationClips.js';
 import { SKILLS } from '../skills/skillDefinitions.js';
 
 const PHANTOMS = 3; // 同時可見的殘影；每個都是完整身體，數量直接影響面數
@@ -104,14 +104,16 @@ export class CharacterVFX {
     copy.traverse((o) => {
       if (!o.isMesh) return;
       if (o.material.side === THREE.BackSide) drop.push(o); // 描邊不需要出現在殘影上
-      else Object.assign(o, { material, castShadow: false, frustumCulled: false });
+      else if (view.model.ghost && o.name !== 'shadow') drop.push(o); // 正式模型：分身只用簡化網格，面數才不會超過預算
+      else Object.assign(o, { material, castShadow: false, frustumCulled: false }, view.model.ghost ? { geometry: view.model.ghost } : {});
     });
     drop.forEach((o) => o.removeFromParent());
     copy.visible = false;
     this.scene.add(copy);
     const mixer = new THREE.AnimationMixer(copy);
     const { attacks } = view.character.weapon;
-    const actions = createClips(attacks, view.character.dodge).slice(-attacks.length).map((clip) => mixer.clipAction(clip));
+    const own = new Map(view.model.createClips?.(view.character, CLIP_SPEED).map((clip) => [clip.name, clip]));
+    const actions = createClips(attacks, view.character.dodge).slice(-attacks.length).map((clip) => mixer.clipAction(own.get(clip.name) ?? clip));
     return { owner: view.character, copy, material, mixer, actions, attacks, strike: null, fade: 0, weapons };
   }
 

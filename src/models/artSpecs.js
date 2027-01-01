@@ -1,0 +1,33 @@
+import * as THREE from 'three';
+import { createAlderClips, createBladePath } from '../animation/alderClips.js';
+import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
+import { LISE } from './designs/lise.js';
+import { flameLooseness } from './looseParts.js';
+
+/**
+ * 每名正式角色不同的地方。共用的載入、描邊、陰影與材質在 artModel.js。
+ * bones：專屬的飄動骨；scale：顯示倍率，讓身高與原本的模型相同，只影響畫面
+ * held：武器是獨立網格，掛在右手；false 表示武器已經綁在手骨上，和身體一起畫
+ * ink：描邊顏色；hair 有值時頭髮改用自己的細線。brow：眉毛淡淡透出瀏海
+ * hemTip：後裙最長那片的末端，相對於最後一節飄動骨；比預設長時要寫，才不會穿進腿
+ * loose：身體上會隨慣性飄動的部位；rival：同一名角色對打時對手的換色（GLSL），沒有時用共用的
+ */
+export const ALDER_ART = Object.freeze({
+  bones: [], flow: [], scale: 1.09, held: true, veil: false, brow: false,
+  ink: Object.freeze({ body: 0x2c1218 }), loose: flameLooseness, slashTint: null,
+  createClips: createAlderClips, createBladePath,
+});
+
+/** 綠換成紫：皮膚、金色與白色的紅都不低於綠，不會被換到 */
+const VIOLET = `
+        vec3 rivalColor( vec3 c ) {
+          float green = smoothstep( 0.02, 0.22, ( c.g - c.r ) / max( c.g, 0.004 ) );
+          return mix( c, vec3( mix( c.r, c.g, 0.62 ), c.r * 0.9 + c.g * 0.06, max( c.g, c.b ) * 1.08 ), green );
+        }`;
+export const LISE_ART = Object.freeze({
+  bones: LISE.bones, flow: LISE.flow, scale: 1.03, held: false, veil: true, brow: true,
+  ink: Object.freeze({ body: 0x17332f, face: 0x7a3a30, hair: 0x2f7772 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.05), rival: VIOLET, slashTint: [0.3, 0.72, 0.78],
+  createClips: createLiseClips, createBladePath: createLiseBlades,
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART });

@@ -1,15 +1,18 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
-import { ART_SCALE, createArtModel, prepareArt } from '../../src/models/artModel.js';
+import { ART_SPECS } from '../../src/models/artSpecs.js';
+import { createArtModel, prepareArt } from '../../src/models/artModel.js';
 import { artModelFor, setArtProvider } from '../../src/models/artRegistry.js';
 import { createCharacterModel } from '../../src/models/characterModel.js';
 import { BONE_NAMES } from '../../src/models/skeleton.js';
 
-const file = readFileSync(new URL('../../public/models/alder.glb', import.meta.url));
-const length = file.readUInt32LE(12);
+const files = Object.fromEntries(Object.keys(ART_SPECS).map((name) => [name, readFileSync(new URL(`../../public/models/${name}.glb`, import.meta.url))]));
+let file;
+let length;
+const use = (name) => { file = files[name]; length = file.readUInt32LE(12); };
 const json = () => JSON.parse(file.subarray(20, 20 + length).toString());
 /** 測試環境不能解碼圖片，只拿掉貼圖，其餘照原檔讀取 */
 async function read(change = () => {}) {
@@ -25,14 +28,21 @@ async function read(change = () => {}) {
   head.writeUInt32LE(body.length, 12);
   const all = Buffer.concat([head, body, rest]);
   const gltf = await new GLTFLoader().parseAsync(all.buffer.slice(all.byteOffset, all.byteOffset + all.length), '');
-  for (const name of ['body', 'face', 'sword']) { const { material } = gltf.scene.getObjectByName(name); material.map = new THREE.Texture(); material.metalnessMap = new THREE.Texture(); }
+  for (const name of ['body', 'face', 'sword', 'veil']) { const { material } = gltf.scene.getObjectByName(name) ?? {}; if (!material) continue; material.map = new THREE.Texture(); material.metalnessMap = new THREE.Texture(); }
   return gltf;
 }
-const alder = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' }).appearance;
 const tris = (g) => g.index.count / 3;
 afterEach(() => setArtProvider(null));
 
-describe('正式角色模型：焰心・阿爾', () => {
+describe.each([
+  ['焰心・阿爾', 'alder', { element: 'fire', weapon: 'sword', gender: 'male' }, 1200],
+  ['幻風・莉絲', 'lise', { element: 'wind', weapon: 'daggers', gender: 'female' }, 1400],
+])('正式角色模型：%s', (_, name, pick, weaponLimit) => {
+  const spec = ART_SPECS[name];
+  const { appearance } = createCharacterConfig(pick);
+  const ART_SCALE = spec.scale;
+  beforeEach(() => use(name));
+
   it('檔案是標準 glTF 2.0：不壓縮、不含動畫、圖片內嵌 PNG，3 MB 以內', () => {
     const data = json();
     expect(data.asset.version).toBe('2.0');
@@ -43,29 +53,31 @@ describe('正式角色模型：焰心・阿爾', () => {
   });
 
   it('骨架與遊戲一致，面數在上限內，每點最多四根骨骼且總和為一', async () => {
-    const { geometry } = prepareArt(await read());
-    expect(tris(geometry.body) + tris(geometry.face)).toBeLessThanOrEqual(24000);
-    expect(tris(geometry.sword)).toBeLessThanOrEqual(1200);
+    const { geometry } = prepareArt(await read(), spec);
+    // 武器綁在手上的角色，身體網格已經包含武器
+    const held = spec.held ? tris(geometry.sword) : 0;
+    expect(held).toBeLessThanOrEqual(weaponLimit);
+    expect(tris(geometry.body) + tris(geometry.face)).toBeLessThanOrEqual(24000 + (spec.held ? 0 : weaponLimit));
     expect(tris(geometry.shadow)).toBeLessThanOrEqual(6100);
     for (const g of [geometry.body, geometry.face, geometry.shadow]) {
       const w = g.getAttribute('skinWeight'), b = g.getAttribute('skinIndex');
       let worst = 0;
       for (let i = 0; i < w.count; i++) worst = Math.max(worst, Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1));
       expect(worst).toBeLessThan(0.005);
-      expect(Math.max(...b.array)).toBeLessThan(BONE_NAMES.length);
+      expect(Math.max(...b.array)).toBeLessThan(BONE_NAMES.length + spec.bones.length);
     }
   });
 
   it('骨骼位置或名稱不符時拒絕使用', async () => {
     const move = (d) => { d.nodes.find((n) => n.name === 'foreL').translation[1] += 0.01; };
     const rename = (d) => { d.nodes.find((n) => n.name === 'handR').name = 'wristR'; };
-    await expect(read(move).then(prepareArt)).rejects.toThrow('骨骼位置不符：foreL');
-    await expect(read(rename).then(prepareArt)).rejects.toThrow('缺少骨骼：handR');
+    await expect(read(move).then((g) => prepareArt(g, spec))).rejects.toThrow('骨骼位置不符：foreL');
+    await expect(read(rename).then((g) => prepareArt(g, spec))).rejects.toThrow('缺少骨骼：handR');
   });
 
   it('回傳介面與原本的模型相同，繪製次數不超過 9', async () => {
-    const model = createArtModel(prepareArt(await read()));
-    const old = createCharacterModel(alder, 'sword');
+    const model = createArtModel(prepareArt(await read(), spec));
+    const old = createCharacterModel(appearance, pick.weapon);
     for (const key of Object.keys(old)) expect(model).toHaveProperty(key);
     expect(Object.keys(model.bones)).toEqual(expect.arrayContaining(BONE_NAMES));
     expect(model.group.scale.x).toBe(ART_SCALE);
@@ -77,8 +89,8 @@ describe('正式角色模型：焰心・阿爾', () => {
   });
 
   it('沒有啟用時，一律使用原本的模型', () => {
-    expect(artModelFor(alder)).toBeNull();
-    const model = createCharacterModel(alder, 'sword');
+    expect(artModelFor(appearance)).toBeNull();
+    const model = createCharacterModel(appearance, pick.weapon);
     expect(model.group.scale.x).not.toBe(ART_SCALE);
     model.dispose();
   });

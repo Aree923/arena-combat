@@ -11,7 +11,7 @@ PAGES = {
     'fps': ('雲上試煉 流暢度量測', ['load-model.js', 'measure.js'], '雲上試煉的私人量測頁：按一下就自動比較原本與新版畫面在這台電腦上的每秒幀數，大約三分鐘，最後顯示平均與最慢 1% 的結果表。'),
 }
 out = Path(sys.argv[1])
-text = base64.b64encode((DIST / 'models/alder.glb').read_bytes()).decode()
+MODELS = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted((DIST / 'models').glob('*.glb'))}
 for name, (title, scripts, about) in PAGES.items():
     root = out / name
     shutil.rmtree(root, ignore_errors=True)
@@ -19,7 +19,8 @@ for name, (title, scripts, about) in PAGES.items():
     shutil.copytree(DIST / 'assets', root / 'assets')
     for icon in ('icon-192.png', 'apple-touch-icon.png'):
         shutil.copy(DIST / icon, root / icon)
-    (root / 'models/alder.json').write_text(json.dumps([{'data': text[i:i + 60000]} for i in range(0, len(text), 60000)]))
+    for model, text in MODELS.items():
+        (root / f'models/{model}.json').write_text(json.dumps([{'data': text[i:i + 60000]} for i in range(0, len(text), 60000)]))
     html = (DIST / 'index.html').read_text()
     html = re.sub(r'<title>.*?</title>', f'<title>{title}</title>\n    <meta name="claude:search" content="{about}">', html)
     html = re.sub(r'\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>', '', html)

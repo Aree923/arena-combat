@@ -11,7 +11,7 @@ for (const [label, query] of [['原本', '&art=old'], ['新版', '']].filter(([l
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', (e) => console.log('Error', e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_|502|500/.test(m.text()) && console.log(m.text().slice(0, 400)));
   await p.goto(`http://127.0.0.1:5203/?debug${query}`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 60000 }); await p.waitForTimeout(800);
   result[label] = await p.evaluate((seconds) => {
-    const g = window.__arena, { renderer } = g.scene, me = { element: 'fire', weapon: 'sword', gender: 'male' }; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false;
+    const g = window.__arena, { renderer } = g.scene, me = window.__me; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false;
     let seed = 11; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     if (g.state.is('MENU')) g.state.change('CHARACTER_SELECT');
     const begin = () => { if (g.state.is('BATTLE')) g.state.change('PAUSED'); g.choice = { ...me }; g.rival = { ...me }; g.startBattle(); const s = g.session.simulation; for (const c of s.characters) c.hp = c.stats.maxHp = 1e8; return s; };

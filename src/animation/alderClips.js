@@ -1,6 +1,7 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { COIL, RAD, READY, STAB, TAU, chop, foot, pose } from './alderPoses.js';
 import { reactionKeys, skillKeys } from './alderActs.js';
+import { stride } from './gait.js';
 import { ARM, bakeReach, choreograph, solve } from './reachRig.js';
 
 export { READY };
@@ -126,32 +127,14 @@ function idle(t) {
   });
 }
 
-/**
- * 步態：腳著地時以地面的速度往後退，因此不會滑步；離地時收腿、往前送。
- * @param {{duty:number, reach:number, lift:number, bounce:number, lean:number, drop:number, twist:number, arms:number, carry:number}} g duty 為著地時間的比例；reach 為前腳落點
- */
+/** 持劍跑步與走路；腳的軌跡見 gait.js */
 function gait(phase, speed, period, g) {
-  const travel = speed * period * g.duty;
-  const step = (offset) => {
-    const p = (((phase + offset) % 1) + 1) % 1;
-    if (p < g.duty) {
-      const u = p / g.duty;
-      return { z: g.reach - travel * u, heel: Math.max(0, u - 0.45) ** 1.3 * g.roll, lift: 0, toe: Math.max(0, 0.18 - u) * g.strike };
-    }
-    const u = (p - g.duty) / (1 - g.duty);
-    const s = u * u * (3 - 2 * u);
-    return { z: g.reach - travel + travel * s - Math.sin(u * Math.PI) * g.kick * (1 - u), heel: g.roll * 0.46 * (1 - u) ** 1.5 + Math.sin(u * Math.PI) * g.fold, lift: Math.sin(Math.min(1, u * 1.12) * Math.PI) * g.lift * (1.15 - 0.45 * u), toe: Math.max(0, u - 0.75) * g.strike * 0.7 };
-  };
-  const L = step(0);
-  const R = step(0.5);
-  const s = Math.cos((phase - g.duty * 0.4) * TAU); // 左腳在前時為正
-  const up = Math.cos((phase - g.duty * 0.5) * 2 * TAU); // 著地中點最低
-  const f = ({ z, heel, lift, toe }, side) => foot(side * g.width, z, -side * 0.02, heel - toe, lift);
+  const { s, up, footL, footR } = stride(phase, speed, period, g);
   return pose(READY, {
     at: [Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2) * -0.012, g.drop - up * g.bounce, 0], hips: [g.lean, -s * g.twist, s * 0.03], spine: [g.lean * 0.35, s * g.twist * 0.8, 0], chest: [g.lean * 0.2, s * g.twist * 1.3 - g.carry * 0.16, 0], look: [0.02, 0],
     hand: [-0.13 - g.carry * 0.03, -0.35 + up * 0.012, 0.12 - g.carry * 0.3 + s * g.arms * 0.1], blade: [-0.44 - g.carry * 0.3, -0.38 - g.carry * 0.06 + up * 0.03, 0.8 - g.carry * 0.95 - s * 0.06], edge: [0, 1, 0.3], elbow: [-0.6, 0.3, -0.8],
     left: [0.12 * g.arms - s * g.arms * 0.8, 0.2, 0.2 + Math.max(0, -s) * 0.25 * g.arms, 0.5 + g.arms * (0.85 - s * 0.2)],
-    footL: f(L, 1), footR: f(R, -1),
+    footL, footR,
   });
 }
 const RUN = { duty: 0.235, reach: 0.27, roll: 2.1, strike: 1.2, kick: 0.34, fold: 0.75, lift: 0.27, bounce: 0.028, lean: 0.27, drop: -0.09, twist: 0.2, arms: 1, carry: 1, width: 0.075 };

@@ -9,17 +9,18 @@ import { createArtModel, loadArt } from '../../src/models/artModel.js';
 import { createCharacterModel } from '../../src/models/characterModel.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 
-export const config = createCharacterConfig({ element: 'fire', weapon: 'sword', gender: 'male' });
-const art = await loadArt('alder', '/art_preview/');
+const WHO = new URLSearchParams(location.search).get('who') || 'fire_sword_male', [element, weapon, gender] = WHO.split('_'); // who=角色編號
+export const config = createCharacterConfig({ element, weapon, gender });
+const art = await loadArt(config.appearance.design, '/art_preview/');
 const HITS = ['flinch', 'light', 'heavy', 'knockback'];
 
 /** 一個只有外觀的角色：可以直接指定動作與時間 */
 export class Puppet {
   constructor(kind) {
     this.character = new Character({ id: kind, config, spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
-    this.model = kind === 'new' ? createArtModel(art) : createCharacterModel(config.appearance, 'sword');
+    this.model = kind === 'new' ? createArtModel(art) : createCharacterModel(config.appearance, weapon);
     this.animation = new AnimationController(this.model, this.character);
-    this.clearance = new BodyClearance(this.model, 'sword');
+    this.clearance = new BodyClearance(this.model, weapon);
     this.clips = Object.keys(this.animation.actions);
   }
   length(clip) { return (this.animation.actions[clip] ?? this.animation.actions.dodge).getClip().duration; }
