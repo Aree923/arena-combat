@@ -32,7 +32,7 @@ for (const [name, near, frames, mine, foes = () => ({}), opt = {}] of LIST) {
   const script = (fn) => Array.from({ length: frames + 1 }, (_, f) => fn(f)); // 每一幀的操作先排好
   await p.evaluate(({ me, dist, A, B, opt }) => {
     let q = 11; Math.random = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
-    const g = window.__arena; if (g.state.is('BATTLE')) g.state.change('PAUSED'); if (g.state.is('PAUSED')) g.state.change('MENU'); g.state.change('CHARACTER_SELECT'); g.choice = me; g.rival = { element: 'wind', weapon: 'sword', gender: 'female' }; g.startBattle();
+    const g = window.__arena; if (g.state.is('BATTLE')) g.state.change('PAUSED'); if (g.state.is('PAUSED')) g.state.change('MENU'); g.state.change('CHARACTER_SELECT'); g.choice = me; g.rival = { element: 'wind', weapon: 'sword', gender: 'female' }; g.startBattle(); g.countdown?.finish();
     const sim = g.session.simulation, { player, enemy } = sim; sim.controllers.length = 0; for (const c of [player, enemy]) { c.skills.gainEnergy(100); c.hp = c.stats.maxHp = 1e6; } if (opt.last) player.hp = 1; if (opt.daze) player.poise = 0.5;
     player.position.z = -dist / 2; enemy.position.z = dist / 2; for (const c of [player, enemy]) { sim.physics.syncCharacter(c.id, c.position); c.previousPosition = { ...c.position }; } player.yaw = player.previousYaw = 0; enemy.yaw = enemy.previousYaw = Math.PI;
     const base = { moveX: 0, moveZ: 0, attack: false, heavy: false, heavyHold: false, dodge: false, skill1: false, skill2: false, ultimate: false };

@@ -5,7 +5,7 @@ import { simulationHash } from './server/simHash.js';
 
 const GAME = `127.0.0.1:${process.env.GAME_PORT ?? 8787}`;
 // 模型的內容指紋：放在網址後面，玩家只下載一次，換了模型才會重新下載
-const artVersion = ['alder', 'lise', 'ethan'].reduce((h, name) => h.update(readFileSync(new URL(`./public/models/${name}.glb`, import.meta.url))), createHash('sha256')).digest('hex').slice(0, 10);
+const artVersion = ['alder', 'lise', 'ethan', 'amy'].reduce((h, name) => h.update(readFileSync(new URL(`./public/models/${name}.glb`, import.meta.url))), createHash('sha256')).digest('hex').slice(0, 10);
 const proxy = { '/api': `http://${GAME}`, '/ws': { target: `ws://${GAME}`, ws: true } };
 
 export default defineConfig({

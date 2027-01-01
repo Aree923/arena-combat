@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { AMY_STEPS, createAmyClips } from '../animation/amyClips.js';
 import { createAlderClips, createBladePath } from '../animation/alderClips.js';
 import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
-import { featherArrow } from '../effects/projectileShapes.js';
+import { BowShot } from '../effects/BowShot.js';
+import { GunShot } from '../effects/GunShot.js';
+import { featherArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
+import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LISE } from './designs/lise.js';
 import { flameLooseness } from './looseParts.js';
@@ -15,7 +19,7 @@ import { flameLooseness } from './looseParts.js';
  * ink：描邊顏色；hair 有值時頭髮改用自己的細線。brow：眉毛淡淡透出瀏海
  * hemTip：後裙最長那片的末端，相對於最後一節飄動骨；比預設長時要寫，才不會穿進腿
  * loose：身體上會隨慣性飄動的部位；rival：同一名角色對打時對手的換色（GLSL），沒有時用共用的
- * shot：弓手專用，飛出去的箭的外形與離弦時的高度（公尺）；只影響畫面，判定不變
+ * shot：弓手與槍手專用。Effect 為出手的光效；style 的彈體換成 shape；height 為離手時的高度（公尺）。只影響畫面，判定不變
  * steps：能邊移動邊出手的角色，出手時雙腳的步伐（見 Footwork.js）；沒有時整個身體照攻擊動作
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
@@ -41,8 +45,22 @@ export const LISE_ART = Object.freeze({
 export const ETHAN_ART = Object.freeze({
   bones: [...ETHAN.bones, ...BOW_BONES], flow: ETHAN.flow, scale: 1.05, held: false, veil: false, brow: true,
   ink: Object.freeze({ body: 0x17152c, hair: 0x2c2568 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.29, -0.05), slashTint: null, slashSlim: [1, 1],
-  shot: Object.freeze({ shape: featherArrow, height: 1.45 }),
+  shot: Object.freeze({ Effect: BowShot, style: 'arrow', shape: featherArrow, height: 1.45 }),
   steps: ETHAN_STEPS, createClips: createEthanClips, createBladePath: () => () => undefined,
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART });
+/** 藍換成珊瑚粉：白色、皮膚與金色的藍都不比紅多，不會被換到 */
+const CORAL = `
+        vec3 rivalColor( vec3 c ) {
+          float blue = smoothstep( 0.03, 0.3, ( c.b - c.r ) / max( c.b, 0.004 ) );
+          return mix( c, vec3( c.b * 1.02, mix( c.r, c.g, 0.42 ), mix( c.r, c.g, 0.7 ) ), blue );
+        }`;
+/** 手槍綁在右手骨，和身體一起畫；雨披是半透明布料 */
+export const AMY_ART = Object.freeze({
+  bones: AMY.bones, flow: AMY.flow, scale: 1.03, held: false, veil: true, brow: true,
+  ink: Object.freeze({ body: 0x22335c, face: 0x7a3a30, hair: 0x3f74ad }), loose: () => 0, rival: CORAL, slashTint: null, slashSlim: [1, 1],
+  shot: Object.freeze({ Effect: GunShot, style: 'bullet', shape: rainDrop, height: 1.36 }),
+  steps: AMY_STEPS, createClips: createAmyClips, createBladePath: () => () => undefined,
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART });

@@ -3,11 +3,11 @@ import { expect } from '@playwright/test';
 /** 測試只「讀取」遊戲狀態；所有操作都經由真實鍵盤與滑鼠事件。 */
 export const read = (page) =>
   page.evaluate(() => {
-    const { state, session, scene, input } = window.__arena;
+    const { state, session, scene, input, countdown } = window.__arena;
     const { player, enemy, elapsed, report } = session.simulation;
     const pick = (c) => ({ hp: c.hp, maxHp: c.stats.maxHp, state: c.state.current, ...c.position });
     return {
-      flow: state.current, elapsed, report, player: pick(player), enemy: pick(enemy),
+      flow: countdown.active && state.is('BATTLE') ? 'COUNTDOWN' : state.current, elapsed, report, player: pick(player), enemy: pick(enemy),
       ai: session.ai?.state, locked: !!session.lockOn.target, pointerLocked: input.isLocked,
       distance: Math.hypot(player.position.x - enemy.position.x, player.position.z - enemy.position.z),
       memory: { ...scene.renderer.info.memory }, sceneChildren: scene.scene.children.length,
@@ -45,7 +45,11 @@ export function watchPage(test) {
   test.afterEach(() => expect(problems).toEqual([]));
 }
 
-export const start = (page) => page.getByRole('button', { name: '開始對戰' }).click();
+/** 按下開始並等 3、2、1 數完，角色可以行動 */
+export const start = async (page) => {
+  await page.getByRole('button', { name: '開始對戰' }).click();
+  await expect.poll(async () => (await read(page)).flow, { timeout: 60_000, intervals: [60] }).toBe('BATTLE');
+};
 
 /**
  * 點按滑鼠：按下與放開一起送出，不等中間的回應。

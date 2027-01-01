@@ -47,9 +47,9 @@ async function open(browser, kind, name, server = SERVER, limit = 40_000) {
 const press = (page, name) => { const b = page.getByRole('button', { name, exact: true }); return page.phone ? b.tap() : b.click(); };
 const view = (page) => page.evaluate(() => {
   if (!window.__arena?.session) return { flow: null, tick: 0 }; // 剛重新整理，遊戲還沒建立完成
-  const { state, session, online } = window.__arena;
+  const { state, session, online, countdown } = window.__arena;
   const pick = (c) => ({ name: c.config.name, hp: c.hp, max: c.stats.maxHp, x: c.position.x, z: c.position.z, facing: c.facing, state: c.state.current, energy: c.skills.energy, alive: c.isAlive });
-  return { flow: state.current, tick: online.playback?.tick ?? 0, corrections: online.playback?.corrections ?? 0, left: pick(session.simulation.player), right: pick(session.simulation.enemy), mine: pick(session.local) };
+  return { flow: countdown.active && state.is('BATTLE') ? 'COUNTDOWN' : state.current, tick: online.playback?.tick ?? 0, corrections: online.playback?.corrections ?? 0, left: pick(session.simulation.player), right: pick(session.simulation.enemy), mine: pick(session.local) };
 });
 const flow = (page, wanted, timeout = 60_000) => expect.poll(async () => (await view(page)).flow, { timeout }).toBe(wanted);
 
@@ -207,6 +207,7 @@ test('手機對手機：雙方同時移動與攻擊，雙方同步', async ({ br
   const [a, b] = [await open(browser, PHONE, '手機甲'), await open(browser, PHONE, '手機乙')];
   await privateRoom(a, b);
   await fight(a, b, ['water_sword_female', 'physical_axe_male']);
+  for (const p of [a, b]) expect(await p.evaluate(() => window.__arena.scene.arena.home.visible)).toBe(false); // 真人對戰用天穹鬥技場
   await Promise.all([record(a), record(b)]);
   await Promise.all([huntTouch(a), huntTouch(b)]);
   await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).flow).toMatch(/VICTORY|DEFEAT|DRAW/)));

@@ -1,23 +1,29 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AnimationController } from '../../src/animation/AnimationController.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { COMBAT_STATE as C } from '../../src/combat/CombatState.js';
 import { Character } from '../../src/entities/Character.js';
-import { ETHAN_ART } from '../../src/models/artSpecs.js';
+import { AMY_ART, ETHAN_ART } from '../../src/models/artSpecs.js';
 import { createSkeleton } from '../../src/models/skeleton.js';
 
 const DT = 1 / 60;
 const at = (bone) => bone.getWorldPosition(new THREE.Vector3());
 const turned = (bone) => bone.getWorldQuaternion(new THREE.Quaternion());
 
-/** 只有骨架的伊森，用真正的動畫控制器播放 */
+const SHOOTERS = [
+  ['雷羽・伊森', ETHAN_ART, { element: 'thunder', weapon: 'bow', gender: 'male' }],
+  ['雨星・艾米', AMY_ART, { element: 'water', weapon: 'pistol', gender: 'female' }],
+];
+let ART, pick; // 目前測的角色
+
+/** 只有骨架的角色，用真正的動畫控制器播放 */
 function actor({ steps = true } = {}) {
-  const character = new Character({ id: 'a', config: createCharacterConfig({ element: 'thunder', weapon: 'bow', gender: 'male' }), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
-  const { bones, root } = createSkeleton({ extra: ETHAN_ART.bones });
+  const character = new Character({ id: 'a', config: createCharacterConfig(pick), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
+  const { bones, root } = createSkeleton({ extra: ART.bones });
   const group = new THREE.Group().add(root);
-  group.scale.setScalar(ETHAN_ART.scale);
-  const model = { group, bones, flow: [], steps: steps && { ...ETHAN_ART.steps, scale: ETHAN_ART.scale }, createClips: (c, speed) => ETHAN_ART.createClips(c, { ...speed, scale: ETHAN_ART.scale }) };
+  group.scale.setScalar(ART.scale);
+  const model = { group, bones, flow: [], steps: steps && { ...ART.steps, scale: ART.scale }, createClips: (c, speed) => ART.createClips(c, { ...speed, scale: ART.scale }) };
   const animation = new AnimationController(model, character);
   const state = { current: C.IDLE, time: 0, is: (...s) => s.includes(state.current) };
   Object.defineProperty(character, 'state', { value: state });
@@ -36,7 +42,9 @@ function actor({ steps = true } = {}) {
 }
 const ways = [0, 45, 90, 135, 180, -135, -90, -45].map((d) => [d, THREE.MathUtils.degToRad(d)]);
 
-describe('邊移動邊射箭', () => {
+describe.each(SHOOTERS)('邊移動邊射擊：%s', (_who, art, choice) => {
+  beforeEach(() => { [ART, pick] = [art, choice]; });
+
   it.each(ways)('往 %i 度走：雙腳輪流踏步，著地的腳幾乎不滑', (_, way) => {
     const { character, bones, shoot } = actor();
     const def = character.weapon.attacks[0];

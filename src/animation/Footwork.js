@@ -26,7 +26,7 @@ export class Footwork {
   #chest = new THREE.Quaternion();
   #at = new THREE.Vector3();
 
-  /** @param {{gait:object, period:number, speed:number, side:number, scale:number}} steps speed：播放速率 1 時的移動速度（公尺／秒）；side：瞄準時胸口的朝向，決定往哪些方向要倒退走；scale：模型的顯示倍率 */
+  /** @param {{gait:object, period:number, speed:number, side:number, scale:number}} steps speed：播放速率 1 時的移動速度（公尺／秒）；side：瞄準時胸口的朝向，決定往哪些方向要倒退走；twist、spread：可改寫檔案開頭的 TWIST、SPREAD；scale：模型的顯示倍率 */
   constructor(bones, { scale, ...steps }) {
     this.#bones = bones;
     this.#steps = { ...steps, ground: steps.speed / scale };
@@ -53,7 +53,7 @@ export class Footwork {
     this.#weight += ((moving ? 1 : 0) - this.#weight) * damp(moving ? 18 : 12, dt);
     if (this.#weight < 0.01) { this.rest(); return; }
     const { hips, spine, chest } = this.#bones;
-    const { gait, period } = this.#steps;
+    const { gait, period, twist = TWIST } = this.#steps;
     const facing = yawOfTurn(hips.quaternion);
 
     // 臀部轉向步伐的方向，但不能離胸口太遠；胸口的方向不變
@@ -64,7 +64,7 @@ export class Footwork {
     this.#axis ??= side;
     const front = side + wrapAngle(yawOfTurn(this.#chest) - side) * 0.5; // 收招時胸口會轉回正面，臀部只跟一半，腳步才不會跟著扭
     this.#phase += (dt * (speed / this.#steps.speed) * (this.#back ? -1 : 1)) / period;
-    const yaw = front + clamp(wrapAngle(this.#axis - front), -TWIST, TWIST);
+    const yaw = front + clamp(wrapAngle(this.#axis - front), -twist, twist);
     const turn = wrapAngle(yaw - facing) * this.#weight;
     this.#hips.setFromAxisAngle(UP, turn).multiply(hips.quaternion);
     this.#spine.premultiply(this.#q.setFromAxisAngle(UP, turn * 0.45));
@@ -93,8 +93,9 @@ export class Footwork {
   /** 把往前走的腳步轉到移動方向；腳尖介於臀部與移動方向之間 */
   #place([x, z, out, heel, lift], yaw, side) {
     const [s, c] = [Math.sin(this.#axis), Math.cos(this.#axis)];
+    const { spread = SPREAD } = this.#steps;
     const gap = wrapAngle(this.#axis - yaw);
-    const wide = side * (0.02 + SPREAD * Math.abs(Math.sin(gap)));
+    const wide = side * (0.02 + spread * Math.abs(Math.sin(gap)));
     return [x * c + z * s + wide * Math.cos(yaw), -x * s + z * c - wide * Math.sin(yaw), yaw + gap * 0.5 + out, heel, lift];
   }
 }

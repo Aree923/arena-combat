@@ -23,8 +23,9 @@ def body(A, ao, sh, cave, vex):
     for k in np.unique(A.key[A.ok]): q = A.key == k; a, b = A.size[k][:2]; nu[q] = (L[q][:, 0]-a[0])/max(b[0]-a[0], 1e-6); nv[q] = (L[q][:, 1]-a[1])/max(b[1]-a[1], 1e-6)
     c = np.where(A.m_('內襯')[..., None], hexc(0x36508a), c); occ = smooth(.10, .55, ao); hard = smooth(.24, .30, ao)*.55+smooth(.42, .48, ao)*.45; up = np.clip(N[..., 1:2], -1, 1)
     # 遮蔽色：白布偏淡紫藍，深藍更沉，天藍偏靛
-    c = tone(c, white*(.55*occ+.45*hard), V(.72, .79, .95)); c = tone(c, navy*(.55*occ+.45*hard), V(.56, .56, .74)); c = tone(c, sky*(.5*occ+.5*hard), V(.56, .66, .88)); c = tone(c, veil*occ*.3, V(.78, .86, .97)); c = np.where(navy[..., None], c*(1+.12*up), c); c = tone(c, white*smooth(.2, -.6, N[..., 1])*.28, V(.82, .88, .98))
-    s_ = ndi.gaussian_filter(sh, 1.5); c = np.where(skin[..., None], hexc(0xffe4d6), c); c = tone(c, skin*(.60*occ+.30*smooth(.4, .6, s_)), V(.96, .78, .76)); c = tone(c, skin*smooth(.70, .655, y)*.35, V(1, .87, .84)); c = over(c, skin*smooth(.55, .95, N[..., 2])*.30, V(1, .95, .92))
+    calm = np.where(A.is_('裙_外層'), .25, 1)  # 垂下的手臂不在裙子上留下一塊塊的陰影
+    c = tone(c, white*calm*(.55*occ+.45*hard), V(.72, .79, .95)); c = tone(c, navy*(.55*occ+.45*hard), V(.56, .56, .74)); c = tone(c, sky*(.5*occ+.5*hard), V(.56, .66, .88)); c = tone(c, veil*occ*.3, V(.78, .86, .97)); c = np.where(navy[..., None], c*(1+.12*up), c); c = tone(c, white*smooth(.2, -.6, N[..., 1])*.28, V(.82, .88, .98))
+    s_ = ndi.gaussian_filter(sh, 1.5); c = np.where(skin[..., None], hexc(0xffe4d6), c); c = tone(c, skin*(.45*occ+.06*smooth(.4, .6, s_)), V(.96, .78, .76)); c = tone(c, skin*smooth(.70, .655, y)*.35, V(1, .87, .84)); c = over(c, skin*smooth(.55, .95, N[..., 2])*.30, V(1, .95, .92))
     LINE, LT = V(.62, .72, .92), hexc(0x8fc4f6)
     # 外衣：公主線、肩線與沿前片的細線；前片是斜雨絲
     q = A.is_('外衣'); aa = np.arctan2(np.abs(z), x); seam = q*lines((aa-(.62+.16*smooth(1.28, 1.05, y)))*.10, .0014)+q*lines(z, .0013)*(y < 1.25)+(q & (z < 0))*lines(x, .0013); c = tone(c, seam, LINE); e = np.interp(y, [1.0, 1.08, 1.16, 1.24, 1.30, 1.34], [.030, .028, .040, .052, .046, .034]); c = over(c, q*(z > 0)*lines(x-e-.0095, .0016)*.9, LT)
