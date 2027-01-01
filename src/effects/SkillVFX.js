@@ -79,7 +79,7 @@ export class SkillVFX {
     this.round = new THREE.IcosahedronGeometry(1, 3);
     const owners = Object.keys(ELEMENT_STYLES).filter((e) => views.some((v) => v.character.config.element === e));
     this.shapes = Object.fromEntries(owners.map((e) => [e, { orb: orbShape(e), shot: shotShape(e) }]));
-    this.own = new Map(views.filter((v) => v.model.shot).map((v) => [v.character, { shape: v.model.shot.shape(), height: v.model.shot.height }])); // 正式模型自己的箭
+    this.own = new Map(views.filter((v) => v.model.shot).map((v) => [v.character, { ...v.model.shot, shape: v.model.shot.shape() }])); // 正式模型自己的箭與子彈
     const disc = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.telegraphs = views.map(() => this.#createTelegraph(disc()));
     this.zones = Array.from({ length: ZONE_POOL }, () => this.#createZone(disc()));
@@ -241,13 +241,13 @@ export class SkillVFX {
       const { orb: ball, shot: dart } = this.shapes[shot.owner.config.element];
       mesh.geometry = bubble ? this.round : orb ? ball : dart;
       mesh.rotation.set(0, shot.yaw, orb && !bubble ? this.#time.value * 7 : 0);
-      const own = style === 'arrow' && this.own.get(shot.owner);
-      if (own) {
+      const own = this.own.get(shot.owner);
+      if (own?.style === style) {
         mesh.geometry = own.shape;
         mesh.scale.setScalar(0.85 + halfWidth * 1.6);
         mesh.rotation.z = shot.travelled * 2.2; // 箭身自旋
-        mesh.position.y += (own.height - 1.18) * Math.max(0, 1 - shot.travelled / 3.5); // 由弓的高度飛出，平順地落到判定的高度
       }
+      if (own) mesh.position.y += (own.height - (orb ? 1.0 : 1.18)) * Math.max(0, 1 - shot.travelled / 3.5); // 由弓或槍口的高度飛出，平順地落到判定的高度
       uniforms.color.value.set(glow);
       uniforms.light.value.set(light);
       this.particles.spawn({ position: mesh.position, velocity: this.#v.set(shot.direction.x * 2, 0, shot.direction.z * 2), color: glow, life: orb ? 0.2 : 0.14, size: orb ? 0.34 : 0.1 + halfWidth * 0.4, stretch: orb ? 0 : 1.2, soft: 0.7 });

@@ -43,7 +43,7 @@ const step = (d, go, stop) => [[0, go], [d * 0.22, go], [d * 0.46, stop], [d * 0
 const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1], mid: [-0.04, -0.22, 0.32] });
 const RECOIL = ready({ at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.03, -0.24, 0.34], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
 const REEL = one({
-  at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.5, 0.75, 0.0, 0.85],
+  at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.5, 0.75, 0.0, 0.95],
   footL: foot(0.24, 0.16, 0.45, 0.1), footR: foot(-0.3, -0.28, -0.6, 0.2),
 });
 const REEL_LOW = pose(REEL, { at: [0.02, -0.25, -0.09], spine: [0.16, 0.16, 0.05], chest: [0.2, 0.16, 0.05], look: [0.2, 0.5], hand: [-0.28, -0.32, 0.1], blade: [-0.72, -0.24, 0.62], left: [0.35, 0.5, 0.1, 0.55] });
@@ -78,7 +78,7 @@ export function dornReactions({ duration }) {
     dodge: step(duration, FORWARD, FORWARD_STOP), dodge_back: step(duration, BACK, BACK_STOP), dodge_left: step(duration, LEFT, LEFT_STOP), dodge_right: step(duration, RIGHT, RIGHT_STOP),
     hit_flinch: [[0, READY], [0.045, JOLT], [flinch.duration, READY]],
     hit_light: [[0, JOLT], [0.06, RECOIL], [0.18, RECOIL], [light.duration, READY]],
-    hit_heavy: [[0, RECOIL], [0.15, REEL], [0.25, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
+    hit_heavy: [[0, RECOIL], [0.18, REEL], [0.27, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
     hit_knockback: [[0, RECOIL], [0.08, LAUNCHED], [0.27, LAUNCHED], [0.42, SKID], [0.6, SKID], [knockback.duration, READY]],
     stunned: [[0, RECOIL], [0.22, DAZED], [0.5, DAZED_SWAY], [0.8, DAZED], [daze - 0.22, DAZED], [daze, READY]], // 0.22～0.8 會被重複播放
     defeated: [[0, RECOIL], [0.45, KNEEL], [0.8, KNEEL], [1.25, FALLEN]],

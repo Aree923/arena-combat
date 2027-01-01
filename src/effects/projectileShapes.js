@@ -43,6 +43,15 @@ export function featherArrow() {
   merged.computeVertexNormals();
   return merged;
 }
+/** 雨星・艾米的子彈：實際尺寸（公尺），一顆拉長的雨滴拖著兩顆小水珠，外圈有星芒 */
+export function rainDrop() {
+  const bead = (r, z) => new THREE.IcosahedronGeometry(r, 1).translate(0, 0, z);
+  const parts = [lathe([[0, -0.3], [0.014, -0.2], [0.034, -0.06], [0.05, 0.04], [0.042, 0.09], [0.022, 0.118], [0, 0.125]], 9), bead(0.02, -0.38), bead(0.012, -0.47), plate(starPoints(5, 0.1, 0.042), 0.012)]
+    .map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (k !== 'position') flat.deleteAttribute(k); return flat; });
+  const merged = mergeGeometries(parts);
+  merged.computeVertexNormals();
+  return merged;
+}
 /** 環繞物：由角色決定 */
 const ORBITERS = {
   fire_pistol_female: () => new THREE.IcosahedronGeometry(0.17, 1), // 浮游光核：小太陽

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BladeSlash } from '../effects/BladeSlash.js';
-import { BowShot } from '../effects/BowShot.js';
 import { ALDER_ART, ART_SPECS } from './artSpecs.js';
 import { setArtProvider } from './artRegistry.js';
 import { LooseSway, addLooseness, bendLoose, hairLooseness } from './looseParts.js';
@@ -225,7 +224,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);
       return spec.createClips(character, { ...speed, scale: spec.scale });
     },
-    createSlash: (...options) => (spec.shot ? new BowShot(options[4], options[5]) : new BladeSlash(...options)),
+    createSlash: (...options) => (spec.shot ? new spec.shot.Effect(options[4], options[5]) : new BladeSlash(...options)),
     shot: spec.shot,
     face: { object: null, line: null, materials: [head], controller: null, setExpression() {} },
     setFlash: (value) => { for (const m of toon) m.userData.flash.value = value; },
