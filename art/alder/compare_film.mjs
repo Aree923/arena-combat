@@ -1,0 +1,40 @@
+// 新舊比對影片的素材：WHO=角色編號 node art/alder/compare_film.mjs <new|old> <資料夾> [段落…]
+// 兩邊用同一個場景、同一段操作、同一個鏡頭；old 只是不讓新模型下載，遊戲就會用原本的模型。影片由 compare_film.py 合成
+import { chromium } from '@playwright/test'; import { createServer } from 'vite'; import fs from 'node:fs';
+const [, , mode, out, ...only] = process.argv, port = mode === 'new' ? 5341 : 5342; fs.mkdirSync(out, { recursive: true });
+const [element, weapon, gender] = (process.env.WHO || 'fire_sword_male').split('_'), me = { element, weapon, gender };
+const s = await createServer({ root: process.cwd(), logLevel: 'silent', cacheDir: `/tmp/vite-${mode}`, server: { port, hmr: false, watch: null } }); await s.listen();
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 800, height: 720 } }); p.on('pageerror', (e) => console.log('Error', e.message));
+if (mode === 'old') await p.route('**/models/*.glb*', (r) => r.fulfill({ status: 404, body: '' }));
+await p.goto(`http://127.0.0.1:${port}/?debug`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 90000 }); await p.waitForTimeout(1500);
+await p.evaluate(() => { const g = window.__arena; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
+await p.evaluate((me) => { for (const [k, v] of Object.entries(me)) document.querySelector(`input[name="${k}"][value="${v}"]`).click(); }, me); // 用選角畫面選，遊戲才會真的換人
+if (await p.evaluate(() => window.__arena.session.local.config.id) !== Object.values(me).join('_')) throw new Error('沒有選到指定的角色');
+// [名稱, 與對手的距離, 幀數, 自己的操作, 對手的操作, 選項]。前 20 幀是站穩的時間，不錄
+const tap = (k, more = {}) => (f) => (f < 2 ? { [k]: true, ...more } : {});
+const LIST = [
+  ['idle', 4, 145, () => ({})], ['walk', 6, 90, () => ({ moveX: -0.35 })], ['run', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 })],
+  ['combo', 1.7, 165, (f) => (f < 118 ? { attack: f % 2 === 0 } : {})], ['heavy', 3, 85, (f) => (f < 14 ? { heavy: f < 2, heavyHold: true } : {})], ['dash', 5, 80, (f) => (f < 2 ? { dodge: true, moveZ: 1 } : f < 30 ? { attack: f % 2 === 0 } : {})],
+  ['dodge_front', 8, 45, tap('dodge', { moveZ: 1 })], ['dodge_back', 3, 45, tap('dodge', { moveZ: -1 })], ['dodge_left', 4, 45, tap('dodge', { moveX: 1 })], ['dodge_right', 4, 45, tap('dodge', { moveX: -1 })],
+  ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')],
+  ['hit_light', 1.7, 60, () => ({}), tap('attack')], ['hit_heavy', 2, 130, () => ({}), (f) => (f < 20 ? { heavy: f < 2, heavyHold: true } : {})], ['stunned', 1.7, 120, () => ({}), tap('attack'), { daze: true }], ['defeated', 1.7, 130, () => ({}), tap('attack'), { last: true }],
+];
+for (const [name, dist, frames, mine, foes = () => ({}), opt = {}] of LIST) {
+  if (only.length && !only.includes(name)) continue;
+  const script = (fn) => Array.from({ length: frames + 1 }, (_, f) => fn(f)); // 每一幀的操作先排好
+  await p.evaluate(({ me, dist, A, B, opt }) => {
+    let q = 11; Math.random = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+    const g = window.__arena; if (g.state.is('BATTLE')) g.state.change('PAUSED'); if (g.state.is('PAUSED')) g.state.change('MENU'); g.state.change('CHARACTER_SELECT'); g.choice = me; g.rival = { element: 'wind', weapon: 'sword', gender: 'female' }; g.startBattle();
+    const sim = g.session.simulation, { player, enemy } = sim; sim.controllers.length = 0; for (const c of [player, enemy]) { c.skills.gainEnergy(100); c.hp = c.stats.maxHp = 1e6; } if (opt.last) player.hp = 1; if (opt.daze) player.poise = 0.5;
+    player.position.z = -dist / 2; enemy.position.z = dist / 2; for (const c of [player, enemy]) { sim.physics.syncCharacter(c.id, c.position); c.previousPosition = { ...c.position }; } player.yaw = player.previousYaw = 0; enemy.yaw = enemy.previousYaw = Math.PI;
+    const base = { moveX: 0, moveZ: 0, attack: false, heavy: false, heavyHold: false, dodge: false, skill1: false, skill2: false, ultimate: false };
+    const F = (window.__film = { f: -20, at: null }); sim.controllers.push({ update() { const go = F.f >= 0; Object.assign(player.command, base, { faceYaw: Math.atan2(enemy.position.x - player.position.x, enemy.position.z - player.position.z) }, go ? A[F.f] ?? {} : {}); Object.assign(enemy.command, base, { faceYaw: Math.PI }, go ? B[F.f] ?? {} : {}); } });
+    window.__next = () => { sim.step(1 / 60); g.session.updateViews(1 / 60, 1); const v = g.session.views[0].position, c = g.scene.camera, t = (F.at ??= v.clone()); t.lerp(v, 0.4); c.fov = 34; c.updateProjectionMatrix(); c.position.set(t.x + 4.9, 1.6, t.z + 2.7); c.lookAt(t.x, 0.92, t.z + 0.45);
+      g.session.vfx.update(1 / 60, c, g.scene.renderer); g.scene.arena.update(1 / 60); g.scene.lighting.follow(player.position); F.f += 1; if (F.f < 0 && F.f % 5) return null; g.scene.renderer.render(g.scene.scene, c); g.scene.look?.finish(); return F.f > 0 ? [g.session.views[0].animation.current, g.scene.renderer.domElement.toDataURL('image/jpeg', 0.92)] : null; };
+  }, { me, dist, A: script(mine), B: script(foes), opt });
+  const seen = []; let n = 0;
+  for (let f = -20; f < frames; f++) { const r = await p.evaluate(() => window.__next()); if (!r) continue; if (seen.at(-1) !== r[0]) seen.push(r[0]); fs.writeFileSync(`${out}/${name}_${String(n++).padStart(3, '0')}.jpg`, Buffer.from(r[1].split(',')[1], 'base64')); }
+  console.log(name, n, seen.join(' → '));
+}
+process.exit(0);
