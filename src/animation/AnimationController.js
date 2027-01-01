@@ -5,6 +5,7 @@ import { clamp, damp, wrapAngle, yawOf } from '../core/math.js';
 import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
+import { Footwork } from './Footwork.js';
 import { Settle } from './Settle.js';
 
 const DAZE = { from: 0.22, to: 0.8 }; // 失衡動畫中，暈眩重複的那一段
@@ -26,6 +27,7 @@ export class AnimationController {
   #dodgeTime = 0;
   #dodgeTurn = 0; // 閃避方向與最接近的四個正方向之間的差
   #lastTime = 0;
+  #stepping = false; // 正在邊走邊出手
   #part = 0; // 閃避時下襬往兩側分開的程度
   /** 混合器最後輸出的純動畫姿勢，不含之後加上的轉向與防穿模修正 */
   #pose = [];
@@ -50,6 +52,7 @@ export class AnimationController {
       this.actions[clip.name] = action;
     }
     this.current = 'idle';
+    this.footwork = model.steps ? new Footwork(model.bones, model.steps) : null;
     this.settle = own.size ? new Settle(Object.values(model.bones)) : null;
     this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone(), scale: bone.scale.clone() }));
   }
@@ -118,15 +121,32 @@ export class AnimationController {
       active.paused = false;
       active.timeScale = 0;
       active.time = clamp(choice.time, 0, active.getClip().duration);
-    } else active.timeScale = choice.rate * (heading.backwards ? -1 : 1);
+    } else {
+      if (changed && this.footwork && this.#stepping) active.time = this.footwork.phase * active.getClip().duration; // 出手後繼續走，從同一步接下去
+      active.timeScale = choice.rate * (heading.backwards ? -1 : 1);
+    }
 
     this.#blend(choice.name, this.settle ? 1 : damp(choice.fade, dt));
     this.#restorePose();
     this.mixer.update(dt);
     this.#savePose();
+    this.#walkWhileAttacking(dt, active);
     this.settle?.update(dt, changed ? SETTLE_TIME[this.character.state.current] ?? 0.18 : 0);
     this.#turnLegs(heading.yaw, dt);
     this.#swayCloth(dt);
+  }
+
+  /** 攻擊中仍可移動的招式：上半身出手，雙腳照移動方向走 */
+  #walkWhileAttacking(dt, active) {
+    if (!this.footwork) return;
+    const { velocity, yaw, attack, state } = this.character;
+    this.#stepping = false;
+    if (state.is(C.ATTACKING, C.CASTING) && attack?.def.moveScale) {
+      const speed = Math.hypot(velocity.x, velocity.z);
+      this.#stepping = speed > 0.4;
+      this.footwork.update(dt, speed, wrapAngle(yawOf(velocity.x, velocity.z) - yaw));
+    } else if (this.current === 'walk' || this.current === 'run') this.footwork.follow(active.time / active.getClip().duration);
+    else this.footwork.rest();
   }
 
   /**
@@ -197,11 +217,12 @@ export class AnimationController {
       const spin = this.#spin(dt);
       this.model.sway.update(dt, { ...motion, spin });
       fling = Math.min(0.5, Math.abs(spin) * 0.03); // 轉身越快，衣襬甩得越開
-      this.#part += ((this.current.startsWith('dodge') ? 1 : 0) - this.#part) * damp(this.current.startsWith('dodge') ? 40 : 8, dt);
+      this.#part += ((this.current.startsWith('dodge') ? 1 : this.#stepping ? 0.55 : 0) - this.#part) * damp(this.current.startsWith('dodge') ? 40 : 8, dt);
       fling = Math.max(fling, this.#part * (this.current === 'dodge' ? 0 : this.current === 'dodge_back' ? 0.16 : 0.42)); // 側跳時腿張得很開，下襬跟著往兩側分
       motion.across = clamp(motion.across, -2.5, 2.5) + clamp(spin * 0.3, -6, 6); // 側向閃避的速度很高，不限制的話下襬會被推進腿裡
       motion.along += Math.min(3, Math.abs(spin) * 0.22);
     }
+    if (this.#stepping) motion.along = Math.max(motion.along, 0); // 倒退射箭時風從背後來，會把後襬推進腿裡
     this.#flow.update(dt, motion);
     const b = this.model.bones;
     applyFlow(this.#flow, [b.pony1, b.pony2], { offset: 0.6 });

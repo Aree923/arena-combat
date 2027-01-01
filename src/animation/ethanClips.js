@@ -1,4 +1,5 @@
 import { TAU } from './alderPoses.js';
+import { CLIP_SPEED } from './animationClips.js';
 import { bakeBow, bowPose } from './bowRig.js';
 import { ethanReactions, ethanSkills } from './ethanActs.js';
 import { CARRY, GUARD, draw, foot, pose } from './ethanPoses.js';
@@ -41,6 +42,8 @@ const RUN = { duty: 0.24, reach: 0.28, roll: 1.65, strike: 0.9, kick: 0.3, fold:
 const WALK = { duty: 0.5, reach: 0.3, roll: 1.25, strike: 0.9, kick: 0.02, fold: 0.25, lift: 0.04, sink: -0.028, lean: 0.0, drop: -0.034, twist: 0.08, width: 0.055, grip: 0.86, carry: 0.04, out: [0.07, 0.03], height: [-0.41, -0.39], swing: [-0.12, 0.15], tip: [-0.75, -0.5] };
 const RUN_TIME = 0.56;
 const WALK_TIME = 0.56;
+/** 邊走邊射箭時的腳步，見 Footwork.js */
+export const ETHAN_STEPS = Object.freeze({ gait: WALK, period: WALK_TIME, speed: CLIP_SPEED.walk, side: -1.1 });
 
 function moves({ attacks, heavy, dash }) {
   const [a, b, c, d] = attacks;

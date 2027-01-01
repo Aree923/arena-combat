@@ -1,8 +1,8 @@
-// 20 個動作 × 30 個時間點，新舊阿爾同一套量測。node motion_audit.mjs x x <glb 資料夾> [輸出.json]
+// 20 個動作 × 30 個時間點，新舊阿爾同一套量測。node motion_audit.mjs x x <glb 資料夾> [輸出.json]。CLIPS=動作,動作@角度 可只量指定的動作（@角度 為邊走邊出手）
 import fs from 'node:fs'; process.argv[2] = '/dev/null';
 const src = fs.readFileSync(new URL('./motion_shoot.mjs', import.meta.url), 'utf8').split('\nconst p = await open()')[0].replace("JSON.parse(fs.readFileSync(job, 'utf8'))", '{}').replace("new URL('../../', import.meta.url)", `new URL('../../', '${import.meta.url}')`).replace(/from '(?!node:)([^']+)'/g, (_, m) => `from '${import.meta.resolve(m)}'`);
 const { open } = await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
-const p = await open('audit'), clips = await p.evaluate(() => window.clips), all = {}; for (const k of ['new', 'old']) console.log(k, JSON.stringify(await p.evaluate((k) => window.counts(k), k)));
+const p = await open('audit'), clips = process.env.CLIPS?.split(',') ?? await p.evaluate(() => window.clips), all = {}; for (const k of ['new', 'old']) console.log(k, JSON.stringify(await p.evaluate((k) => window.counts(k), k)));
 for (const c of clips) for (const k of ['new', 'old']) (all[c] ??= {})[k] = await p.evaluate(([k, c]) => window.audit(k, c), [k, c]);
 const bins = {}; for (const c of clips) for (const [k, v] of Object.entries(await p.evaluate((c) => window.stretchMap('new', c), c))) bins[k] = Math.max(bins[k] ?? 0, v); console.log('拉伸超過 2 倍或不到一半的邊，依部位（單一時間點最多幾條）', Object.entries(bins).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k}:${v}`).join('  '));
 const ctl = await p.evaluate(async () => { const a = await window.audit('new', 'walk', 2, ['armL', -0.6]), b = await window.audit('new', 'walk', 2); return [a.arm?.max ?? 0, b.arm?.max ?? 0]; }); console.log(ctl[0] > 10 && ctl[1] <= 10 ? 'PASS' : 'FAIL', `對照組：故意把手臂往身體轉 34 度，量到穿入 ${ctl[0].toFixed(0)} 公釐（正常時 ${ctl[1].toFixed(0)}）`);

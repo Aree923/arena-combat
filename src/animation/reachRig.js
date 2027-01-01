@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { HIPS_HEIGHT, createSkeleton } from '../models/skeleton.js';
 
+export { HIPS_HEIGHT };
+
 /**
  * 以「落點」設計的姿勢：寫明手在哪裡、劍指向哪裡、腳踩在哪裡，再換算成骨骼角度。
  * 座標以角色腳底為原點，+Z 為前方、+X 為左側，單位公尺（骨架原尺寸）。
@@ -146,6 +148,9 @@ function freeArm(p, chest, chestAt, grip, z) {
   }
   return [upperL, lowerL, handL];
 }
+
+/** 由腳的落點反算雙腿。@param hips 臀部的世界旋轉 @param hipsAt 臀部的位置 */
+export const solveLegs = (p, hips, hipsAt) => { const out = {}; legs(p, hips, hipsAt, out); return out; };
 
 function legs(p, hips, hipsAt, out) {
   for (const side of ['L', 'R']) {
