@@ -25,6 +25,7 @@ export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look
 const FPS = 60;
 const ANKLE = 0.09;
 export const ARM = 0.45;
+const FIST = 0.045; // 手腕到拳心，和武器掛在手上的位置相同
 const TOE = 0.13; // 腳踝到前腳掌
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -127,7 +128,7 @@ export function solve(p) {
   out.handR = R.lower.clone().invert().multiply(hand);
 
   const L = p.handL && armed('L', chest, chestAt, { hand: p.handL, elbow: p.elbowL, blade: p.bladeL, edge: p.edgeL, palm: p.palmL, wide: p.wide });
-  const [upperL, lowerL, handL] = L ? [L.upper, L.lower, L.hand] : freeArm(p, chest, chestAt, R.grip, z);
+  const [upperL, lowerL, handL] = L ? [L.upper, L.lower, L.hand] : freeArm(p, chest, chestAt, R.grip, z, hand);
   out.armL = chest.clone().invert().multiply(upperL);
   out.foreL = upperL.clone().invert().multiply(lowerL);
   out.handL = lowerL.clone().invert().multiply(handL);
@@ -142,7 +143,7 @@ export function solve(p) {
 }
 
 /** 左臂：像鐘擺一樣繞肩膀擺動，手肘只會往前彎 */
-function freeArm(p, chest, chestAt, grip, z) {
+function freeArm(p, chest, chestAt, grip, z, palmR) {
   const [swing, open, inward, bend] = p.left;
   const upperL = chest.clone().multiply(turn([-swing, 0, 0])).multiply(turn([0, 0, open])).multiply(turn([0, -inward, 0]));
   const lowerL = upperL.clone().multiply(turn([-bend, 0, 0]));
@@ -150,9 +151,16 @@ function freeArm(p, chest, chestAt, grip, z) {
   if (p.grab[0] > 0.001) {
     const root = armRoot('L', p.wide).applyQuaternion(chest).add(chestAt);
     const hilt = grip.clone().addScaledVector(z, -(p.gap?.[0] ?? 0.105));
-    const G = limb(root, hilt, vec(p.elbowL ?? [0.8, -0.5, 0.1]).applyQuaternion(chest), rest.foreL, rest.handL, false);
-    const palm = new THREE.Vector3().sub(G.second);
-    palm.addScaledVector(z, -palm.dot(z)).normalize();
+    const pole = vec(p.elbowL ?? [0.8, -0.5, 0.1]).applyQuaternion(chest);
+    let G = limb(root, hilt, pole, rest.foreL, rest.handL, false);
+    const palm = new THREE.Vector3();
+    const turnPalm = () => { palm.copy(G.second).negate().addScaledVector(z, G.second.dot(z)).normalize(); };
+    turnPalm();
+    // 劍柄穿過拳心，不在手腕上：兩手的前臂方向不同，要用拳心對準劍柄，左拳才會真的握住
+    if (p.gap) for (let i = 0; i < 6; i++) {
+      G = limb(root, hilt.clone().add(new THREE.Vector3(0, -FIST, 0).applyQuaternion(palmR)).addScaledVector(palm, FIST), pole, rest.foreL, rest.handL, false);
+      turnPalm();
+    }
     const held = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(palm, z), palm, z));
     upperL.slerp(G.upper, p.grab[0]);
     lowerL.slerp(G.lower, p.grab[0]);

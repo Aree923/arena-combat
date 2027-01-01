@@ -40,8 +40,8 @@ const RIGHT_STOP = one({
 const step = (d, go, stop) => [[0, go], [d * 0.22, go], [d * 0.46, stop], [d * 0.68, stop], [d, READY]];
 
 // ── 受擊：很難撼動，輕的只晃一下；重的才會退 ─────────────────
-const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1], mid: [-0.04, -0.22, 0.32] });
-const RECOIL = ready({ left: [0.8, 0.35, 1.2, 1.1], at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.03, -0.24, 0.34], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
+const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1], mid: [0.04, -0.31, 0.27] });
+const RECOIL = ready({ left: [0.8, 0.35, 1.2, 1.1], at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.04, -0.3, 0.3], blade: [-0.34, -0.06, 0.93], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
 const REEL = one({
   at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.5, 0.75, 0.0, 0.95],
   footL: foot(0.24, 0.16, 0.45, 0.1), footR: foot(-0.3, -0.28, -0.6, 0.2),
@@ -100,13 +100,23 @@ const RAM2 = pose(RAM, { at: [0, -0.2, 0.14], footL: foot(0.18, -0.3, 0, 0.8, 0.
 const BRACE = one({ ...SHOULDER, at: [0, -0.32, 0.02], hips: [0.26, -0.5, -0.06], spine: [0.12, -0.12, -0.03], chest: [0.08, -0.14, 0], look: [0.02, 0], hand: [-0.25, -0.33, -0.06], blade: [-0.78, -0.2, -0.55], elbow: [-1, 0, -0.1], left: [0.55, 0.4, 0.5, 1.1], footL: foot(0.22, 0.44, 0.05), footR: foot(-0.25, -0.36, -0.7, 0.4) });
 
 /** 突進收招時，左手先從外側繞回劍柄，再收到腰前 */
-const REGRIP = ready({ mid: [0.03, -0.25, 0.355], left: [0.9, 0.6, 0.3, 0.8] });
+const REGRIP = ready({ mid: [0.04, -0.3, 0.3], left: [0.9, 0.6, 0.3, 0.8] });
 
-/** 大招 擎天群岳：把巨劍高高提起，直插進地裡；四根岩柱每拔起一根就再往下壓，最後拔劍引發山崩 */
+/**
+ * 大招 擎天群岳：雙腳先踩實，把巨劍高高提起，左腳重踏的同時直插進地裡。
+ * 之後雙腳與劍都釘住不動，四根岩柱每拔起一根，身體就再往下沉一點、不彈回來；最後用腿的力量把劍拔出來
+ */
 const plunge = (high, change) => fall(-86 * RAD, { side: 0.02, lead: [0, 0, 1], elbow: [-0.9, 0.1, 0.2], mid: [0, high, 0.3], ...change });
-const HEFT = plunge(0.22, { mid: [0, 0.22, 0.26], at: [0, -0.02, -0.02], hips: [-0.1, 0, 0], spine: [-0.12, 0, 0], chest: [-0.14, 0, 0], look: [-0.1, 0], footL: foot(0.22, 0.14, 0.15, 0.25), footR: foot(-0.22, -0.16, -0.3, 0.25) });
-const DRIVEN = plunge(-0.2, { at: [0, -0.34, 0.02], hips: [0.34, 0, 0], spine: [0.14, 0, 0], chest: [0.1, 0, 0], look: [0.1, 0], mid: [0, -0.2, 0.3], footL: foot(0.26, 0.3, 0.2), footR: foot(-0.26, -0.3, -0.45, 0.4) });
-const press = (k) => pose(DRIVEN, { at: [0, -0.34 - k * 0.05, 0.02], hips: [0.34 + k * 0.09, 0, 0], look: [0.1 - k * 0.1, 0] });
+const ROOT_R = foot(-0.27, -0.25, -0.6);
+const ROOT_L = foot(0.27, 0.3, 0.3);
+const HEFT = plunge(0.22, { mid: [0, 0.22, 0.26], at: [-0.03, -0.06, -0.06], hips: [-0.06, -0.05, 0], spine: [-0.1, 0, 0], chest: [-0.12, 0, 0], look: [-0.06, 0], footL: foot(0.2, 0.25, 0.12), footR: ROOT_R });
+const HEFT_STEP = pose(HEFT, { at: [-0.05, -0.05, -0.07], footL: foot(0.23, 0.27, 0.2, 0.05, 0.13) });
+const DRIVEN = plunge(-0.2, { at: [0, -0.3, 0.02], hips: [0.3, 0, 0], spine: [0.12, 0, 0], chest: [0.08, 0, 0], look: [0.06, 0], footL: ROOT_L, footR: ROOT_R });
+/** k：已經拔起幾根岩柱 */
+const press = (k) => pose(DRIVEN, { at: [0, -0.3 - k * 0.018, 0.02], hips: [0.3 + k * 0.02, 0, 0] });
+const HAUL = fall(-72 * RAD, { side: 0.0, lead: [0, 0.1, 1], elbow: [-0.9, 0, 0.1], mid: [0, -0.16, 0.3], at: [0, -0.15, 0], hips: [0.1, -0.04, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], look: [0.03, 0], footL: ROOT_L, footR: ROOT_R });
+/** 拔出來之後兩腳輪流收回備戰的位置，不在地上拖 */
+const REST_L = ready({ at: [-0.03, -0.1, 0], footL: foot(0.235, 0.275, 0.2, 0.05, 0.06), footR: ROOT_R });
 
 const SKILLS = {
   dorn_pillars: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LIFT], [w, STOMP], [w + v, STOMP], [w + v + r * 0.35, RAISE], [w + v + r * 0.6, RAISE], [w + v + r, READY]],
@@ -114,7 +124,7 @@ const SKILLS = {
   dorn_colossus: ({ windup: w, active: v, recovery: r, waves }) => {
     const { count = 4, interval = v / 4 } = waves ?? {};
     const pulses = Array.from({ length: count - 1 }, (_, i) => w + (i + 1) * interval).filter((t) => t < w + v - 0.03);
-    return [[0, READY], [w * 0.5, HEFT], [w * 0.76, HEFT], [w, DRIVEN], ...pulses.flatMap((t) => [[t - 0.07, press(-0.5)], [t + 0.02, press(1)]]), [w + v, press(0.4)], [w + v + r * 0.25, press(0)], [w + v + r, READY]];
+    return [[0, READY], [w * 0.5, HEFT], [w * 0.74, HEFT_STEP], [w, DRIVEN], ...pulses.flatMap((t, i) => [[t - 0.05, press(i)], [t + 0.05, press(i + 1)]]), [w + v, press(pulses.length)], [w + v + r * 0.2, press(pulses.length)], [w + v + r * 0.55, HAUL], [w + v + r * 0.8, REST_L], [w + v + r, READY]];
   },
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */

@@ -6,7 +6,20 @@ import { bakeReach, choreograph as blend, solve } from './reachRig.js';
 
 export { DORN_SHOULDER };
 
-const choreograph = (keys) => { const sample = blend(keys); return (t) => clearWaist(sample(t)); };
+/** 換腳位時把腳提起來再踩下，不在地上拖；移動越遠抬越高 */
+function stepping(keys, p, t) {
+  const i = keys.findIndex(([at]) => at > t);
+  if (i < 1) return p;
+  const [[from, a], [to, b]] = [keys[i - 1], keys[i]];
+  const rise = Math.sin(((t - from) / (to - from)) * Math.PI) ** 2;
+  const lifted = (side) => {
+    const [u, v] = [a[side], b[side]];
+    const far = Math.hypot(u[0] - v[0], u[1] - v[1]);
+    return far < 0.02 || Math.max(u[4], v[4]) > 0.025 ? p[side] : p[side].with(4, p[side][4] + Math.min(0.045, 0.015 + far * 0.16) * rise);
+  };
+  return { ...p, footL: lifted('footL'), footR: lifted('footR') };
+}
+const choreograph = (keys) => { const sample = blend(keys); return (t) => clearWaist(stepping(keys, sample(t), t)); };
 
 /**
  * 山嶽・多恩的專屬動作：待機、走、跑、三段普攻、重攻擊、衝刺攻擊。閃避、受擊與技能在 dornActs.js。
@@ -15,7 +28,7 @@ const choreograph = (keys) => { const sample = blend(keys); return (t) => clearW
  */
 
 /** 劍從左邊提回右邊的途中：兩手離開身體、從前面繞過去，護臂才不會刮過肚子 */
-const CARRY = sweep(0.25, -0.34, 1, { lag: 0.05, lean: 0.12, drop: -0.13, high: -0.2, far: 0.35, lead: [0, -1, 0.2], footL: foot(0.21, 0.1, 0.25, 0.1, 0.03), footR: foot(-0.21, 0, -0.5, 0.1, 0.03) });
+const CARRY = sweep(0.25, -0.34, 1, { lag: 0.05, lean: 0.12, drop: -0.13, high: -0.28, far: 0.28, lead: [0, -1, 0.2], footL: foot(0.21, 0.1, 0.25, 0.1, 0.03), footR: foot(-0.21, 0, -0.5, 0.1, 0.03) });
 
 /** 橫斬：沉下去把劍拖到身後 → 判定區間內掃過扇形 → 劍的重量把身體帶過頭 → 提回來 */
 function sweepKeys(def, from, { wind, trail, rise, fall: low, feet, stepFeet, ...style }) {
@@ -29,8 +42,9 @@ function sweepKeys(def, from, { wind, trail, rise, fall: low, feet, stepFeet, ..
     [w * 0.82, sweep(-half - wind * 0.8, rise, 1, { ...style, lag: 1.0, lean: 0.2, drop: -0.24, ...stepFeet })],
     [w, at(0)], [w + v * 0.33, at(0.33)], [w + v * 0.66, at(0.66)], [w + v, at(1)],
     [w + v + 0.09, over(1)],
-    [w + v + r * 0.5, over(1.12, { drop: (style.drop ?? -0.19) - 0.03 })],
-    [w + v + r * 0.76, CARRY],
+    [w + v + r * 0.42, over(1.12, { drop: (style.drop ?? -0.19) - 0.03 })],
+    [w + v + r * 0.62, sweep(1.05, -0.2, 1, { lag: 0.05, body: 0.88, lean: 0.14, drop: -0.17, high: -0.27, far: 0.3, ...feet })], // 身體先不轉回來，握把才不會頂到肚子
+    [w + v + r * 0.8, CARRY],
     [w + v + r, READY],
   ];
 }
@@ -41,10 +55,10 @@ const cut1 = (def) => sweepKeys(def, READY, { wind: 0.5, trail: 0.3, rise: 0.16,
 const END1 = sweep(90 * RAD + 0.34, -0.11, 1, { lag: 0.05, drop: -0.22, ...FEET1 });
 
 /** 重攻擊：劍先扛上右肩蓄力，再轉腰掃過超過半圈 */
-const SHOULDERED = sweep(-2.2, 0.75, 1, { lag: 1.1, body: 0.4, lean: 0.02, drop: -0.13, high: -0.02, far: 0.26, footL: foot(0.22, 0.2, 0.15), footR: foot(-0.24, -0.26, -0.9) });
+const SHOULDERED = sweep(-2.2, 0.75, 1, { lag: 1.1, body: 0.4, lean: 0.02, drop: -0.13, high: -0.08, far: 0.26, footL: foot(0.22, 0.2, 0.15), footR: foot(-0.24, -0.26, -0.9) });
 function heavyKeys(def) {
   const keys = sweepKeys(def, READY, { wind: 0.35, trail: 0.25, rise: 0.34, fall: -0.16, body: 0.66, drop: -0.24, feet: { footR: foot(-0.2, 0.46, -0.1), footL: foot(0.24, -0.38, 0.6, 0.5) }, stepFeet: { footR: foot(-0.22, -0.05, -0.5, 0.25, 0.08), footL: foot(0.22, 0.12, 0.2) } });
-  keys.splice(1, 1, [def.windup * 0.18, sweep(-1, 0.05, 1, { lag: 0.2, lean: 0.06, drop: -0.11, high: -0.14, far: 0.35, footL: foot(0.2, 0.23, 0.12), footR: foot(-0.23, -0.24, -0.8) })], [def.windup * 0.42, SHOULDERED], [def.windup * 0.66, pose(SHOULDERED, { at: [0, -0.19, -0.03] })]);
+  keys.splice(1, 1, [def.windup * 0.18, sweep(-1, 0.05, 1, { lag: 0.2, lean: 0.06, drop: -0.11, high: -0.24, far: 0.3, footL: foot(0.2, 0.23, 0.12), footR: foot(-0.23, -0.24, -0.8) })], [def.windup * 0.42, SHOULDERED], [def.windup * 0.66, pose(SHOULDERED, { at: [0, -0.19, -0.03] })]);
   return keys;
 }
 
@@ -54,21 +68,21 @@ const WOUND = fall(118 * RAD, {
   footL: foot(0.19, 0.12, 0.1, 0.1, 0.05), footR: foot(-0.22, -0.3, -0.6, 0.15),
 });
 /** 從左邊的收招位置把劍帶回正面 */
-const LEAVE = sweep(1.15, 0.05, 1, { lag: 0.05, drop: -0.19, high: -0.14, far: 0.36, footR: foot(-0.2, 0.2, -0.3, 0.1, 0.03), footL: foot(0.22, -0.16, 0.4, 0.3) });
+const LEAVE = sweep(1.15, 0.05, 1, { lag: 0.05, body: 0.9, drop: -0.19, high: -0.24, far: 0.31, footR: foot(-0.2, 0.2, -0.3, 0.1, 0.03), footL: foot(0.22, -0.16, 0.4, 0.3) });
 /** 舉劍途中：劍尖朝前，兩手從身體前面往上 */
-const HOIST = fall(30 * RAD, { at: [0, -0.15, 0], hips: [0.1, -0.02, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], look: [0.05, 0], mid: [0, 0.0, 0.34], footL: foot(0.2, 0.2, 0.1, 0.1, 0.03), footR: foot(-0.22, -0.26, -0.6, 0.1) });
+const HOIST = fall(30 * RAD, { at: [0, -0.15, 0], hips: [0.1, -0.02, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], look: [0.05, 0], mid: [0, -0.13, 0.31], footL: foot(0.2, 0.2, 0.1, 0.1, 0.03), footR: foot(-0.22, -0.26, -0.6, 0.1) });
 const MIDFALL = fall(38 * RAD, {
-  at: [0, -0.17, 0.08], hips: [0.26, 0.06, 0], spine: [0.14, 0.04, 0], chest: [0.1, 0.04, 0], mid: [0.0, 0.05, 0.33],
+  at: [0, -0.17, 0.08], hips: [0.26, 0.06, 0], spine: [0.14, 0.04, 0], chest: [0.1, 0.04, 0], mid: [0.0, -0.06, 0.34],
   footL: foot(0.21, 0.4, 0.08), footR: foot(-0.22, -0.34, -0.55, 0.45),
 });
 const SMASH = fall(-20 * RAD, {
-  at: [0, -0.32, 0.12], hips: [0.5, 0.12, 0], spine: [0.22, 0.06, 0], chest: [0.12, 0.06, 0], look: [0.08, 0], mid: [0.0, -0.27, 0.28],
+  at: [0, -0.32, 0.12], hips: [0.5, 0.12, 0], spine: [0.22, 0.06, 0], chest: [0.12, 0.06, 0], look: [0.08, 0], mid: [0.0, -0.31, 0.27],
   footL: foot(0.22, 0.44, 0.08), footR: foot(-0.23, -0.4, -0.5, 0.6),
 });
-const PRESSED = fall(-19 * RAD, { at: [0, -0.28, 0.1], hips: [0.42, 0.08, 0], spine: [0.2, 0.04, 0], chest: [0.12, 0.04, 0], look: [0.02, 0], mid: [0.0, -0.26, 0.28], footL: foot(0.22, 0.42, 0.08), footR: foot(-0.23, -0.38, -0.5, 0.5) });
+const PRESSED = fall(-19 * RAD, { at: [0, -0.28, 0.1], hips: [0.42, 0.08, 0], spine: [0.2, 0.04, 0], chest: [0.12, 0.04, 0], look: [0.02, 0], mid: [0.0, -0.31, 0.27], footL: foot(0.22, 0.42, 0.08), footR: foot(-0.23, -0.38, -0.5, 0.5) });
 function smashKeys(def, from, { high = WOUND, hit = SMASH } = {}) {
   const { windup: w, active: v, recovery: r } = def;
-  return [[0, from], ...(from === READY ? [] : [[w * 0.1, LEAVE]]), [w * 0.24, HOIST], [w * 0.5, high], [w * 0.8, pose(high, { at: [high.at[0], high.at[1] + 0.02, high.at[2] - 0.02] })], [w + v * 0.25, MIDFALL], [w + v * 0.78, hit], [w + v + 0.05, hit], [w + v + r * 0.5, PRESSED], [w + v + r, READY]];
+  return [[0, from], ...(from === READY ? [[w * 0.24, HOIST]] : [[w * 0.2, LEAVE], [w * 0.36, HOIST]]), [w * 0.56, high], [w * 0.8, pose(high, { at: [high.at[0], high.at[1] + 0.02, high.at[2] - 0.02] })], [w + v * 0.25, MIDFALL], [w + v * 0.78, hit], [w + v + 0.05, hit], [w + v + r * 0.5, PRESSED], [w + v + r, READY]];
 }
 
 /** 第三段：往後仰到底，踏步砸地；之後三道餘震，每一道再往下壓一次 */
@@ -77,7 +91,7 @@ const TOWER = fall(132 * RAD, {
   footL: foot(0.19, 0.2, 0.05, 0.1, 0.26), footR: foot(-0.22, -0.26, -0.6),
 });
 const QUAKE = fall(-21 * RAD, {
-  at: [0, -0.4, 0.14], hips: [0.56, 0.08, 0], spine: [0.24, 0.04, 0], chest: [0.14, 0.04, 0], look: [0.1, 0], mid: [0.0, -0.26, 0.28],
+  at: [0, -0.4, 0.14], hips: [0.56, 0.08, 0], spine: [0.24, 0.04, 0], chest: [0.14, 0.04, 0], look: [0.1, 0], mid: [-0.03, -0.27, 0.3],
   footL: foot(0.25, 0.46, 0.1), footR: foot(-0.29, -0.34, -0.6, 0.6),
 });
 function quakeKeys(def, from) {
@@ -94,7 +108,7 @@ function idle(t) {
   const b = Math.sin((t / 3.4) * TAU);
   const s = Math.sin((t / 3.4) * TAU - 0.9);
   // 呼吸慢而深，劍尖跟著微微起落
-  return ready({ at: [s * 0.005, -0.085 + b * 0.007, 0], spine: [0.06 + s * 0.01, -0.1, 0], chest: [0.05 + b * 0.028, -0.12 + s * 0.008, 0], mid: [-0.01, -0.295 + b * 0.008, 0.295], blade: [-0.38, -0.42 + s * 0.018, 0.83] });
+  return ready({ at: [s * 0.005, -0.085 + b * 0.007, 0], spine: [0.06 + s * 0.01, -0.06, 0], chest: [0.05 + b * 0.028, -0.06 + s * 0.008, 0], mid: [0.04, -0.32 + b * 0.006, 0.25], blade: [-0.2, -0.14 + s * 0.016, 0.97] });
 }
 
 /** 走路：雙手持劍，一步一步踩實，每一步身體都往下沉。跑步：右手把劍拖在身後，身體前傾頂著重量 */
@@ -104,7 +118,7 @@ function walk(phase, speed, period) {
   const sway = Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2);
   return ready({
     at: [sway * 0.024, g.drop - up * g.sink, 0], hips: [g.lean, -s * g.twist - 0.06, sway * -0.03], spine: [0.05, s * g.twist * 0.7 - 0.06, sway * 0.02], chest: [0.05, s * g.twist * 0.7 - 0.08, 0], look: [0.02, 0],
-    mid: [-0.02, -0.295 - up * 0.008, 0.3], blade: [-0.46, -0.4 - up * 0.02, 0.8], footL, footR,
+    mid: [0.04, -0.32 - up * 0.006, 0.25], blade: [-0.24, -0.16 - up * 0.02, 0.96], footL, footR,
   });
 }
 function run(phase, speed, period) {
