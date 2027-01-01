@@ -50,6 +50,7 @@ const POINT = sky({ at: [0.03, -0.03, 0], look: [-0.4, 0.05], footL: foot(0.05, 
 const SHOOT = sky({ at: [0.05, 0.06, 0.01], hips: [-0.06, 0.16, 0.08], spine: [-0.08, 0.05, -0.03], chest: [-0.14, 0.06, -0.04], look: [-0.55, 0.05], grip: [-0.17, 1.75, 0.13], handL: [0.4, 0.02, -0.08], bladeL: [0.5, 0.5, -0.6], footL: foot(0.05, 0.03, 0.2, 0.7), footR: foot(-0.09, -0.32, -0.25, 1.5, 0.34) });
 /** 收尾：槍扛在肩上，攤開手心接住掉下來的雨 */
 const CATCH = gunPose(GUARD, { at: [0.03, -0.02, 0], hips: [-0.03, 0.22, 0.05], spine: [-0.03, 0.04, -0.02], chest: [-0.06, 0.06, -0.03], look: [-0.28, 0.2], both: false, grip: [-0.25, 1.33, 0.14], aim: [-0.1, 0.9, -0.45], top: [0, 0.45, 0.9], elbow: [-0.8, -0.8, 0.1], handL: [0.16, -0.06, 0.34], bladeL: [0.1, 0.25, 0.95], edgeL: [0.9, -0.2, 0.2], elbowL: [0.6, -0.9, -0.1], footL: foot(0.09, 0.06, 0.3), footR: foot(-0.09, 0.14, -0.1, 0.45) });
+const LOWER = gunPose(GUARD, { at: [0.02, -0.01, 0], hips: [0, 0, 0.02], look: [-0.05, 0.1], grip: [-0.2, 1.2, 0.29], aim: [0.05, 0.3, 0.95], handL: [0.14, -0.2, 0.26], bladeL: [-0.15, 0.3, 0.9], edgeL: [0.5, 0.6, 0.2], footL: foot(0.09, 0.07, 0.2), footR: foot(-0.09, 0.03, -0.25, 0.3) });
 const SKILLS = {
   // Q 雨星水域：往前上方拋射一發，落下來鋪成水域
   amy_pool: (def) => gunKeys(def, { full: aimed({ both: false, tip: 0.85, push: 0.36, high: 1.34, line: -0.12, hips: [-0.03, 0.3, 0], spine: [-0.03, 0.06, 0], chest: [-0.05, 0.1, 0], handL: [0.3, -0.12, 0.12], bladeL: [0.3, 0.4, 0.8], elbowL: [0.5, -0.8, -0.4] }), power: 1 }),
@@ -62,7 +63,7 @@ const SKILLS = {
     const turned = (p) => gunPose(p, { spin: [TAU] });
     return [
       [0, GUARD], [w * 0.2, HUG], [w * 0.34, gunPose(HUG, { at: [0, -0.2, 0], look: [0.36, 0] })], [w * 0.48, gunPose(TWIRL, { spin: [1.3] })], [w * 0.62, gunPose(TWIRL, { spin: [4.0] })],
-      [w * 0.8, turned(POINT)], [w, turned(SHOOT)], [w + 0.04, turned(kick(SHOOT, 0.5))], [w + 0.17, turned(SHOOT)], [w + v + r * 0.42, turned(CATCH)], [w + v + r * 0.66, turned(CATCH)], [end, turned(GUARD)],
+      [w * 0.8, turned(POINT)], [w, turned(SHOOT)], [w + 0.04, turned(kick(SHOOT, 0.5))], [w + 0.17, turned(SHOOT)], [w + v + r * 0.36, turned(CATCH)], [w + v + r * 0.54, turned(CATCH)], [w + v + r * 0.78, turned(LOWER)], [end, turned(GUARD)],
     ];
   },
 };

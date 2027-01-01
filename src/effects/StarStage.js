@@ -6,7 +6,7 @@ import { UltimateStage, glowMesh, stageMaterial, tint, wallMesh } from './Ultima
 const SEA = 0x4fb4ff;
 const PALE = 0xe2f6ff;
 const GOLD = 0xffdc7a;
-const HEIGHT = 3.35; // 星圖掛在頭上多高，不會蓋住人
+const HEIGHT = 3.05; // 星圖掛在頭上多高，不會蓋住人
 const SPREAD = 1.95;
 const BEHIND = 1.7; // 星圖在對手的後方（離鏡頭較遠的一側）
 /** 星圖：八顆星連成一把傘，最後中央的大星落下。[橫, 直]，-1～1 */
@@ -65,13 +65,15 @@ export class StarStage extends UltimateStage {
     const sheet = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
     this.lineState = new THREE.InstancedBufferAttribute(new Float32Array(LINES.length * 2), 2).setUsage(THREE.DynamicDrawUsage);
     sheet.setAttribute('state', this.lineState);
-    this.lines = this.add(sheet, stageMaterial('if(vUv.x>vState.x) discard; float d=abs(vUv.y*2.-1.); gl_FragColor=vec4(mix(color,light,step(d,.45)),(step(d,.45)*.5+.45)*vState.y);', { color: tint(SEA), light: tint(0xffffff) }, { state: true }), { order: 2, count: LINES.length });
+    this.lines = this.add(sheet, stageMaterial('if(vUv.x>vState.x) discard; float d=abs(vUv.y*2.-1.); gl_FragColor=vec4(mix(color,light,step(d,.45)),(step(d,.45)*.5+.45)*vState.y);', { color: tint(0x2f8fea), light: tint(0xffffff) }, { state: true }), { order: 2, count: LINES.length });
     // 星圖的外圈與刻度
     this.ring = this.add(new THREE.PlaneGeometry(2, 2), stageMaterial(`vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard; float a=atan(p.x,p.y)/6.28318+.5; if(a>reveal) discard;
       float tick=step(abs(fract(a*36.+time*.12)-.5),.05)*step(.9,r)*step(r,.955); float dots=step(length(vec2((fract(a*12.-time*.08)-.5)*r*.52,r-.82)),.016);
-      float l=max(max(step(abs(r-.975),.008),step(abs(r-.885),.005)),max(tick,dots)); if(l<.5) discard; gl_FragColor=vec4(mix(color,light,max(tick,dots)),.9*fade);`, { reveal: { value: 0 }, color: tint(SEA), light: tint(0xffffff) }), { order: 2 });
+      float l=max(max(step(abs(r-.97),.014),step(abs(r-.885),.008)),max(tick,dots)); if(l<.5) discard; gl_FragColor=vec4(mix(color,light,max(tick,dots)),.9*fade);`, { reveal: { value: 0 }, color: tint(0x2f8fea), light: tint(0xffffff) }), { order: 2 });
     // 水冠：一滴滴尖尖的水花往上衝，再落下
-    this.wall = wallMesh(this, 'float n=18.; float tent=1.-abs(fract(x*n)*2.-1.); float one=hash(vec2(floor(x*n),3.)); h=(.2+pow(tent,1.6)*(.35+.65*one))*sin(min(1.,phase*1.1+.08)*3.14159);', SEA, PALE);
+    this.wall = wallMesh(this, `float n=22.; h=0.; float up=sin(min(1.,phase*1.1+.08)*3.14159);
+      for(int k=0;k<2;k++){ float q=x*(n+float(k)*9.)+float(k)*.37; float tent=1.-abs(fract(q)*2.-1.); float one=hash(vec2(floor(q),3.+float(k))); h=max(h,(.16+pow(tent,2.6)*(.3+.7*one))*(k==0?1.:.7)); }
+      float drop=length(vec2((fract(x*n)-.5)*.5,(y-.3-.68*hash(vec2(floor(x*n),3.))-phase*.12)*2.4)); h*=up; if(y>h&&drop<.07*up) h=y+.02;`, SEA, PALE);
     this.glow = glowMesh(this, SEA, PALE);
   }
 
@@ -80,7 +82,7 @@ export class StarStage extends UltimateStage {
   onFall(strike, index) {
     const last = strike.def.id === this.ids.finale;
     const k = last ? COUNT - 1 : index % CHART.length;
-    this.#stars[k] = { strike, from: this.#spot(k, new THREE.Vector3()), gone: 0, size: last ? 1.15 : 0.3 + Math.min(index, 7) * 0.035 };
+    this.#stars[k] = { strike, from: this.#spot(k, new THREE.Vector3()), gone: 0, size: last ? 1.15 : 0.4 + Math.min(index, 7) * 0.05 };
   }
 
   onLand(strike, index) {
@@ -131,7 +133,7 @@ export class StarStage extends UltimateStage {
     for (let k = 0; k < COUNT; k++) {
       const star = this.#stars[k];
       const last = k === COUNT - 1;
-      let size = last ? 0 : 0.2 * pop(clamp01(this.#age * 5 - k * 0.3)) * (1 + 0.1 * Math.sin(this.time * 5 + k * 2));
+      let size = last ? 0 : 0.26 * pop(clamp01(this.#age * 5 - k * 0.3)) * (1 + 0.1 * Math.sin(this.time * 5 + k * 2));
       let bright = 0;
       this.#spot(k, this.#p);
       let roll = Math.sin(this.time * 1.6 + k) * 0.25;
@@ -172,7 +174,7 @@ export class StarStage extends UltimateStage {
       const length = p.distanceTo(q);
       const [[ax, ay], [bx, by]] = [CHART[a], CHART[b]];
       this.#q.copy(this.#turn).multiply(this.#flat.setFromAxisAngle(this.#z, Math.atan2(by - ay, bx - ax)));
-      this.lines.setMatrixAt(i, this.#m.compose(p, this.#q, this.#v.set(length, 0.045, 1)));
+      this.lines.setMatrixAt(i, this.#m.compose(p, this.#q, this.#v.set(length, 0.065, 1)));
       this.lineState.setXY(i, clamp01(this.#age * 3.2 - 0.35 - i * 0.14), cut ? 0 : this.#fade * (1 - fold));
     });
     this.lines.instanceMatrix.needsUpdate = this.lineState.needsUpdate = true;
@@ -192,7 +194,7 @@ export class StarStage extends UltimateStage {
   #drawMuzzle(attack, camera) {
     const t = attack ? attack.elapsed / attack.def.windup : 2;
     const on = attack && t > 0.25 && t < 1.5;
-    this.glow.userData.show(on ? (t < 1 ? clamp01((t - 0.25) * 1.5) * 0.75 : (1.5 - t) * 2) : 0, camera, t < 1 ? 0.3 + t * 0.35 : 0.9);
+    this.glow.userData.show(on ? (t < 1 ? clamp01((t - 0.25) * 1.5) * 0.75 : (1.5 - t) * 2) : 0, camera, t < 1 ? 0.25 + t * 0.25 : 0.65);
     if (!attack) return;
     this.view.model.bones.handR.localToWorld(this.#tip.set(...MUZZLE));
     this.glow.position.copy(this.#tip);

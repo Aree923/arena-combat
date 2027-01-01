@@ -82,7 +82,7 @@ const SKILLS = {
     const end = w + v + r;
     return [
       [0, GUARD], [w * 0.24, PROWL], [w * 0.4, pose(PROWL, { at: [0, -0.43, -0.02] })], [w * 0.62, at(0.8, SOAR)], [w * 0.88, at(TAU - 0.5, pose(SOAR, { at: [0, 0.16, 0] }))], [w, at(TAU, R(-1, 0.5))],
-      [w + 0.07, at(TAU, R(1.1, -0.3))], [w + 0.14, at(TAU, L(-1, 0.4))], [w + 0.21, at(TAU, L(1.1, -0.2))], [w + 0.3, at(TAU + 2.2, pose(PETAL, { roll: 0.5 }))], [w + 0.4, at(TAU + 5.2, PETAL)],
+      [w + 0.07, at(TAU, R(1.1, -0.3))], [w + 0.14, at(TAU, L(-1, 0.4))], [w + 0.21, at(TAU, L(1.1, -0.2))], [w + 0.27, at(TAU + 1.0, pose(PETAL, { handL: [0.16, -0.14, 0.34], bladeL: [0.15, 0.15, 1], elbowL: [0.6, -0.8, -0.2] }))], [w + 0.34, at(TAU + 2.9, PETAL)], [w + 0.43, at(TAU + 5.6, PETAL)],
       [w + 0.54, at(back - 0.15, STILL)], [w + 0.64, at(back, STILL)], [last - 0.07, at(back, STILL)], [last, at(back, FLICK)], [end, at(TAU * 3, GUARD)],
     ];
   },

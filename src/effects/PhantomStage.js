@@ -100,7 +100,7 @@ export class PhantomStage extends UltimateStage {
       const age = c ? c.age : -1;
       const head = clamp01(age / 0.05);
       const snap = this.#break >= 0 ? Math.max(0, 1 - Math.abs(this.#break - 0.05) * 14) : 0; // 斷開前一刻一起亮一下
-      const width = (cross ? 0.3 : 0.13 + i * 0.006) * Math.max(cross ? 0 : 0.24, 1 - age * (cross ? 3.2 : 7)) + snap * 0.05;
+      const width = (cross ? 0.2 : 0.13 + i * 0.006) * Math.max(cross ? 0 : 0.24, 1 - age * (cross ? 3.2 : 7)) + snap * 0.05;
       const length = cross ? 7.5 : 3 + i * 0.28;
       this.#q.copy(camera.quaternion).multiply(this.#roll.setFromAxisAngle(this.#z, ANGLES[i]));
       this.#p.copy(this.#center);

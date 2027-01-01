@@ -130,12 +130,12 @@ const SMEAR = pose(READY, {
   hand: [-0.16, -0.16, -0.06], blade: [0.5, 0.1, 0.86], edge: [0, 1, 0.1], elbow: [-0.7, 0.3, -0.8], left: [0.95, 0.1, 0.75, 1.15],
   footL: foot(0.2, 0.4, 0.15), footR: foot(-0.22, -0.32, -0.9, 0.3),
 });
-const WIPED = pose(SMEAR, { at: [0, -0.34, -0.08], hand: [-0.22, -0.13, -0.14], blade: [0.3, 0.02, 0.95], left: [1.25, 0.5, 0.1, 0.25] });
+const WIPED = pose(SMEAR, { at: [0, -0.34, -0.08], hand: [-0.22, -0.13, -0.14], blade: [0.3, 0.02, 0.95], left: [0.95, 0.35, 0.1, 0.3] });
 /** 轉圈：劍貼著地面拖一整圈。a 為劍相對於身體的方向 */
 const ring = (a, spin, change) => pose(READY, {
   at: [0, -0.24, 0.02], hips: [0.24, a * 0.2, 0.05], spine: [0.1, a * 0.14, 0.03], chest: [0.06, a * 0.22, 0], look: [0.05, a * 0.1],
   hand: [Math.sin(a - 0.3) * 0.4, -0.2, Math.cos(a - 0.3) * 0.38], blade: [Math.sin(a) * 0.96, -0.28, Math.cos(a) * 0.96], edge: [-Math.cos(a), 0.3, Math.sin(a)], elbow: [-0.35, -1, -0.15],
-  left: [-0.35, 0.85, 0.1, 0.3], spin: [spin], footL: foot(0.2, 0.12, 0.1, 0.3, 0.02), footR: foot(-0.22, -0.1, -0.4, 0.5, 0.03), ...change,
+  left: [-0.35, 0.6, 0.1, 0.3], spin: [spin], footL: foot(0.2, 0.12, 0.1, 0.3, 0.02), footR: foot(-0.22, -0.1, -0.4, 0.5, 0.03), ...change,
 });
 const turned = (p) => pose(p, { spin: [TAU] });
 const SKYWARD = chop(96 * RAD, {
