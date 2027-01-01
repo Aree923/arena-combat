@@ -15,7 +15,7 @@ else {
   const load = (name) => new GLTFLoader().loadAsync(`/art_preview/${name}.glb`), gltf = await load(q.get('glb') ?? 'blockout');
   if (q.get('hold')) for (const x of q.get('hold') === '2' ? [-0.18, 0.18] : [-0.18]) { const s = (await load('sword')).scene; s.position.set(x, 0.815, 0); gltf.scene.add(s); } // hold=2：雙手各一把
   const plainLook = q.get('plain'), flash = +(q.get('flash') ?? 0); // plain=1：不用分區，看貼圖原樣
-  const mask = plainLook || q.get('mask') === 'none' ? null : await new THREE.TextureLoader().loadAsync('/art_preview/alder_mask.png'); if (mask) { mask.flipY = false; mask.anisotropy = 4; }
+  const mask = plainLook || q.get('mask') === 'none' ? null : await new THREE.TextureLoader().loadAsync(`/art_preview/${q.get('mask') ?? 'alder_mask.png'}`); if (mask) { mask.flipY = false; mask.anisotropy = 4; }
   const inks = { body: [], face: [] }, INK = q.get('ink') ? parseInt(q.get('ink'), 16) : 0x2c1218;
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
