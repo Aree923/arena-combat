@@ -326,6 +326,19 @@ test('音效：每個配方都真的發出聲音且不破音；音量可調並�
   await expect.poll(() => page.evaluate(() => window.__arena?.audio.volume)).toBe(0.25);
 });
 
+test('音樂：點擊後播放、進戰鬥換曲、可單獨關閉並記住，不影響音效', async ({ page }) => {
+  const title = () => page.evaluate(() => window.__arena?.music.current?.title ?? null);
+  await expect.poll(title, { timeout: 60_000 }).toBe('雲海之上');
+  await start(page);
+  await expect.poll(title, { timeout: 60_000 }).toBe('破雲一戰');
+  await page.keyboard.press('Escape');
+  await page.locator('.pause').getByRole('button', { name: '關閉音樂' }).click();
+  await expect.poll(title).toBe(null);
+  expect(await page.evaluate(() => window.__arena.audio.volume)).toBe(0.6);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => window.__arena?.music.on)).toBe(false);
+});
+
 test('Esc 暫停時模擬完全停止，繼續後恢復', async ({ page }) => {
   await start(page);
   await expect.poll(async () => (await read(page)).elapsed).toBeGreaterThan(0.5);

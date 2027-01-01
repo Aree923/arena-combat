@@ -3,6 +3,7 @@ import { DEFAULT_DIFFICULTY } from '../ai/difficultyProfiles.js';
 import { OUTCOME } from '../combat/BattleSimulation.js';
 import { DEFAULT_CHOICE, createCharacterConfig, randomChoice } from '../characters/characterFactory.js';
 import { AudioManager } from '../audio/AudioManager.js';
+import { MusicPlayer, musicFor } from '../audio/MusicPlayer.js';
 import { CameraController } from '../controllers/CameraController.js';
 import { AccountClient } from '../net/AccountClient.js';
 import { OnlineMode } from '../net/OnlineMode.js';
@@ -56,6 +57,7 @@ export class Game {
     this.input = new InputController(canvas, { onPause: (o) => this.#onPauseRequest(o) });
     this.touch = new TouchControls(this.input, canvas);
     this.audio = new AudioManager();
+    this.music = new MusicPlayer(this.audio);
     this.accumulator = new FixedStepAccumulator();
     this.loop = new GameLoop((delta) => this.#frame(delta));
     this.account = new AccountClient();
@@ -113,6 +115,14 @@ export class Game {
         this.audio.play('ui_click');
         this.#saveSettings({ volume });
       },
+      onMusicVolume: (volume) => {
+        this.music.setVolume(volume);
+        this.ui.syncSettings(this.#settings);
+      },
+      onMusic: (on) => {
+        this.music.setOn(on);
+        this.ui.syncSettings(this.#settings);
+      },
       onSensitivity: (sensitivity) => {
         this.input.sensitivity = sensitivity;
         this.#saveSettings({ sensitivity });
@@ -135,6 +145,7 @@ export class Game {
     ui.addEventListener('click', (e) => {
       if (!e.target.closest('button, label')) return;
       this.audio.unlock();
+      this.music.start();
       this.audio.play('ui_click');
       if (this.input.touch && !e.target.closest('.fullscreen-toggle')) this.fullscreen.enterAutomatically();
     }, { capture: true });
@@ -148,7 +159,11 @@ export class Game {
       if (next !== G.BATTLE && next !== G.PAUSED) this.countdown.cancel();
       if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
       this.ui.show(next);
+      this.music.cue(...musicFor(next));
     });
+    this.music.cue('menu'); // 還沒有點擊時只記住，第一次點擊後才開始
+    setInterval(() => this.music.update(), 1000);
+    document.addEventListener('visibilitychange', () => this.audio.setHidden(document.hidden));
   }
 
   /** 最近用手指就切到觸控版面，用滑鼠或鍵盤就切回來；同一台裝置可隨時互換 */
@@ -194,7 +209,7 @@ export class Game {
 
   // —— 玩家資料與設定 ——
   get #settings() {
-    return { volume: this.audio.volume, sensitivity: this.input.sensitivity };
+    return { volume: this.audio.volume, music: this.music.audible ? this.music.volume : 0, sensitivity: this.input.sensitivity };
   }
 
   #setQuality(id) {
