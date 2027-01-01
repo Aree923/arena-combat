@@ -23,3 +23,16 @@
 - `build_lise.py`、`lise.glb`、`lise_dagger.glb`、`clips.json` 等是 0.10 的舊試做，沒有使用，新模型完成後刪除。
 - 下一步：步驟三、四，材質與綁定匯出（遮罩與分區已有，著色器不用再改；披帶要獨立成半透明網格）。莉絲的大招有 9 道殘影，放進遊戲前要先做簡化殘影，否則會超過 200,000 面。
 - 整體展示頁：`node art/lise/page/build.mjs <輸出>` → `shoot.mjs`（確認能開、拍圖）→ `poster.py`（展示圖）。私人頁面，不在遊戲裡。
+
+## 2027-01-01 更新：步驟三～五一次做完，等使用者試玩
+
+- 使用者看過髮型後說「可以了，直接幫我一條龍到給我測試」。**還沒得到上線同意，不要合併到 `main`。**
+- `rig.py`：莉絲的權重規則；跑完 `lise.py` 後執行，輸出 `lise.glb`（body、face、veil、shadow，2.4 MB）。匕首直接綁在手骨、併入 body，少四次繪製。`lise.blend` 現在是綁好骨架的版本。
+- `src/models/artSpecs.js`：每名正式角色不同的地方寫在這裡；`artModel.js` 已通用。加新角色：加一筆、把檔名加進 `vite.config.js` 的 `artVersion`。
+- 眉毛用 `throughHair()` 隔著瀏海淡淡透出；頭髮描邊獨立一色；同角對打的對手換成紫色（`VIOLET`）。
+- 動作：`lisePoses.js`（雙手姿勢、左右鏡射）、`liseClips.js`（待機、走跑、六段普攻、重擊、衝刺）、`liseActs.js`（閃避、受擊、Q、E、大招）。`reachRig.js` 支援雙手各拿一把；阿爾的動作資料逐位元相同。
+- 大招與 Q 的分身改用陰影的簡化網格（`model.ghost`），否則雙莉絲會超過 200,000 面。
+- 結果：穿模六項 PASS；拉伸最大約 2.0 倍（在標準線上）；雙莉絲最重畫面 196,440 面、67 次繪製；`simHash` 4de67750acdf 不變。**面數離上限只剩 3,560，再加東西前要先省。**
+- 工具都可用 `WHO=wind_daggers_female` 換成莉絲：`motion_shoot`、`motion_audit`、`battle_shoot`、`peak_audit`。
+- NOT TESTED：實機幀率、手機、真人對戰、使用者手感。
+- 已知：一開場會同時下載兩個模型（約 4.6 MB），角色變多後要改成只下載用得到的。
