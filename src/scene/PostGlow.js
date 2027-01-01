@@ -24,15 +24,15 @@ export class PostGlow {
       void main(){ vec3 c=texture2D(source,vUv).rgb*.227;
         c+=(texture2D(source,vUv+texel*1.385).rgb+texture2D(source,vUv-texel*1.385).rgb)*.316;
         c+=(texture2D(source,vUv+texel*3.231).rgb+texture2D(source,vUv-texel*3.231).rgb)*.0703; gl_FragColor=vec4(c,1.); }`, { source: { value: null }, texel: { value: new THREE.Vector2() } });
-    this.final = pass(`varying vec2 vUv; uniform sampler2D source; uniform sampler2D near_; uniform sampler2D wide;
+    this.final = pass(`varying vec2 vUv; uniform sampler2D source; uniform sampler2D near_; uniform sampler2D wide; uniform vec3 warm;
       void main(){
         vec3 c=texture2D(source,vUv).rgb; float l=dot(c,vec3(.30,.59,.11));
         c=mix(vec3(l),c,1.16);                                                   // 飽和度
         c=mix(c,c*c*(3.-2.*c),.34);                                              // 對比：暗部更沉、亮部更亮
-        c+=mix(vec3(.004,.002,.038),vec3(.022,.006,-.022),smoothstep(.15,.80,l)); // 暗部偏藍紫、亮部偏暖
+        c+=mix(vec3(.004,.002,.038),warm,smoothstep(.15,.80,l)); // 暗部偏藍紫、亮部偏暖
         vec3 g=texture2D(near_,vUv).rgb*.8+texture2D(wide,vUv).rgb*1.3; c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(g,0.,1.)*.85);
         vec2 q=vUv-.5; c*=1.-dot(q,q)*.42;
-        gl_FragColor=vec4(c,1.); }`, { source: { value: null }, near_: { value: null }, wide: { value: null } });
+        gl_FragColor=vec4(c,1.); }`, { source: { value: null }, near_: { value: null }, wide: { value: null }, warm: { value: new THREE.Vector3(0.022, 0.006, -0.022) } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
     this.quad.frustumCulled = false;
     this.#scene.add(this.quad);

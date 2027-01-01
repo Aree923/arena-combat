@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 src, out, who = sys.argv[1:4]; LEFT, RIGHT = sys.argv[4:6] or ('原本', '新的'); W, H, TOP = 800, 720, 90
 f = ([p for p in glob.glob('/usr/share/fonts/**/*', recursive=True) if 'CJK' in p and 'Bold' in p] + ['/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'])[0]; F = lambda s: ImageFont.truetype(f, s)
 # 名稱、標題、慢動作倍數（1 表示不重播）、正常速度播幾次
-LIST = [('idle', '待機', 1, 1), ('walk', '走路', 1, 1), ('run', '跑步', 2, 1), ('combo', '普攻六段', 3, 1), ('heavy', '重攻擊', 3, 1), ('dash', '閃避接衝刺攻擊', 3, 1), ('dodge_front', '往前閃避', 4, 1), ('dodge_back', '往後閃避', 4, 1), ('dodge_left', '往左閃避', 4, 1), ('dodge_right', '往右閃避', 4, 1),
+LIST = [('idle', '待機', 1, 1), ('walk', '走路 側面', 3, 1), ('walk_front', '走路 正面', 3, 1), ('run', '跑步 側面', 3, 1), ('run_front', '跑步 正面', 3, 1), ('combo', '普攻六段', 3, 1), ('heavy', '重攻擊', 3, 1), ('dash', '閃避接衝刺攻擊', 3, 1), ('dodge_front', '往前閃避', 4, 1), ('dodge_back', '往後閃避', 4, 1), ('dodge_left', '往左閃避', 4, 1), ('dodge_right', '往右閃避', 4, 1),
         ('skill1', 'Q 雙影隨行', 2, 1), ('skill2', 'E 穿風', 3, 1), ('ultimate', '大招 千影亂舞', 2, 1), ('hit_light', '受擊', 3, 1), ('hit_heavy', '被擊飛再起身', 2, 1), ('stunned', '失衡', 1, 1), ('defeated', '倒下', 1, 1)]
 enc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W*2}x{H+TOP}', '-r', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 total = 0; marks = []

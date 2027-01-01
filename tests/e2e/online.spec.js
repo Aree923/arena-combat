@@ -207,6 +207,7 @@ test('手機對手機：雙方同時移動與攻擊，雙方同步', async ({ br
   const [a, b] = [await open(browser, PHONE, '手機甲'), await open(browser, PHONE, '手機乙')];
   await privateRoom(a, b);
   await fight(a, b, ['water_sword_female', 'physical_axe_male']);
+  for (const p of [a, b]) expect(await p.evaluate(() => window.__arena.scene.arena.home.visible)).toBe(false); // 真人對戰用天穹鬥技場
   await Promise.all([record(a), record(b)]);
   await Promise.all([huntTouch(a), huntTouch(b)]);
   await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).flow).toMatch(/VICTORY|DEFEAT|DRAW/)));

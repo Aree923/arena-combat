@@ -11,7 +11,7 @@ const DIVE = pose(GUARD, {
   footL: foot(0.08, 0.44, 0, -0.1, 0.07), footR: foot(-0.08, -0.56, 0, 1.2, 0.14),
 });
 const DIVE_STOP = pose(GUARD, {
-  at: [0, -0.33, -0.08], hips: [0.24, -0.4, 0], spine: [0.14, -0.08, 0], chest: [0.1, -0.08, 0], look: [0.02, 0],
+  at: [0, -0.16, -0.06], hips: [0.16, -0.4, 0], spine: [0.14, -0.08, 0], chest: [0.1, -0.08, 0], look: [0.02, 0],
   hand: [-0.3, -0.2, -0.1], blade: [-0.85, -0.05, 0.3], handL: [0.02, -0.22, 0.26], bladeL: [-0.55, 0.2, 0.8], footL: foot(0.14, 0.38, 0.1), footR: foot(-0.16, -0.3, -0.6, 0.7),
 });
 const HOP = pose(GUARD, {
@@ -20,22 +20,25 @@ const HOP = pose(GUARD, {
   footL: foot(0.1, 0.34, 0, -0.2, 0.24), footR: foot(-0.1, 0.06, -0.1, 0.6, 0.22),
 });
 const HOP_STOP = pose(GUARD, {
-  at: [0, -0.37, 0.02], hips: [0.5, -0.25, 0], spine: [0.22, -0.05, 0], chest: [0.14, -0.05, 0], look: [-0.02, 0],
+  at: [0, -0.18, 0.02], hips: [0.28, -0.25, 0], spine: [0.22, -0.05, 0], chest: [0.14, -0.05, 0], look: [-0.02, 0],
   hand: [-0.34, -0.2, -0.06], blade: [-0.9, 0.05, 0.1], handL: [0.06, -0.24, 0.28], bladeL: [-0.35, 0.1, 0.92], footL: foot(0.15, 0.34, 0.1, 0.1), footR: foot(-0.17, -0.34, -0.5, 0.85),
 });
 /** 往左滑開：雙臂先收緊、身體轉一圈，再展開煞住 */
-const PIVOT = pose(CROSSED, { at: [0.05, -0.16, 0], hips: [0.14, 0, -0.26], footL: foot(0.24, 0.05, 0.2, 0.5, 0.06), footR: foot(-0.16, -0.05, -0.1, 0.9, 0.1) });
+const PIVOT = pose(CROSSED, { at: [0.05, 0.03, 0], hips: [0.08, 0, -0.26], footL: foot(0.24, 0.05, 0.2, 0.5, 0.06), footR: foot(-0.16, -0.05, -0.1, 0.9, 0.1) });
 const SLIDE = pose(OPEN, {
-  at: [0.06, -0.3, 0], hips: [0.3, -0.1, 0.16], spine: [0.12, -0.05, 0.06], chest: [0.05, -0.05, 0.03], footL: foot(0.34, 0.12, 0.4), footR: foot(-0.26, -0.12, -0.4, 0.7), handL: [0.28, -0.2, 0.2], bladeL: [0.3, 0.1, 0.95],
+  at: [0.06, -0.14, 0], hips: [0.17, -0.1, 0.16], spine: [0.12, -0.05, 0.06], chest: [0.05, -0.05, 0.03], footL: foot(0.34, 0.12, 0.4), footR: foot(-0.26, -0.12, -0.4, 0.7), handL: [0.28, -0.2, 0.2], bladeL: [0.3, 0.1, 0.95],
 });
 const turnAside = (d, turn) => [[0, pose(PIVOT, { spin: [0] })], [d * 0.1, pose(PIVOT, { spin: [turn * 0.16] })], [d * 0.5, pose(SLIDE, { spin: [turn * 0.95] })], [d * 0.66, pose(SLIDE, { spin: [turn] })], [d, pose(GUARD, { spin: [turn] })]];
 const straight = (d, leap, stop) => [[0, leap], [d * 0.2, leap], [d * 0.46, stop], [d * 0.66, pose(stop, { at: [stop.at[0], stop.at[1] + 0.03, stop.at[2]] })], [d, GUARD]];
+
+/** 站得住的受擊與失衡不必跟著阿爾蹲那麼低；被擊飛與倒下維持原樣 */
+const upright = (name, p) => (['hit_knockback', 'defeated'].includes(name) ? p : pose(p, { at: [p.at[0], p.at[1] * 0.5, p.at[2]] }));
 
 /** 受擊與倒下：身體的反應和阿爾相同，換成雙手匕首；備戰姿勢換成她自己的 */
 export function liseReactions(dodge) {
   const d = dodge.duration;
   const shared = reactionKeys(dodge);
-  const own = Object.fromEntries(['hit_flinch', 'hit_light', 'hit_heavy', 'hit_knockback', 'stunned', 'defeated'].map((name) => [name, shared[name].map(([t, p]) => [t, p === READY ? GUARD : toDual(p)])]));
+  const own = Object.fromEntries(['hit_flinch', 'hit_light', 'hit_heavy', 'hit_knockback', 'stunned', 'defeated'].map((name) => [name, shared[name].map(([t, p]) => [t, p === READY ? GUARD : upright(name, toDual(p))])]));
   const fallen = own.defeated.at(-1);
   fallen[1] = pose(fallen[1], { bladeL: [0.94, 0.02, -0.34], edgeL: [0, 0, 1] }); // 倒地時匕首平放，不會插進地面
   for (const key of own.hit_knockback.slice(3, 5)) key[1] = pose(key[1], { look: [0.3, 0] }); // 她的後髮較長，頭抬太高會碰到背
@@ -44,13 +47,15 @@ export function liseReactions(dodge) {
 
 // ── 技能 ──────────────────────────────────────────────
 /** Q 雙影隨行：踮腳收緊，轉身把兩道分身甩出去 */
-const CALL = pose(OPEN, { at: [0, 0.0, 0.02], hips: [-0.04, 0, 0], chest: [-0.2, 0, 0], look: [-0.12, 0], hand: [-0.36, 0.06, 0.16], blade: [-0.7, 0.6, 0.35], handL: [0.36, 0.06, 0.16], bladeL: [0.7, 0.6, 0.35], footL: foot(0.07, 0.08, 0.1, 0.7), footR: foot(-0.08, -0.06, -0.1, 0.75) });
+const CALL = pose(OPEN, { at: [0, 0.07, 0.02], hips: [-0.04, 0, 0], chest: [-0.2, 0, 0], look: [-0.12, 0], hand: [-0.36, 0.06, 0.16], blade: [-0.7, 0.6, 0.35], handL: [0.36, 0.06, 0.16], bladeL: [0.7, 0.6, 0.35], footL: foot(0.07, 0.08, 0.1, 0.7), footR: foot(-0.08, -0.06, -0.1, 0.75) });
 
 /** E 穿風：縮身消失，在對手背後現身反手橫斬 */
 const VANISH = pose(CROSSED, { at: [0, -0.34, -0.02], hips: [0.5, -0.5, 0], spine: [0.24, -0.1, 0], chest: [0.2, -0.15, 0], look: [0.1, 0] });
-/** 大招 千影亂舞：蹲低 → 躍起旋轉 → 在殘影之間連斬 → 雙匕首交叉收勢 */
+/** 起跳前的蓄力，只壓低一瞬間 */
+const CROUCH = pose(VANISH, { at: [0, -0.2, 0], hips: [0.28, -0.3, 0], spine: [0.14, -0.1, 0] });
+/** 大招 千影亂舞：蓄力 → 躍起旋轉 → 在殘影之間連斬 → 雙匕首交叉收勢 */
 const SOAR = pose(CROSSED, { at: [0, 0.2, 0], hips: [-0.05, 0, 0], spine: [-0.06, 0, 0], chest: [-0.1, 0, 0], look: [0.15, 0], footL: foot(0.06, 0.06, 0, 0.9, 0.36), footR: foot(-0.07, -0.16, 0, 1.2, 0.42) });
-const BOW = pose(CROSSED, { at: [0, -0.34, 0.06], hips: [0.46, 0.1, 0], look: [-0.05, 0], hand: [0.2, -0.3, 0.2], blade: [0.8, -0.3, 0.5], handL: [-0.2, -0.33, 0.25], bladeL: [-0.8, -0.3, 0.5], footL: foot(0.15, 0.36, 0.1), footR: foot(-0.16, -0.34, -0.3, 0.9) });
+const BOW = pose(CROSSED, { at: [0, -0.14, 0.04], hips: [0.3, 0.1, 0], look: [-0.05, 0], hand: [0.2, -0.3, 0.2], blade: [0.8, -0.3, 0.5], handL: [-0.2, -0.33, 0.25], bladeL: [-0.8, -0.3, 0.5], footL: foot(0.15, 0.36, 0.1), footR: foot(-0.16, -0.34, -0.3, 0.9) });
 const LAND = { footR: foot(-0.12, 0.3, -0.05, 0.1), footL: foot(0.13, -0.28, 0.4, 0.7) };
 const strokes = { extend: 0.96, off: TRAIL, ...LAND };
 
@@ -67,7 +72,7 @@ const SKILLS = {
     const L = (a, e) => mirror(R(a, e));
     const turned = (p) => pose(p, { spin: [TAU] });
     return [
-      [0, GUARD], [w * 0.3, VANISH], [w * 0.55, pose(SOAR, { spin: [0.6] })], [w * 0.88, pose(SOAR, { spin: [TAU - 0.5], at: [0, 0.1, 0] })], [w, turned(R(-1, 0.5))],
+      [0, GUARD], [w * 0.3, CROUCH], [w * 0.55, pose(SOAR, { spin: [0.6] })], [w * 0.88, pose(SOAR, { spin: [TAU - 0.5], at: [0, 0.1, 0] })], [w, turned(R(-1, 0.5))],
       [w + beat * 0.5, turned(R(1.1, -0.3))], [w + beat * 1.1, turned(L(-1, 0.4))], [w + beat * 1.7, turned(L(1.1, -0.2))], [w + beat * 2.4, turned(R(-1, -0.3))], [w + beat * 3, turned(R(1.1, 0.5))], [w + beat * 3.7, turned(COILED)], [w + beat * 4.3, turned(FANGS)],
       [w + v, turned(FANGS)], [w + v + r * 0.35, turned(BOW)], [w + v + r * 0.55, turned(BOW)], [w + v + r, turned(GUARD)],
     ];
