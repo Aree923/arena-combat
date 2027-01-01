@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>幻風・莉絲 整體展示</title>
+<meta name="claude:search" content="可以用滑鼠或手指旋轉、放大的 3D 角色展示頁：日系動漫風格的雙匕首女角「幻風・莉絲」，薄荷綠短髮、葉片裙與半透明披帶，淺暖色背景。按鈕可切換正面、斜前、側面、背面與臉部特寫，也能自動旋轉，類似遊戲的角色檢視或 3D 模型檢視器。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&family=Noto+Sans+TC:wght@400;500&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#dcbdb4 radial-gradient(75% 65% at 50% 42%,#fff7f0,#f3dfd5 55%,#dcbdb4);background-attachment:fixed;color:#f2fffa;font:16px/1.5 "Noto Sans TC",sans-serif;overflow:hidden;height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}
+main{position:relative}
+#stage{position:absolute;inset:0;touch-action:none;cursor:grab}#stage:active{cursor:grabbing}canvas{display:block}
+h1{position:absolute;left:24px;top:20px;margin:0;font:700 clamp(28px,5vw,46px)/1.1 "Noto Serif TC",serif;color:#06302d;pointer-events:none}
+#say{position:absolute;inset:auto 0 45%;text-align:center;margin:0;color:#06302d}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px;background:#0b302d}
+button{font:500 16px "Noto Sans TC",sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:#1d5a54;color:#f2fffa;cursor:pointer}
+button:hover{background:#2a756d}button:focus-visible{outline:3px solid #ffe2a0;outline-offset:2px}#spin{background:#e9c680;color:#1d2b22}#spin:hover{background:#f4d79a}
+@media(max-width:480px){button{padding:0 11px}h1{left:16px;top:14px}}
+</style>
+</head>
+<body>
+<main><div id="stage"></div><h1>幻風・莉絲</h1><p id="say">模型載入中…</p></main>
+<nav aria-label="鏡頭">
+<button id="front" data-shot="front">正面</button><button id="q" data-shot="q">斜前</button><button id="side" data-shot="side">側面</button><button id="back" data-shot="back">背面</button><button id="face" data-shot="face">臉部</button><button id="spin" aria-pressed="true">停止旋轉</button>
+</nav>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>

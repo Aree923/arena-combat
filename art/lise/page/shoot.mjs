@@ -1,0 +1,10 @@
+// node art/lise/page/shoot.mjs <頁面資料夾> <輸出資料夾>：開頁面確認能用，並拍展示圖
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { chromium } from '@playwright/test';
+const [, , dir, out] = process.argv, type = { html: 'text/html', js: 'text/javascript', json: 'application/json', png: 'image/png', css: 'text/css' };
+const s = http.createServer((q, r) => { const f = path.join(dir, q.url === '/' ? 'index.html' : path.normalize(q.url)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', type[f.split('.').pop()] ?? ''); r.end(fs.readFileSync(f)); }).listen(5198);
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const open = async (width, height) => { const p = await b.newPage({ viewport: { width, height } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_|fonts/.test(m.text()) && console.log(m.text())); await p.goto('http://127.0.0.1:5198/'); await p.waitForFunction(() => window.lise?.ready, null, { timeout: 90000 }); return p; };
+for (const [n, w, h] of [['pc', 1280, 800], ['phone', 390, 800]]) { const p = await open(w, h); await p.screenshot({ path: `${out}/page_${n}.png` }); if (n === 'pc') { await p.click('#back'); await p.waitForTimeout(6000); await p.screenshot({ path: `${out}/page_back.png` }); } await p.close(); }
+const p = await open(1300, 1900); await p.addStyleTag({ content: 'nav{display:none}body{display:block!important}main{height:100vh}' }); await p.waitForTimeout(500);
+for (const [n, ...v] of [['hero', 28, 0.04, 0.88, 1.92], ['o_front', 0, 0.03, 0.88, 1.92], ['o_side', 90, 0.03, 0.88, 1.92], ['o_back', 205, 0.05, 0.88, 1.92]]) fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await p.evaluate((a) => window.lise.shot(...a), v)).split(',')[1], 'base64'));
+process.exit(0);
