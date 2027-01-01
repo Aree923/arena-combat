@@ -216,6 +216,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     /** 分身用的簡化網格：完整身體一次三個會超過面數預算 */
     ghost: geometry.ghost,
     slashTint: spec.slashTint,
+    slashSlim: spec.slashSlim,
     hemTip: spec.hemTip,
     createClips(character, speed) {
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);

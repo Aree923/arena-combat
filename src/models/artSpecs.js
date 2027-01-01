@@ -11,10 +11,11 @@ import { flameLooseness } from './looseParts.js';
  * ink：描邊顏色；hair 有值時頭髮改用自己的細線。brow：眉毛淡淡透出瀏海
  * hemTip：後裙最長那片的末端，相對於最後一節飄動骨；比預設長時要寫，才不會穿進腿
  * loose：身體上會隨慣性飄動的部位；rival：同一名角色對打時對手的換色（GLSL），沒有時用共用的
+ * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
 export const ALDER_ART = Object.freeze({
   bones: [], flow: [], scale: 1.09, held: true, veil: false, brow: false,
-  ink: Object.freeze({ body: 0x2c1218 }), loose: flameLooseness, slashTint: null,
+  ink: Object.freeze({ body: 0x2c1218 }), loose: flameLooseness, slashTint: null, slashSlim: [1, 1],
   createClips: createAlderClips, createBladePath,
 });
 
@@ -26,7 +27,7 @@ const VIOLET = `
         }`;
 export const LISE_ART = Object.freeze({
   bones: LISE.bones, flow: LISE.flow, scale: 1.03, held: false, veil: true, brow: true,
-  ink: Object.freeze({ body: 0x17332f, face: 0x7a3a30, hair: 0x2f7772 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.05), rival: VIOLET, slashTint: [0.3, 0.72, 0.78],
+  ink: Object.freeze({ body: 0x17332f, face: 0x7a3a30, hair: 0x2f7772 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.05), rival: VIOLET, slashTint: [0.3, 0.72, 0.78], slashSlim: [0.45, 0.72],
   createClips: createLiseClips, createBladePath: createLiseBlades,
 });
 

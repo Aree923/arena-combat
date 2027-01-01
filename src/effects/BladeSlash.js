@@ -24,7 +24,7 @@ export class BladeSlash {
     this.onSlam = onSlam;
     this.path = view.model.bladePath;
     this.geometries = new Map();
-    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) } };
+    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) }, slim: { value: new THREE.Vector2(...(view.model.slashSlim ?? [1, 1])) } };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       transparent: true,
@@ -34,7 +34,7 @@ export class BladeSlash {
       blendSrc: THREE.OneFactor, // 預乘：中心發亮、邊緣仍能壓過淺色地面
       blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec2 vUv; uniform float time; uniform float head; uniform float fade; uniform float thrust; uniform vec3 color; uniform vec3 light; uniform vec3 tint;
+      fragmentShader: `varying vec2 vUv; uniform float time; uniform float head; uniform float fade; uniform float thrust; uniform vec3 color; uniform vec3 light; uniform vec3 tint; uniform vec2 slim;
         float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
         void main(){
@@ -43,23 +43,24 @@ export class BladeSlash {
           float flow=noise(vec2(vUv.x*9.-time*3.,v*3.5))*.6+noise(vec2(vUv.x*24.-time*7.,v*8.))*.4;
           float a, core;
           if(thrust>.5){ // 直刺：一束向前收尖的火
-            float w=abs(v-.5)*2.; float shape=(1.-vUv.x*.85)*(.35+.65*smoothstep(0.,.25,vUv.x))*(1.-gone*.8);
+            float w=abs(v-.5)*2./slim.x; float shape=(1.-vUv.x*.85)*(.35+.65*smoothstep(0.,.25,vUv.x))*(1.-gone*.8);
             a=1.-smoothstep(shape*.8,shape,w+(flow-.5)*.35); core=1.-smoothstep(0.,shape*.5,w);
-          } else { // 弧：外緣銳利，越早掃過的地方越窄，尾端燒成火舌
+          } else { // 弧（slim.x 由外緣往內收窄，外緣的位置不動）：外緣銳利，越早掃過的地方越窄，尾端燒成火舌
+            if(v<=1.) v=1.-(1.-v)/slim.x;
             float tail=clamp(age*.95+gone*.55,0.,1.);
             float inner=mix(.20,.94,pow(tail,.75))+(flow-.5)*.42*(.35+tail);
             float outer=.97-gone*.05;
             a=smoothstep(inner,inner+.07,v)*(1.-smoothstep(outer,outer+.03,v));
             core=smoothstep(.72,.93,v+(1.-tail)*.14)*(1.-tail*.75);
             if(v>1.5){ // 刀鋒的厚度：垂直於刃面的新月，弧面側對鏡頭時也有份量
-              float w=abs(v-2.5)*2.; float thick=(1.-pow(tail,.7))*smoothstep(0.,.2,age)*smoothstep(0.,.14,vUv.x)*(.8+.45*flow);
+              float w=abs(v-2.5)*2./slim.x; float thick=(1.-pow(tail,.7))*smoothstep(0.,.2,age)*smoothstep(0.,.14,vUv.x)*(.8+.45*flow);
               a=1.-smoothstep(thick*.86,thick+.02,w); core=1.-smoothstep(0.,thick*.62,w); }
           }
           a*=smoothstep(gone*1.15-.25,gone*1.15,flow+.12); if(a<.02) discard;
           vec3 deep=color*tint; vec3 c=mix(deep,color*1.08,smoothstep(.25,.62,flow+core*.35)); c=mix(c,light,smoothstep(.35,.75,core)); c=mix(c,vec3(1.),smoothstep(.82,1.,core)*.8);
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
-          float body=a*mix(.72,.96,core); gl_FragColor=vec4(gl_FragColor.rgb*a,body);
+          a*=slim.y; float body=a*mix(.72,.96,core); gl_FragColor=vec4(gl_FragColor.rgb*a,body);
         }`,
     });
     this.empty = new THREE.PlaneGeometry(0.01, 0.01).deleteAttribute('normal');

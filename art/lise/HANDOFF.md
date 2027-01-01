@@ -36,3 +36,10 @@
 - 工具都可用 `WHO=wind_daggers_female` 換成莉絲：`motion_shoot`、`motion_audit`、`battle_shoot`、`peak_audit`。
 - NOT TESTED：實機幀率、手機、真人對戰、使用者手感。
 - 已知：一開場會同時下載兩個模型（約 4.6 MB），角色變多後要改成只下載用得到的。
+
+## 2027-01-01 刀光改細（等使用者確認）
+
+- 普攻第四、五段往上撩的刀光太大太亮，和匕首不相稱。`artSpecs.js` 新增 `slashSlim: [寬度, 濃度]`，莉絲 `[0.45, 0.72]`、阿爾 `[1, 1]`（不變）。只在 `BladeSlash` 的著色器由外緣往內收窄，外緣位置、判定與傷害都沒動；重攻擊、衝刺攻擊也套用。
+- 要改回來：莉絲的 `slashSlim` 設成 `[1, 1]`。
+- 前後對照：`compare_film.mjs new` 改前、改後各拍一次，放進 `old`、`new`，再跑 `compare_film.py … 莉絲 改之前 改之後`。
+- 仍未得到上線同意，不要合併到 `main`。
