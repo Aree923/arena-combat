@@ -219,6 +219,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     slashTint: spec.slashTint,
     slashSlim: spec.slashSlim,
     hemTip: spec.hemTip,
+    steps: spec.steps && { ...spec.steps, scale: spec.scale },
     createClips(character, speed) {
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);
       return spec.createClips(character, { ...speed, scale: spec.scale });

@@ -21,6 +21,10 @@ const LIST = [
   ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')],
   ['hit_light', 1.7, 60, () => ({}), tap('attack')], ['hit_heavy', 2, 130, () => ({}), (f) => (f < 20 ? { heavy: f < 2, heavyHold: true } : {})], ['stunned', 1.7, 120, () => ({}), tap('attack'), { daze: true }], ['defeated', 1.7, 130, () => ({}), tap('attack'), { last: true }],
 ];
+// 邊走邊出手（遠程角色）：要指定段落名稱才會拍
+const go = (moveX, moveZ, dist, more = (f) => ({ attack: f < 130 && f % 2 === 0 })) => [dist, 165, (f) => ({ moveX, moveZ, ...more(f) })];
+const MOVING = { shoot_front: go(0, 1, 11), shoot_back: go(0, -1, 5), shoot_left: go(1, 0, 7), shoot_right: go(-1, 0, 7), shoot_slant: go(0.7, 0.7, 11), shoot_heavy: go(-0.7, -0.7, 6, (f) => (f % 80 < 14 ? { heavy: f % 80 < 2, heavyHold: true } : {})) };
+LIST.push(...only.filter((n) => MOVING[n]).map((n) => [n, ...MOVING[n]]));
 const FAR = weapon === 'bow' || weapon === 'pistol' ? { combo: 6, heavy: 7, dash: 9, skill1: 6, skill2: 2.5, ultimate: 6 } : {}; // 遠程武器站遠一點，才看得到飛出去的箭
 for (const [name, near, frames, mine, foes = () => ({}), opt = {}] of LIST) {
   const dist = FAR[name] ?? near;
