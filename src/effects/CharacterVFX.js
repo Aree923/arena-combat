@@ -9,7 +9,7 @@ const ROCKS = 60;
 const CAGE_PILLARS = 11;
 const PHANTOM_FADE = 0.22; // 揮擊落下後殘影消散的時間
 
-const [STONE, SANDSTONE, BASALT, LAVA] = [0xa89272, 0xc4a878, 0x4a3431, 0xff7a2a].map((c) => new THREE.Color(c));
+const [STONE, SANDSTONE, BASALT, LAVA, GRANITE] = [0xa89272, 0xc4a878, 0x4a3431, 0xff7a2a, 0x7a5c42].map((c) => new THREE.Color(c));
 
 const usesStyle = (character, style) => character.skills.list.some((s) => s.projectile?.style === style);
 /** 該角色的技能或衍生打擊是否會用到殘影 */
@@ -21,6 +21,7 @@ const CRYSTAL = new Set(['aisa', 'vicky', 'elen', 'rico']);
 function pillarStyle(character) {
   const { appearance: look, element } = character.config;
   if (element === 'fire') return { sharp: true, colors: [BASALT, LAVA] };
+  if (look.design === 'dorn') return { sharp: true, slim: 0.9, tall: 0.72, colors: [GRANITE, SANDSTONE] }; // 大招外圈已有群山，近處的岩柱收細、變矮，才看得到人
   if (element === 'earth' && !CRYSTAL.has(look.design)) return { sharp: false, colors: [STONE, SANDSTONE] };
   return { sharp: true, colors: [new THREE.Color(look.glow).lerp(new THREE.Color(look.light), 0.35), new THREE.Color(look.light)] };
 }
@@ -59,7 +60,7 @@ export class CharacterVFX {
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2 + strike.id;
         const r = strike.radius * (0.62 + (k % 2) * 0.24);
-        this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, (style.sharp ? 0.17 : 0.24) + (k % 3) * 0.05, height * (1 - (k % 3) * 0.24), 0.6, style, k, a);
+        this.#raise(strike.position.x + Math.sin(a) * r, strike.position.z + Math.cos(a) * r, ((style.sharp ? 0.17 : 0.24) + (k % 3) * 0.05) * (style.slim ?? 1), height * (style.tall ?? 1) * (1 - (k % 3) * 0.24), 0.6, style, k, a);
       }
     });
   }

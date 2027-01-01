@@ -14,6 +14,7 @@ import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
+import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { LISE } from './designs/lise.js';
 import { flameLooseness } from './looseParts.js';
@@ -76,10 +77,13 @@ export const AMY_ART = Object.freeze({
 });
 
 /** 全場最寬：骨架的肩膀每側多 5 公分。大劍雙手握，刀光寬而厚 */
+const rips = new Map();
+const dornBeats = (def) => (def.id === 'dorn_colossus' ? rips.get(def) ?? rips.set(def, mountainBeats(def)).get(def) : undefined);
 export const DORN_ART = Object.freeze({
   bones: [], flow: [], shoulder: DORN_SHOULDER, scale: 1.12, held: true, veil: false, brow: false,
   ink: Object.freeze({ body: 0x2a1c14, hair: 0x5a3a18 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.31, -0.04), hemSpread: 0.1, slashTint: [0.72, 0.5, 0.34], slashSlim: [1, 0.92],
   createClips: createDornClips, createBladePath: createDornBlades,
+  Slash: MountainSlash, slashBeats: dornBeats, crestLift: 1.75,
 });
 
 /** 緋紅換成靛藍：皮膚、鋼與頭髮的紅都沒有高出綠藍這麼多，不會被換到 */

@@ -101,17 +101,23 @@ const BRACE = two({ ...LEVEL, at: [0, -0.32, 0.02], hips: [0.26, -0.38, -0.04], 
 
 /**
  * 大招 擎天群岳：雙腳先踩實，把巨劍高高提起，左腳重踏的同時直插進地裡。
- * 之後雙腳與劍都釘住不動，四根岩柱每拔起一根，身體就再往下沉一點、不彈回來；最後用腿的力量把劍拔出來
+ * 之後雙腳與劍都釘住不動，四根岩柱每拔起一根，身體就再往下沉一點、不彈回來；最後腿一蹬，把劍從地裡掀起來，山跟著崩
  */
 const plunge = (high, change) => fall(-86 * RAD, { side: 0.02, lead: [0, 0, 1], elbow: [-0.9, 0.1, 0.2], mid: [0, high, 0.3], ...change });
 const ROOT_R = foot(-0.27, -0.25, -0.6);
 const ROOT_L = foot(0.27, 0.3, 0.3);
-const HEFT = plunge(0.22, { mid: [0, 0.22, 0.26], at: [-0.03, -0.06, -0.06], hips: [-0.06, -0.05, 0], spine: [-0.1, 0, 0], chest: [-0.12, 0, 0], look: [-0.06, 0], footL: foot(0.2, 0.25, 0.12), footR: ROOT_R });
-const HEFT_STEP = pose(HEFT, { at: [-0.05, -0.05, -0.07], footL: foot(0.23, 0.27, 0.2, 0.05, 0.13) });
+/** 沉到最低，把整座山的重量攬進劍裡 */
+const GATHER = fall(-34 * RAD, { side: -0.12, at: [-0.01, -0.3, -0.04], hips: [0.36, -0.12, 0], spine: [0.14, -0.04, 0], chest: [0.08, -0.04, 0], look: [0.12, 0], mid: [0.02, -0.3, 0.3], footL: foot(0.235, 0.28, 0.2), footR: ROOT_R });
+/** 頂天立地：全身拉直、劍尖朝下舉過頭頂 */
+const HEFT = plunge(0.29, { mid: [0, 0.29, 0.25], at: [-0.03, -0.04, -0.07], hips: [-0.1, -0.05, 0], spine: [-0.15, 0, 0], chest: [-0.18, 0, 0], look: [-0.3, 0], footL: foot(0.23, 0.27, 0.2), footR: ROOT_R });
+const HEFT_STEP = pose(HEFT, { at: [-0.055, -0.03, -0.08], look: [-0.12, 0], footL: foot(0.24, 0.28, 0.2, 0.05, 0.17) });
 const DRIVEN = plunge(-0.2, { at: [0, -0.3, 0.02], hips: [0.3, 0, 0], spine: [0.12, 0, 0], chest: [0.08, 0, 0], look: [0.06, 0], footL: ROOT_L, footR: ROOT_R });
 /** k：已經拔起幾根岩柱 */
 const press = (k) => pose(DRIVEN, { at: [0, -0.3 - k * 0.018, 0.02], hips: [0.3 + k * 0.02, 0, 0] });
-const HAUL = fall(-72 * RAD, { side: 0.0, lead: [0, 0.1, 1], elbow: [-0.9, 0, 0.1], mid: [0, -0.16, 0.3], at: [0, -0.15, 0], hips: [0.1, -0.04, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], look: [0.03, 0], footL: ROOT_L, footR: ROOT_R });
+/** 拔劍上撩：腿先蹬、劍由地裡一路掀到頭頂，停住 */
+const HAUL = fall(-40 * RAD, { side: 0.0, lead: [0, 0.4, 1], elbow: [-0.9, 0, 0.1], mid: [0, -0.22, 0.36], at: [0, -0.25, 0.02], hips: [0.24, -0.02, 0], spine: [0.08, 0, 0], chest: [0.04, 0, 0], look: [0.04, 0], footL: ROOT_L, footR: ROOT_R });
+const HEAVE = fall(28 * RAD, { side: 0.0, elbow: [-0.9, -0.1, 0.1], mid: [0, 0.02, 0.38], at: [0, -0.15, 0], hips: [0.04, 0, 0], spine: [0, 0, 0], chest: [-0.04, 0, 0], look: [0, 0], footL: ROOT_L, footR: ROOT_R });
+const SUMMIT = fall(98 * RAD, { side: 0.0, elbow: [-0.9, -0.1, 0.1], mid: [0, 0.27, 0.24], at: [0, -0.1, -0.04], hips: [-0.1, 0, 0], spine: [-0.12, 0, 0], chest: [-0.14, 0, 0], look: [0.04, 0], footL: ROOT_L, footR: ROOT_R });
 /** 拔出來之後兩腳輪流收回備戰的位置，不在地上拖 */
 const REST_L = ready({ at: [-0.03, -0.1, 0], footL: foot(0.235, 0.275, 0.2, 0.05, 0.06), footR: ROOT_R });
 
@@ -121,7 +127,7 @@ const SKILLS = {
   dorn_colossus: ({ windup: w, active: v, recovery: r, waves }) => {
     const { count = 4, interval = v / 4 } = waves ?? {};
     const pulses = Array.from({ length: count - 1 }, (_, i) => w + (i + 1) * interval).filter((t) => t < w + v - 0.03);
-    return [[0, READY], [w * 0.5, HEFT], [w * 0.74, HEFT_STEP], [w, DRIVEN], ...pulses.flatMap((t, i) => [[t - 0.05, press(i)], [t + 0.05, press(i + 1)]]), [w + v, press(pulses.length)], [w + v + r * 0.2, press(pulses.length)], [w + v + r * 0.55, HAUL], [w + v + r * 0.8, REST_L], [w + v + r, READY]];
+    return [[0, READY], [w * 0.28, GATHER], [w * 0.64, HEFT], [w * 0.81, HEFT_STEP], [w, DRIVEN], ...pulses.flatMap((t, i) => [[t - 0.05, press(i)], [t + 0.05, press(i + 1)]]), [w + v, press(pulses.length)], [w + v + r * 0.2, press(pulses.length)], [w + v + r * 0.28, HAUL], [w + v + r * 0.36, HEAVE], [w + v + r * 0.46, SUMMIT], [w + v + r * 0.64, SUMMIT], [w + v + r * 0.84, REST_L], [w + v + r, READY]];
   },
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */
