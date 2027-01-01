@@ -58,7 +58,7 @@ const END1 = sweep(90 * RAD + 0.34, -0.11, 1, { lag: 0.05, drop: -0.22, ...FEET1
 const SHOULDERED = sweep(-2.2, 0.75, 1, { lag: 1.1, body: 0.4, lean: 0.02, drop: -0.13, high: -0.08, far: 0.26, footL: foot(0.22, 0.2, 0.15), footR: foot(-0.24, -0.26, -0.9) });
 function heavyKeys(def) {
   const keys = sweepKeys(def, READY, { wind: 0.35, trail: 0.25, rise: 0.34, fall: -0.16, body: 0.66, drop: -0.24, feet: { footR: foot(-0.2, 0.46, -0.1), footL: foot(0.24, -0.38, 0.6, 0.5) }, stepFeet: { footR: foot(-0.22, -0.05, -0.5, 0.25, 0.08), footL: foot(0.22, 0.12, 0.2) } });
-  keys.splice(1, 1, [def.windup * 0.18, sweep(-1, 0.05, 1, { lag: 0.2, lean: 0.06, drop: -0.11, high: -0.24, far: 0.3, footL: foot(0.2, 0.23, 0.12), footR: foot(-0.23, -0.24, -0.8) })], [def.windup * 0.42, SHOULDERED], [def.windup * 0.66, pose(SHOULDERED, { at: [0, -0.19, -0.03] })]);
+  keys.splice(1, 1, [def.windup * 0.18, sweep(-1, 0.05, 1, { lag: 0.2, lean: 0.06, drop: -0.11, high: -0.24, far: 0.3, footL: foot(0.2, 0.23, 0.12), footR: foot(-0.23, -0.24, -0.8) })], [def.windup * 0.42, SHOULDERED], [def.windup * 0.54, pose(SHOULDERED, { at: [0, -0.19, -0.03] })]);
   return keys;
 }
 
@@ -69,6 +69,8 @@ const WOUND = fall(118 * RAD, {
 });
 /** 從左邊的收招位置把劍帶回正面 */
 const LEAVE = sweep(1.15, 0.05, 1, { lag: 0.05, body: 0.9, drop: -0.19, high: -0.24, far: 0.31, footR: foot(-0.2, 0.2, -0.3, 0.1, 0.03), footL: foot(0.22, -0.16, 0.4, 0.3) });
+/** 劍還在左前方，但已經離開身側 */
+const BRINGING = sweep(0.6, 0.3, 1, { lag: 0.05, body: 0.8, drop: -0.17, high: -0.22, far: 0.34, footR: foot(-0.21, -0.1, -0.5, 0.1, 0.03), footL: foot(0.21, 0.05, 0.2, 0.1, 0.03) });
 /** 舉劍途中：劍尖朝前，兩手從身體前面往上 */
 const HOIST = fall(30 * RAD, { at: [0, -0.15, 0], hips: [0.1, -0.02, 0], spine: [0.02, 0, 0], chest: [0, 0, 0], look: [0.05, 0], mid: [0, -0.13, 0.31], footL: foot(0.2, 0.2, 0.1, 0.1, 0.03), footR: foot(-0.22, -0.26, -0.6, 0.1) });
 const MIDFALL = fall(38 * RAD, {
@@ -82,7 +84,7 @@ const SMASH = fall(-20 * RAD, {
 const PRESSED = fall(-19 * RAD, { at: [0, -0.28, 0.1], hips: [0.42, 0.08, 0], spine: [0.2, 0.04, 0], chest: [0.12, 0.04, 0], look: [0.02, 0], mid: [0.0, -0.31, 0.27], footL: foot(0.22, 0.42, 0.08), footR: foot(-0.23, -0.38, -0.5, 0.5) });
 function smashKeys(def, from, { high = WOUND, hit = SMASH } = {}) {
   const { windup: w, active: v, recovery: r } = def;
-  return [[0, from], ...(from === READY ? [[w * 0.24, HOIST]] : [[w * 0.2, LEAVE], [w * 0.36, HOIST]]), [w * 0.56, high], [w * 0.8, pose(high, { at: [high.at[0], high.at[1] + 0.02, high.at[2] - 0.02] })], [w + v * 0.25, MIDFALL], [w + v * 0.78, hit], [w + v + 0.05, hit], [w + v + r * 0.5, PRESSED], [w + v + r, READY]];
+  return [[0, from], ...(from === READY ? [[w * 0.18, HOIST]] : [[w * 0.14, LEAVE], [w * 0.3, BRINGING], [w * 0.46, HOIST]]), [w * (from === READY ? 0.56 : 0.68), high], [w * 0.8, pose(high, { at: [high.at[0], high.at[1] + 0.02, high.at[2] - 0.02] })], [w + v * 0.25, MIDFALL], [w + v * 0.78, hit], [w + v + 0.05, hit], [w + v + r * 0.5, PRESSED], [w + v + r, READY]];
 }
 
 /** 第三段：往後仰到底，踏步砸地；之後三道餘震，每一道再往下壓一次 */
