@@ -10,4 +10,11 @@
 - 重建：`node art/leia/export_game_data.mjs out/leia/data.json && python3 art/leia/leia.py out/leia/data.json out/leia`
 - 看圖：`node art/alder/shoot.mjs art/leia/shots.json <資料夾> out/leia/blockout.glb && python3 art/leia/sheets.py <資料夾> art/leia/preview`
 - 檢查：`python3 art/leia/check_model.py out/leia/leia.blend out/leia/data.json out/leia/face.glb`
-- NOT TESTED：綁定、變形、穿模、遊戲內畫面、流暢度。
+- 匯出：`python3 art/leia/rig.py out/leia`，再把 `out/leia/leia.glb` 複製到 `public/models/`。
+- 動作：`src/animation/leiaPoses.js`、`leiaActs.js`、`leiaClips.js`；雙手握長柄在 `axeRig.js` 與 `reachRig.js` 的 `span`、`pole`、`memo`（不寫 `span` 的角色不受影響）。
+- 雙旋斬：判定的兩擊都在出招區間正中間掃到正前方，斧頭轉到那裡的時間要跟著它。
+- 飛斧：`spec.thrown`，飛出去時手上的斧頭藏起來，接到才回來。
+- 後腰長旗離腿的距離用 `hemPad`。
+- 私人試玩頁：https://claude.ai/artifact/NRA72xyeE5kDCCoSjA7SP3
+- 測試（2027-01-01）：check_paint、穿模稽核、單元測試 1,503 項 PASS；同場高峰 163,348 面 PASS（上限 200,000）。
+- NOT TESTED：實機流暢度、真人試玩、真人對真人。
