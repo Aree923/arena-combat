@@ -8,7 +8,8 @@ from lise import AZ, axis, around, on, girth, hoop, arm_ring, leg_ring, on_leg, 
 COLORS.update(皮膚=0xffe6da, 頭髮=0x9ccdf2, 白衣=0xf4f7fd, 深藍=0x2c3f6b, 天藍=0x4a9be8, 淺藍=0xa9d6fa, 水光=0x58c4ff, 星黃=0xffd257, 內裡=0x24345a, 手套=0x2c3f6b, 襪子=0x2e4273, 雨靴=0xf1f5fc, 靴底=0x4a9be8, 薄紗=0xbfe2ff, 灰白=0xc9d6ea, 內襯=0x36508a)
 A.SWATCH[:] = [linear(h) for h in (0x5b97d6, 0x80b6ec, 0xa3d1f8, 0xc9e6fd)]
 L.EYE.update(top=0x123a86, mid=0x2f86e6, low=0xa4e6ff, rim=0x12306e, pupil=0x0c2354, glow=0xdcf6ff)
-HEAD, LIFT = .875, -.004
+HEAD, LIFT = .925, -.004
+VOL = .50  # 髮量：使用者說 .86 太膨，要服貼
 SKY = [(0, 0xffffff), (.45, 0xe4f1ff), (.8, 0x9fd0fa), (1, 0x5fb0f2)]
 def keep(before, names):
     """借用莉絲的函式後，只留下需要的部位"""
@@ -90,7 +91,7 @@ def cut(name):
 def skirt():
     N = 60; T = np.array([0, .16, .36, .58, .80, 1]); m = Mesh(); m.grid([[bell(a, t, .0135, 10, .116, .984, .806) for a in AZ(N)] for t in T], wrap=True); m.tint(np.repeat(grade(SKY, T), N, 0)); m.build('裙_外層', ['白衣', '內襯'], '裙', core=axis, sharp=0, solid=(.004, -1, 1, 0), even=False, tint=True); cut('裙_外層')
     m = Mesh(); m.grid([[bell(a, t, .0135, 10, .116, .984, .806)+norm(V(math.sin(a), 0, math.cos(a)))*h+V(0, y, 0) for a in AZ(N)] for t, h, y in ((.94, .0005, 0), (.945, .0045, 0), (1, .0050, 0), (1, .0040, -.005), (1, -.004, -.004))], wrap=True); m.build('裙_滾邊', ['天藍'], '裙', core=axis, sharp=40)
-    m = Mesh(); T = np.linspace(.35, 1, 4); m.grid([[bell(a, t, .016, 15, .088, .975, .776) for a in AZ(N)] for t in T], wrap=True); m.tint(np.repeat(grade([(0, 0xbfe0fb), (1, 0xf7fbff)], (T-.35)/.65), N, 0)); m.build('裙_內層', ['淺藍'], '裙', core=axis, sharp=0, solid=(.003, -1, 0, 0), even=False, tint=True)
+    m = Mesh(); T = np.array([.55, .80, 1]); m.grid([[bell(a, t, .016, 15, .088, .975, .776) for a in AZ(N)] for t in T], wrap=True); m.tint(np.repeat(grade([(0, 0xbfe0fb), (1, 0xf7fbff)], (T-.55)/.45), N, 0)); m.build('裙_內層', ['淺藍'], '裙', core=axis, sharp=0, solid=(.003, -1, 0, 0), even=False, tint=True)
     cut('裙_內層'); m = Mesh()
     for i in range(10): a = TAU*i/10; p = bell(a, 1, .0135, 10, .116, .984, .806); bead(m, p+V(0, -.020, 0)+norm(p*V(1, 0, 1))*.003, .0085)
     m.build('裙_水滴', ['水光'], '裙', sharp=25)
@@ -117,7 +118,7 @@ def bang(m, a, e, w, root, r=1.235, R=1.345, bend=0., n=12, dark=0., thick=.46, 
     """一束瀏海：由頭頂拱起，額前最鼓，髮尾往額頭內收。寬在下段、末端圓鈍，才是平齊的瀏海而不是尖束"""
     wisp(m, fall(root, (a, e), r, R=R, bend=bend, wind=0, curl=curl, m=10, k0=k0), w, n=n, thick=thick, belly=belly, base=base, sharp=sharp, dark=dark)
 def hair():
-    A.VOL = .86; HUB = A.HUB; kw = dict(coll='頭髮', sharp=0, tint=True); done = lambda m, name, ball=(HUB+V(0, .02, 0), .5): m.build(name, ['頭髮'], core=(lambda p: HUB) if name == '頭皮' else None, ball=ball, **kw)
+    A.VOL = VOL; HUB = A.HUB; kw = dict(coll='頭髮', sharp=0, tint=True); done = lambda m, name, ball=(HUB+V(0, .02, 0), .5): m.build(name, ['頭髮'], core=(lambda p: HUB) if name == '頭皮' else None, ball=ball, **kw)
     m = Mesh(); N = 24; az = np.linspace(0, 360, N, endpoint=False)
     def low(i): d = abs((az[i]+180) % 360-180); return lerp(66, -26, float(smooth(46, 112, d)))-12*max(0, -math.cos(math.radians(d)))**.5
     m.grid([[H(a, max(e, low(i)), 1.035) for i, a in enumerate(az)] for e in (90, 74, 58, 38, 14, -12, -46)], wrap=True); m.tint(A.shade([.10])[0]); done(m, '頭皮')
@@ -143,15 +144,15 @@ def hair():
     done(m, '髮_側面', (HUB, .45))
     m = Mesh()  # 雙馬尾：三大束由髮圈鼓起，往外彎，末端上捲
     for s in (1, -1):
-        for dx, dz, y1, w, fl, dk in ((.000, .000, .870, .058, .030, .0), (.030, .018, .935, .042, .052, .14), (-.016, -.026, .905, .044, .010, .12), (.012, -.016, .800, .034, .016, -.10)): wisp(m, [V((TIE[0]-.004)*s, 1.456, -.056), V((.158+dx*.6)*s, 1.385, -.074+dz*.6), V((.186+dx)*s, 1.25, -.096+dz), V((.184+dx)*s, 1.10, -.108+dz), V((.172+dx+fl*.2)*s, lerp(1.10, y1, .55), -.104+dz), V((.176+dx+fl)*s, y1+.03, -.086+dz), V((.190+dx+fl*1.6)*s, y1, -.066+dz)], w, n=16, thick=.56, belly=.40, base=.34, sharp=2.1, dark=dk); m.tint(np.repeat(A.shade(np.linspace(.42, 1, 16), dk), len(A.LOCK), 0))  # 接續後腦髮尾的顏色，不從髮根的深藍重新開始
+        for dx, dz, y1, w, fl, dk in ((.000, .000, .870, .052, .026, .0), (.026, .015, .935, .037, .044, .14), (-.014, -.023, .905, .039, .008, .12), (.010, -.014, .800, .031, .014, -.10)): wisp(m, [V((TIE[0]-.004)*s, 1.456, -.056), V((.150+dx*.6)*s, 1.385, -.074+dz*.6), V((.176+dx)*s, 1.25, -.096+dz), V((.184+dx)*s, 1.10, -.108+dz), V((.172+dx+fl*.2)*s, lerp(1.10, y1, .55), -.104+dz), V((.176+dx+fl)*s, y1+.03, -.086+dz), V((.190+dx+fl*1.6)*s, y1, -.066+dz)], w, n=16, thick=.56, belly=.40, base=.34, sharp=2.1, dark=dk); m.tint(np.repeat(A.shade(np.linspace(.42, 1, 16), dk), len(A.LOCK), 0))  # 接續後腦髮尾的顏色，不從髮根的深藍重新開始
     done(m, '髮_馬尾', None)
 def ornaments():
     m = Mesh()
     for s in (1, -1): c = TIE*V(s, 1, 1)+V(.006*s, -.002, 0); u = norm(V(.45*s, -1, -.15)); k = norm(np.cross(u, (0, 0, 1))); v = np.cross(u, k); m.grid([ring(c+u*h, k, v, r, r, n=10) for h, r in ((-.024, .010), (-.018, .021), (-.004, .0275), (.010, .025), (.020, .015))], wrap=True, ends=(True, True))
     m.build('髮圈', ['水光'], '髮飾', sharp=30)
     m = Mesh()
-    for a, e, r in ((50, 33, .0175), (62, 22, .0125)): c = H(a, e, 1.515); drop(m, c, c-C0, r, flat=.7)
-    m.build('水滴髮夾', ['水光'], '髮飾', sharp=25); m = Mesh(); c = H(39, 22, 1.50); star(m, c, c-C0, .0170); m.build('星星髮夾', ['星黃'], '髮飾', sharp=25)
+    for a, e, r in ((50, 33, .0175), (62, 22, .0125)): c = H(a, e, 1.72); drop(m, c, c-C0, r, flat=.7)
+    m.build('水滴髮夾', ['水光'], '髮飾', sharp=25); m = Mesh(); c = H(39, 22, 1.68); star(m, c, c-C0, .0170); m.build('星星髮夾', ['星黃'], '髮飾', sharp=25)
 
 # ── 雨星手槍 ──
 def pistol():
