@@ -183,13 +183,36 @@ H, wisp, fork, sweep, FLAT, C0 = A.H, A.wisp, A.fork, A.sweep, A.FLAT, A.C0
 PART, WHORL = -17, (182, 80)  # 分線方位（右側）、髮旋位置
 WIND = V(-.030, .006, -.020)  # 髮尾一律往右後方飄
 def unit(a, e): a, e = math.radians(a), math.radians(e); return V(math.sin(a)*math.cos(e), math.sin(e), math.cos(a)*math.cos(e))
-def fall(root, tip, r, R=1.25, bend=0.0, wind=1.0, curl=0.0, m=9):
+def fall(root, tip, r, R=1.25, bend=0.0, wind=1.0, curl=0.0, m=9, k0=1.05):
     """一束自然落下的頭髮：由髮根沿頭型走到髮尾，後段才離開頭皮並順著風。bend：中段往側面鼓；curl：髮尾往臉內側收"""
     a, b = unit(*root), unit(*tip); ang = math.acos(np.clip(a@b, -1, 1)); side = norm(np.cross(a, b)); P = []
     for t in np.linspace(0, 1, m):
-        d = norm((math.sin((1-t)*ang)*a+math.sin(t*ang)*b)/math.sin(ang)+side*(bend*math.sin(t*math.pi)+curl*max(0, t-.6)**2*6)); k = lerp(1.05, R, float(smooth(0, .30, t)))+(r-R)*max(0, (t-.3)/.7)**1.5; k = 1.03+(k-1.03)*A.VOL; y = d[1]; kk = k if y > 0 else k*(1+.16*min(1, -y*2))
+        d = norm((math.sin((1-t)*ang)*a+math.sin(t*ang)*b)/math.sin(ang)+side*(bend*math.sin(t*math.pi)+curl*max(0, t-.6)**2*6)); k = lerp(k0, R, float(smooth(0, .30, t)))+(r-R)*max(0, (t-.3)/.7)**1.5; k = 1.03+(k-1.03)*A.VOL; y = d[1]; kk = k if y > 0 else k*(1+.16*min(1, -y*2))
         P.append(C0+V(d[0]*.118*kk, y*(.146 if y > 0 else .160)*(k if y > 0 else lerp(1, k, .35)), d[2]*.122*kk)+WIND*wind*max(0, (t-.5)/.5)**2)
     return P
+# 女角的頭髮是整片的，不是一束一束的尖角。分束：(方位, 縫深)；下緣大致齊平，只有細長的縫
+FRINGE = [(-76, 0), (-60, 5), (-46, 9), (-32, 6), (PART, 9), (-4, 6), (7, 10), (24, 6), (37, 10), (51, 6), (66, 0)]
+BACK = [(70, 0), (92, 9), (118, 13), (139, 9), (166, 15), (189, 10), (212, 14), (238, 9), (262, 12), (288, 0)]
+def sheet(m, slits, hem, path, n, tip=(1.1, -1.2, -2.0, .9), tint=(0, .84), groove=.0032):
+    """一整片頭髮。hem(方位) → 下緣仰角；path(方位, 仰角) → 由髮根到髮尾的點。縫只在下半段裂開，縫的上方接一道淺溝"""
+    col = []
+    for (a, d), (b, e) in zip(slits, slits[1:]): g = b-a; col += [(a, hem(a)+d, 1.)]+[(a+g*k, hem(a+g*k)+h, 0.) for k, h in zip((.07, .34, .64, .93), tip)]
+    col.append((slits[-1][0], hem(slits[-1][0]), 1.)); out, inn = [], []; t = np.linspace(0, 1, n)[:, None]
+    for a, e, slit in col: P = np.array(path(a, e, n)); u = P-A.HUB; u[:, 1] = np.maximum(u[:, 1], 0); u = norm(u); P = P-u*(groove*slit*smooth(.15, .7, t))-u*.0015*t**4; out.append(P); inn.append(P-u*(.0055*(1-.75*t**2)))
+    c = len(out); m.grid(np.array(out+inn[::-1]).transpose(1, 0, 2), wrap=True, usc=[1]*(c-1)+[.1]*(c+1)); b0 = m.n-2*c*n
+    for r in (0, n-1):
+        for i in range(c-1): k = [b0+r*2*c+q for q in (i, i+1, 2*c-2-i, 2*c-1-i)]; m.face(k if r else k[::-1], 0, [(0, 0)]*4, m.uv[-1][0])
+    m.tint(np.repeat(A.shade(np.linspace(*tint, n), 0), 2*c, 0))
+def fringe(m):
+    """瀏海：由分線往兩側蓋住額頭，下緣落在眉眼之間，兩側漸長包住臉"""
+    def path(a, e, n): q = a-PART; s = abs(q)/80; R = 1.335-.055*float(smooth(34, 66, abs(a))); return fall((PART+math.copysign(4, q or 1)*min(1, s*4), 66+20*min(1, s)**.7), (a, e), R-.015, R=R, bend=.05*(1 if q > 0 else -1)*min(1, s*3), wind=0, m=n, k0=1.11)
+    sheet(m, FRINGE, lambda q: 4.5-29*float(smooth(26, 66, abs(q+2)))+1.2*math.sin(q*.13), path, 9)
+def back(m):
+    """後腦：由髮旋往下一整片，髮尾順著右後方的風，長短只差一點"""
+    def path(a, e, n):
+        P = np.array(fall((WHORL[0]+(a-WHORL[0])*.35, WHORL[1]-2), (a, e), 1.36, R=1.315, wind=0, m=n, k0=1.17)); q = P[:, [0, 2]]-C0[[0, 2]]; h = np.hypot(*q.T); k = np.maximum.accumulate(h)/np.maximum(h, 1e-6); t = np.linspace(0, 1, n)
+        P[:, [0, 2]] = C0[[0, 2]]+q*k[:, None]; return P+WIND*.7*(np.maximum(0, (t-.5)/.5)**2)[:, None]  # 過了最寬處就垂直往下，不往脖子捲
+    sheet(m, BACK, lambda q: -36-3*math.sin((q-60)*.045)+1.5*math.sin(q*.11), path, 10, tip=(3.2, -1.6, -4.6, 1.2), tint=(.0, .78), groove=.0045)
 def hair():
     """不對稱短髮。髮流：由右側分線往兩邊落、由後方髮旋往下落，相鄰髮束同向、不交叉；髮尾一律順著右後方的風。左側一道長鬢髮到胸口"""
     A.VOL = .86; kw = dict(coll='頭髮', sharp=0, ball=(A.HUB+V(0, .02, 0), .5), tint=True); done = lambda m, name: m.build(name, ['頭髮'], core=(lambda p: A.HUB) if name == '頭皮' else None, **kw)
@@ -202,17 +225,14 @@ def hair():
             kk = {q: v for q, v in k.items() if q not in ('R', 'bend', 'wind', 'curl')}; f = {q: k[q] for q in ('R', 'bend', 'wind', 'curl') if q in k}; b = f.pop('bend', 0)*(1 if tip[0] > PART else -1); c = f.pop('curl', 0)*(1 if tip[0] > PART else -1)
             wisp(m, fall(root, tip, r, bend=b, curl=c, **f), w, **kk)
             for da, de, s_ in tw: wisp(m, [q-norm(q-A.HUB)*.006*(1-t) for q, t in zip(fall(root, (tip[0]+da, tip[1]+de), r+.03, bend=b, curl=c, **f), np.linspace(0, 1, 9))], w*s_, **{**kk, 'sect': FLAT, 'n': kk.get('n', 10)-2})
-    # 髮束少而寬、髮尾圓潤，不做小分岔：遠看是大塊面，不會碎
-    m = Mesh(); lay(m, [((a, 20), (a+2, e), 1.10, .044, ()) for a, e in ((106, -42), (138, -52), (172, -55), (206, -53), (242, -44))], R=1.10, wind=.3, n=6, thick=.40, sharp=1.6, dark=.50); done(m, '髮_內層')
-    m = Mesh(); lay(m, [((a, 46), (a+2, e), r, .056, ()) for a, e, r in ((110, -39, 1.24), (147, -44, 1.28), (184, -45, 1.32), (221, -43, 1.34), (254, -37, 1.32))], R=1.17, wind=.8, n=8, sharp=1.9, dark=.16); done(m, '髮_下層')
-    m = Mesh(); W = lambda a: (WHORL[0]+(a-WHORL[0])*.35, WHORL[1]-2); lay(m, [(W(a), (a, e), r, w, ()) for a, e, r, w in ((95, -20, 1.27, .056), (126, -27, 1.30, .063), (160, -24, 1.32, .066), (194, -29, 1.34, .066), (228, -25, 1.35, .063), (261, -22, 1.33, .056))], R=1.28, wind=.8, n=11, sharp=1.9, dark=.14, base=.5); done(m, '髮_上層')
-    m = Mesh(); lay(m, [((PART+14, 80), (80, -24), 1.37, .060, ()), ((PART-14, 80), (-82, -28), 1.37, .060, ())], R=1.30, bend=.05, wind=.2, n=12, sharp=1.7, dark=.12, base=.5); done(m, '髮_側面')
-    # 瀏海：左三束、右兩束，寬而平順，髮尾微微內收
-    m = Mesh(); lay(m, [((PART+5, 70), (50, -9), 1.29, .050, ()), ((PART+3, 72), (23, 2), 1.32, .051, ()), ((PART+2, 74), (-4, 7), 1.35, .045, ())], R=1.36, bend=.09, curl=.07, wind=0, n=13, sharp=1.45, belly=.34, dark=.0)
-    lay(m, [((PART-5, 70), (-53, -11), 1.29, .050, ()), ((PART-2, 74), (-29, 4), 1.33, .044, ())], R=1.35, bend=.09, curl=.07, wind=0, n=13, sharp=1.45, belly=.34, dark=.0); done(m, '髮_瀏海')
+    # 內層：從下緣露出一點深色，當作厚度
+    m = Mesh(); lay(m, [((a, 14), (a+2, e), 1.06, .042, ()) for a, e in ((106, -34), (138, -41), (172, -43), (206, -42), (242, -36))], R=1.05, wind=.2, n=6, thick=.40, sharp=2.6, dark=.50); done(m, '髮_內層')
+    m = Mesh(); back(m); kw['ball'] = (A.HUB-V(0, .07, 0), .6); done(m, '髮_上層'); kw['ball'] = (A.HUB+V(0, .02, 0), .5)
+    m = Mesh(); lay(m, [((PART+14, 80), (80, -24), 1.37, .060, ()), ((PART-14, 80), (-82, -28), 1.37, .060, ())], R=1.28, bend=.05, wind=.2, n=12, sharp=2.2, dark=.12, base=.5); done(m, '髮_側面')
+    m = Mesh(); fringe(m); kw['ball'] = (A.HUB-V(0, .03, 0), .6); done(m, '髮_瀏海'); kw['ball'] = (A.HUB+V(0, .02, 0), .5)
     # 鬢髮：右側到下巴；左側長至胸口，兩束並行再加一縷細髮
-    m = Mesh(); wisp(m, [H(-76, 46, 1.08), H(-82, 14, 1.25), H(-82, -14, 1.23), H(-79, -36, 1.18), H(-75, -54, 1.16)], .044, n=11, sharp=1.5, dark=.04); wisp(m, [H(90, 44, 1.07), H(96, 12, 1.24), H(97, -14, 1.23), H(97, -34, 1.20), H(99, -50, 1.16)], .044, n=10, sharp=1.6, dark=.14)
-    L = [H(70, 30, 1.06), H(75, 10, 1.16), H(75, -12, 1.22), V(.130, 1.416, .072), V(.122, 1.300, .102), V(.126, 1.186, .112), V(.112, 1.074, .108)]; off = lambda k: [q+V(.014, -.002, -.022)*k for q in L]
+    m = Mesh(); wisp(m, [H(-76, 46, 1.08), H(-82, 14, 1.25), H(-82, -14, 1.23), H(-80, -32, 1.19), H(-78, -46, 1.17)], .046, n=11, sharp=2.2, dark=.04)
+    L = [H(70, 30, 1.06), H(75, 10, 1.16), H(75, -12, 1.22), V(.130, 1.416, .072), V(.122, 1.300, .102), V(.126, 1.186, .112), V(.112, 1.074, .108)]; off = lambda k: [q+V(.016, -.002, -.027)*k for q in L]
     wisp(m, off(1), .034, n=16, thick=.36, belly=.32, base=.50, sharp=1.8, dark=-.22); wisp(m, L, .036, n=17, thick=.36, belly=.30, base=.50, sharp=1.9, dark=-.40); done(m, '髮_鬢髮')
     m = Mesh(); wisp(m, [H(186, 82, 1.16), C0+V(-.006, .188, -.030), C0+V(-.030, .202, -.046), C0+V(-.054, .194, -.062)], .0085, n=9, thick=.55, sect=FLAT); done(m, '髮_細髮')  # 髮旋上的一撮呆毛，同樣順著風
 def ornament():
