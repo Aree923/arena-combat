@@ -12,7 +12,7 @@ from rig import up, torso, arm_share, HIP, WRIST, MID, SLEEVE, W
 from bl import V, smooth, to_bl
 chain, pieces, cast = AR.chain, AR.pieces, AR.cast
 
-CHEST = ('高領', '頸環', '頸環晶', '晶石座', '深海晶石'); HIPS = ('腰帶', '腰帶銀邊', '腰晶座', '腰晶'); WHOLE = ('肩甲觸手',)
+CHEST = ('護頸', '護頸銀邊', '高領', '頸環', '頸環晶', '晶石座', '深海晶石'); HIPS = ('腰帶', '腰帶銀邊', '腰晶座', '腰晶'); WHOLE = ()
 PAULDRON, SHARE = .62, .46  # 肩甲跟著上臂的程度；衣甲在肩口跟著上臂的程度
 SKIRT, TENT = .72, .80      # 傘裙、觸手裙片的前面跟著大腿的程度
 def weights(name, P, side):
@@ -24,13 +24,12 @@ def weights(name, P, side):
         return w
     if name.startswith(('髮', 'face.')) or name in ('頭皮', '額頭', '扇貝', '珍珠', '燈柄', '燈帽', '小燈'): return w.add('head', 1)
     if name == '頸': a, b = up(y, 1.372, .022), up(y, 1.418, .024); return w.add('chest', 1-a).add('neck', a*(1-b)).add('head', a*b)
-    if name in ('貼身衣', '胸甲', '胸甲銀邊', '胸甲貝紋'): s = arm_share(x, y)*SHARE; torso(w, y, 1-s); return w.lr('arm', s, x)
+    if name in ('貼身衣', '胸甲', '胸甲銀邊'): s = arm_share(x, y)*SHARE; torso(w, y, 1-s); return w.lr('arm', s, x)
     if name in ('束腰甲', '束腰銀線'): return torso(w, y)
     if name in CHEST: return w.add('chest', 1)
     if name in HIPS: return w.add('hips', 1)
     if name.startswith(('水母肩甲', '肩甲')): return w.add('chest', 1-PAULDRON).lr('arm', PAULDRON, x)
     if name == '手臂': f = up(y, 1.08, .045); s = 1-(1-smooth(SLEEVE[0], SLEEVE[1], ax))*smooth(SLEEVE[2], SLEEVE[3], y); return w.add('chest', 1-s).lr('arm', s*f, x).lr('fore', s*(1-f), x)
-    if name == '手套銀邊': return w.lr('arm', 1, x)
     if name == '長手套': f = up(y, 1.08, .045); return w.lr('arm', f, x).lr('fore', 1-f, x)
     if name in ('護臂', '護臂銀邊', '護臂晶'): return w.lr('fore', 1, x)
     if name == '手': h = 1-up(y, .874, WRIST); return w.lr('hand', h, x).lr('fore', 1-h, x)

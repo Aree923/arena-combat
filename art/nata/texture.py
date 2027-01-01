@@ -5,7 +5,7 @@ import paint as K
 from paint import *
 TAU = 2*math.pi
 K.HEAD_SET = {'臉', '頭髮', '身體'}
-K.DENSITY.clear(); K.DENSITY.update(貼身衣=.6, 胸甲=1.25, 胸甲銀邊=.55, 胸甲貝紋=.5, 晶石座=.9, 深海晶石=1.3, 束腰甲=1.0, 束腰銀線=.5, 高領=.6, 頸環=.6, 頸環晶=1.0, 水母肩甲=1.15, 肩甲銀邊=.55, 肩甲脊=.45, 肩甲晶=1.0, 肩甲觸手=.55, 手臂=.8, 長手套=.5, 手套銀邊=.5, 護臂=1.1, 護臂銀邊=.5, 護臂晶=1.0, 手=.9, 腰帶=.8, 腰帶銀邊=.45, 腰晶座=.9, 腰晶=1.2, 短褲_骨盆=.35, 傘裙=1.05, 傘裙銀邊=.5, 傘裙脊=.45, 觸手裙片=.8, 觸手光脈=.4, 大腿=.6, 過膝襪=.7, 襪口=.6, 靴筒=.8, 脛甲=1.1, 脛甲藍紋=.7, 膝甲=1.0, 膝晶=1.0, 靴銀邊=.5, 鐵靴=.9, 鞋底=.4, 劍_刀身=.85, 劍_光脈=.5, 劍_護手=.8, 劍_晶石=.9, 劍_握把=.5, 劍_箍=.5, 扇貝=1.2, 珍珠=.9, 燈柄=.5, 燈帽=.6, 小燈=1.1, 頭皮=.22, 髮_後腦=.62, 髮_瀏海=.82, 髮_瀏海底=.45, 髮_側面=.6, 髮_馬尾=.62, 頸=1.1, 額頭=1.0)
+K.DENSITY.clear(); K.DENSITY.update(貼身衣=.6, 胸甲=1.25, 胸甲銀邊=.55, 護頸=.9, 護頸銀邊=.5, 肩甲下片=.9, 肩甲下片銀邊=.5, 晶石座=.9, 深海晶石=1.3, 束腰甲=1.0, 束腰銀線=.5, 高領=.6, 頸環=.6, 頸環晶=1.0, 水母肩甲=1.15, 肩甲銀邊=.55, 肩甲脊=.45, 肩甲晶=1.0, 手臂=.8, 長手套=.5, 護臂=1.1, 護臂銀邊=.5, 護臂晶=1.0, 手=.9, 腰帶=.8, 腰帶銀邊=.45, 腰晶座=.9, 腰晶=1.2, 短褲_骨盆=.35, 傘裙=1.05, 傘裙銀邊=.5, 傘裙脊=.45, 觸手裙片=.8, 觸手光脈=.4, 大腿=.6, 過膝襪=.7, 襪口=.6, 靴筒=.8, 脛甲=1.1, 脛甲藍紋=.7, 膝甲=1.0, 膝晶=1.0, 靴銀邊=.5, 鐵靴=.9, 鞋底=.4, 劍_刀身=.85, 劍_光脈=.5, 劍_護手=.8, 劍_晶石=.9, 劍_握把=.5, 劍_箍=.5, 扇貝=1.2, 珍珠=.9, 燈柄=.5, 燈帽=.6, 小燈=1.1, 頭皮=.22, 髮_後腦=.62, 髮_瀏海=.82, 髮_瀏海底=.45, 髮_側面=.6, 髮_馬尾=.62, 頸=1.1, 額頭=1.0)
 TUBES = {'貼身衣', '大腿', '過膝襪', '靴筒', '手臂', '長手套', '短褲_骨盆', '高領', '護臂', '水母肩甲', '束腰甲', '胸甲', '鐵靴', '腰帶', '傘裙', '觸手裙片', '肩甲觸手', '劍_握把', '燈柄', '小燈', '珍珠'}
 class Sheet(Atlas):
     def creases(s):
@@ -19,7 +19,7 @@ def body(A, ao, sh, cave, vex):
     silver, gem, pearl, edge, blade, skin = [A.m_(k) for k in ('銀藍', '晶光', '珍珠', '刃白', '刀身', '皮膚')]; bell = A.is_('水母肩甲', '傘裙') & ~A.m_('內裡'); dark = A.m_('深甲') & ~bell; blue = A.m_('藍甲'); cloth = A.m_('內裡', '襪', '手套', '鞋底'); ten = A.m_('觸手'); rib = A.m_('薄膜'); metal = silver | dark | blue | blade | edge; sw = A.is_('劍_刀身', '劍_光脈', '劍_護手', '劍_晶石', '劍_握把', '劍_箍')
     nu, nv, W_, H_ = [np.zeros_like(x) for _ in range(4)]
     for k in np.unique(A.key[A.ok]): q = A.key == k; a, b = A.size[k][:2]; W_[q], H_[q] = b[0]-a[0], b[1]-a[1]; nu[q] = (L[q][:, 0]-a[0])/max(b[0]-a[0], 1e-6); nv[q] = (L[q][:, 1]-a[1])/max(b[1]-a[1], 1e-6)
-    occ = smooth(.10, .55, ao)*~sw; hard = (smooth(.24, .30, ao)*.55+smooth(.42, .48, ao)*.45)*~sw; up = np.clip(N[..., 1:2], -1, 1); s_ = ndi.gaussian_filter(sh, 1.5); px, pz = P[..., 0], P[..., 2]
+    occ = smooth(.10, .55, ao)*~sw; hard = (smooth(.24, .30, ao)*.55+smooth(.42, .48, ao)*.45)*~sw; under = A.is_('傘裙') & bell; occ, hard = occ*np.where(under, .25, 1), hard*np.where(under, .1, 1); up = np.clip(N[..., 1:2], -1, 1); s_ = ndi.gaussian_filter(sh, 1.5); px, pz = P[..., 0], P[..., 2]
     def scales(a, b, w, h):
         """魚鱗：一排排錯開的圓弧，回傳（弧線, 鱗片下緣的暗面）"""
         r = np.floor(b/h); u = np.mod(a/w+.5*np.mod(r, 2), 1)-.5; v = b/h-r; d = v-(1-np.sqrt(np.clip(1-(2*u)**2, 0, 1)))*.9; return lines(d*h, .0011), smooth(.5, 0, d)*(d > 0)
@@ -49,6 +49,8 @@ def body(A, ao, sh, cave, vex):
     c = np.where(rib[..., None], lerp(hexc(0x4c8ad8), hexc(0x9fdcff), smooth(-.2, .6, gl)[..., None]), c); c = tone(c, rib*hard*.3, V(.55, .65, .85))
     # 大劍：刀面的水波由護手往刀尖散開，刃口亮
     q = A.is_('劍_刀身') & blade; zz = P[..., 2]; yy = P[..., 1]; wv = lines(np.mod(yy+.013*np.sin(zz*17)+.05*zz, .026)-.013, .0016); c = over(c, q*wv*.55*smooth(1.5, .5, zz), hexc(0x7fb4f4)); c = tone(c, q*smooth(.42, .22, zz)*.5, V(.5, .55, .75)); q = A.is_('劍_刀身') & edge; c = np.where(q[..., None], lerp(hexc(0xa8cdf0), hexc(0xffffff), smooth(.012, .003, np.abs(px))[..., None]), c); c = over(c, q*lines(np.mod(yy+.008*np.sin(zz*22), .05)-.02, .0018)*.35, hexc(0x8fbce8)); q = A.is_('劍_握把'); c = over(c, q*lines(np.mod(zz+np.arctan2(px, yy)*.0045, .028)-.014, .0024)*.6, hexc(0x5b7cc4))
+    for k_ in (.040, .054): etch = np.maximum(etch, A.is_('胸甲')*(z > 0)*lines(np.hypot(x, (y-1.222)*1.1)-k_, .0018)*smooth(.25, .5, (x+.2*(1.222-y))/np.maximum(np.hypot(x, y-1.222), 1e-6))*(y < 1.25))
+    q = A.is_('肩甲下片'); etch = np.maximum(etch, q*lines((nv-.30)*.06, .0016)*.9); q = A.is_('護頸'); etch = np.maximum(etch, q*lines(y-1.318+.012*np.cos(an)*(pz > 0), .0015)*.9)
     c = tone(c, etch*.75, V(.42, .46, .66)); c = over(c, np.roll(etch, 3, 0)*metal*(1-etch)*.18, hexc(0xa8c8f4))
     # 扇貝：放射溝；珍珠：柔和的彩光
     q = A.is_('扇貝'); c = tone(c, q*lines((np.mod(nu*9, 1)-.5)*.02, .0035)*.5*smooth(.1, .4, nv), V(.62, .72, .92)); c = np.where(pearl[..., None], lerp(hexc(0xc8d4f4), hexc(0xffffff), smooth(-.5, .5, gl)[..., None]), c); c = over(c, pearl*smooth(.2, -.6, gl)*.4, hexc(0xe8c8f0))
