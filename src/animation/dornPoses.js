@@ -22,21 +22,28 @@ export const one = (change) => ({ ...BASE, ...change });
 /**
  * 雙手握劍。mid：兩手中點相對於兩肩中點的位置，跟著身體左右轉；blade：劍的方向（世界座標）
  * elbow：右手肘的朝向，也跟著身體左右轉
+ * roll：刃口為了對準 lead，手腕最多可以轉多少（弧度）
  * lead：刃口朝向的方向，也就是劍揮過去的方向
  */
-export function two({ mid, blade, lead = [0, -1, 0.2], ...change }) {
+export function two({ mid, blade, lead = [0, -1, 0.2], roll = 0.7, ...change }) {
   const p = { ...BASE, left: [0.9, 0.35, 0.05, 0.6], elbow: [-1, 0, 0.1], ...change, grab: [1], blade };
   const yaw = p.hips[1] + p.spine[1] + p.chest[1];
   const { L, R } = shouldersOf(p);
   const z = vec(blade).normalize();
   const grip = L.add(R).multiplyScalar(0.5).sub(R).add(vec(mid).applyAxisAngle(UP, yaw)).addScaledVector(z, GAP / 2);
-  const y = vec(lead).normalize().negate();
-  y.addScaledVector(z, -y.dot(z)).normalize();
+  const flat = (v) => v.addScaledVector(z, -v.dot(z)).normalize();
+  const y = flat(vec(lead).normalize().negate());
+  const hand = grip.clampLength(0, ARM * 0.985).toArray();
+  // 手腕轉不了那麼多：刃口最多只偏離前臂自然的方向 roll 弧度
+  const [from, to] = solve({ ...p, elbow: vec(p.elbow).applyAxisAngle(UP, yaw).toArray(), hand, grab: [0], palm: [0, 0, 0, 1] }).fores[1];
+  const rest = flat(from.sub(to));
+  const off = Math.atan2(new THREE.Vector3().crossVectors(rest, y).dot(z), rest.dot(y));
+  if (Math.abs(off) > roll) y.copy(rest).applyAxisAngle(z, Math.sign(off) * roll);
   const palm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
-  return { ...p, elbow: vec(p.elbow).applyAxisAngle(UP, yaw).toArray(), hand: grip.clampLength(0, ARM * 0.985).toArray(), palm: palm.toArray() };
+  return { ...p, elbow: vec(p.elbow).applyAxisAngle(UP, yaw).toArray(), hand, palm: palm.toArray() };
 }
 
-const GIRTH = [0.25, 0.24]; // 腰身的半寬與半深，已加上岩石護臂的厚度
+const GIRTH = [0.264, 0.256]; // 腰身的半寬與半深，已加上岩石護臂的厚度
 /**
  * 護臂很厚：姿勢之間過渡時，前臂若會壓進肚子，就把握劍的雙手往外推開。逐格計算，推多少隨深度連續變化
  * @param {object} p 取樣出來的姿勢
@@ -48,7 +55,7 @@ export function clearWaist(p) {
     const { fores, waist } = solve(q);
     const back = waist.turn.clone().invert();
     const push = new THREE.Vector3();
-    for (const [from, to] of fores) for (let k = 0; k <= 4; k++) {
+    for (const [from, to] of fores) for (let k = 0; k <= 5; k++) { // 最後一點超過手腕，是拳頭
       const v = from.clone().lerp(to, k / 4).sub(waist.at).applyQuaternion(back);
       if (v.y < -0.06 || v.y > 0.46) continue;
       const e = Math.hypot(v.x / GIRTH[0], v.z / GIRTH[1]);
@@ -63,14 +70,14 @@ export function clearWaist(p) {
 }
 
 /** 備戰：兩手握在腰前，劍尖斜指地面，雙腳站寬踩實 */
-export const ready = (change) => two({ mid: [-0.01, -0.295, 0.295], blade: [-0.38, -0.42, 0.83], ...change });
+export const ready = (change) => two({ hips: [0.1, -0.2, 0], spine: [0.06, -0.06, 0], chest: [0.05, -0.06, 0], mid: [0.04, -0.32, 0.25], blade: [-0.2, -0.14, 0.97], ...change });
 export const READY = Object.freeze(ready());
 
 /** 水平方向 a（0 為正前、正值向左）、仰角 e 的單位方向 */
 export const aim = (a, e) => [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 
 /** 橫斬途中的一刻。a、e：劍的方向與仰角；way：1 由右向左；lag：劍落後雙手多少；body：身體轉多少 */
-export function sweep(a, e, way, { lag = 0.3, body = 0.62, lean = 0.24, drop = -0.19, high = -0.22, far = 0.31, ...rest }) {
+export function sweep(a, e, way, { lag = 0.3, body = 0.62, lean = 0.24, drop = -0.19, high = -0.29, far = 0.265, ...rest }) {
   const yaw = a * body;
   const turn = Math.max(-0.95, Math.min(0.95, a + lag * way - yaw));
   return two({
