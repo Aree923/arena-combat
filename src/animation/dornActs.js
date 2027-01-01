@@ -1,16 +1,16 @@
 import { HIT_REACTIONS, POISE } from '../config/balanceConfig.js';
 import { RAD, foot, pose } from './alderPoses.js';
-import { READY, fall, one, ready } from './dornPoses.js';
+import { READY, fall, one, ready, two } from './dornPoses.js';
 
 /** 山嶽・多恩的閃避、受擊、倒下與技能。時間全部取自平衡設定與技能定義，這裡只決定樣子 */
 
 // ── 閃避「踏岩」：不跳，重重踏一大步，落腳時整個人往下沉 ─────────────────
-const FORWARD = one({
-  at: [0, -0.2, 0.08], hips: [0.46, -0.3, 0], spine: [0.16, -0.1, 0], chest: [0.08, -0.1, 0], look: [0, 0], hand: [-0.2, -0.33, -0.1], blade: [-0.55, -0.16, -0.8], elbow: [-1, 0.1, 0], left: [0.55, 0.3, 0.5, 1.2],
+const FORWARD = two({
+  at: [0, -0.2, 0.08], hips: [0.46, -0.3, 0], spine: [0.16, -0.1, 0], chest: [0.08, -0.1, 0], look: [0, 0], mid: [0.04, -0.27, 0.3], blade: [-0.45, 0.18, 0.87],
   footL: foot(0.18, 0.46, 0, -0.15, 0.05), footR: foot(-0.18, -0.44, -0.2, 1.0, 0.04),
 });
-const FORWARD_STOP = one({
-  at: [0, -0.3, -0.06], hips: [0.2, -0.34, 0], spine: [0.14, -0.08, 0], chest: [0.1, -0.1, 0], look: [0.03, 0], hand: [-0.3, -0.28, 0.06], blade: [-0.86, -0.16, 0.3], left: [0.6, 0.5, 0.2, 0.7],
+const FORWARD_STOP = two({
+  at: [0, -0.3, -0.06], hips: [0.2, -0.34, 0], spine: [0.14, -0.08, 0], chest: [0.1, -0.1, 0], look: [0.03, 0], mid: [0.05, -0.3, 0.28], blade: [-0.3, -0.04, 0.95],
   footL: foot(0.24, 0.42, 0.1), footR: foot(-0.25, -0.32, -0.6, 0.45),
 });
 const BACK = one({
@@ -92,15 +92,12 @@ const LIFT = one({ ...TRAIL, at: [-0.05, -0.05, -0.04], hips: [-0.06, 0.14, 0.05
 const STOMP = one({ ...TRAIL, at: [0.02, -0.32, 0.08], hips: [0.44, 0.16, 0], spine: [0.2, 0.05, 0], chest: [0.14, 0.1, 0], look: [0.06, 0], hand: [-0.3, -0.26, -0.06], blade: [-0.86, -0.18, 0.1], left: [0.75, 0.15, 0.1, 0.25], footL: foot(0.24, 0.42, 0.1), footR: foot(-0.25, -0.34, -0.6, 0.5) });
 const RAISE = one({ ...TRAIL, at: [0, -0.15, 0], hips: [0.02, 0.18, 0], spine: [-0.06, 0.06, 0], chest: [-0.1, 0.12, 0], look: [-0.08, 0], left: [1.75, 0.2, 0.15, 0.45], footL: foot(0.24, 0.4, 0.1), footR: foot(-0.25, -0.3, -0.6, 0.15) });
 
-/** E 負岳突進：把左肩的山轉到正前方，頂著往前撞；劍拖在身後 */
-const SHOULDER = { hand: [-0.16, -0.36, -0.14], blade: [-0.42, -0.14, -0.9], elbow: [-1, 0, 0.1], left: [0.35, 0.05, 0.9, 1.75] };
-const LOAD = one({ ...SHOULDER, at: [0, -0.27, -0.12], hips: [0.16, -0.62, -0.06], spine: [0.1, -0.16, -0.05], chest: [0.06, -0.2, -0.05], look: [0.04, 0], footL: foot(0.2, 0.22, -0.1), footR: foot(-0.22, -0.32, -1.0) });
-const RAM = one({ ...SHOULDER, at: [0, -0.24, 0.14], hips: [0.34, -0.66, -0.26], spine: [0.1, -0.16, -0.12], chest: [0.06, -0.2, -0.1], look: [0.02, 0], footL: foot(0.18, 0.44, -0.1), footR: foot(-0.2, -0.5, -0.7, 0.9, 0.02) });
+/** E 負岳突進：左肩的山朝前，雙手把巨劍平端在身體前面，整個人頂著往前撞 */
+const LEVEL = { mid: [0.06, -0.27, 0.31], blade: [-0.4, 0.16, 0.9] };
+const LOAD = two({ ...LEVEL, at: [0, -0.27, -0.12], hips: [0.16, -0.42, -0.04], spine: [0.1, -0.12, -0.03], chest: [0.06, -0.14, -0.03], look: [0.04, 0], mid: [0.05, -0.27, 0.3], footL: foot(0.2, 0.22, -0.1), footR: foot(-0.22, -0.32, -1.0) });
+const RAM = two({ ...LEVEL, at: [0, -0.24, 0.14], hips: [0.34, -0.46, -0.16], spine: [0.1, -0.12, -0.08], chest: [0.06, -0.14, -0.06], look: [0.02, 0], footL: foot(0.18, 0.44, -0.1), footR: foot(-0.2, -0.5, -0.7, 0.9, 0.02) });
 const RAM2 = pose(RAM, { at: [0, -0.2, 0.14], footL: foot(0.18, -0.3, 0, 0.8, 0.02), footR: foot(-0.19, 0.36, -0.3, 0, 0.05) });
-const BRACE = one({ ...SHOULDER, at: [0, -0.32, 0.02], hips: [0.26, -0.5, -0.06], spine: [0.12, -0.12, -0.03], chest: [0.08, -0.14, 0], look: [0.02, 0], hand: [-0.25, -0.33, -0.06], blade: [-0.78, -0.2, -0.55], elbow: [-1, 0, -0.1], left: [0.55, 0.4, 0.5, 1.1], footL: foot(0.22, 0.44, 0.05), footR: foot(-0.25, -0.36, -0.7, 0.4) });
-
-/** 突進收招時，左手先從外側繞回劍柄，再收到腰前 */
-const REGRIP = ready({ mid: [0.04, -0.3, 0.3], left: [0.9, 0.6, 0.3, 0.8] });
+const BRACE = two({ ...LEVEL, at: [0, -0.32, 0.02], hips: [0.26, -0.38, -0.04], spine: [0.12, -0.1, -0.02], chest: [0.08, -0.12, 0], look: [0.02, 0], mid: [0.05, -0.29, 0.3], blade: [-0.3, -0.06, 0.97], footL: foot(0.22, 0.44, 0.05), footR: foot(-0.25, -0.36, -0.7, 0.4) });
 
 /**
  * 大招 擎天群岳：雙腳先踩實，把巨劍高高提起，左腳重踏的同時直插進地裡。
@@ -120,7 +117,7 @@ const REST_L = ready({ at: [-0.03, -0.1, 0], footL: foot(0.235, 0.275, 0.2, 0.05
 
 const SKILLS = {
   dorn_pillars: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LIFT], [w, STOMP], [w + v, STOMP], [w + v + r * 0.35, RAISE], [w + v + r * 0.6, RAISE], [w + v + r, READY]],
-  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.15, BRACE], [w + v + r * 0.5, BRACE], [w + v + r * 0.8, REGRIP], [w + v + r, READY]],
+  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.15, BRACE], [w + v + r * 0.5, BRACE], [w + v + r, READY]],
   dorn_colossus: ({ windup: w, active: v, recovery: r, waves }) => {
     const { count = 4, interval = v / 4 } = waves ?? {};
     const pulses = Array.from({ length: count - 1 }, (_, i) => w + (i + 1) * interval).filter((t) => t < w + v - 0.03);

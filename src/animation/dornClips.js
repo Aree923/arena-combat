@@ -1,6 +1,6 @@
 import { RAD, TAU, foot, pose } from './alderPoses.js';
 import { dornReactions, dornSkills } from './dornActs.js';
-import { DORN_SHOULDER, READY, clearWaist, fall, one, ready, sweep } from './dornPoses.js';
+import { DORN_SHOULDER, READY, clearWaist, fall, ready, sweep, two } from './dornPoses.js';
 import { stride } from './gait.js';
 import { bakeReach, choreograph as blend, solve } from './reachRig.js';
 
@@ -113,7 +113,7 @@ function idle(t) {
   return ready({ at: [s * 0.005, -0.085 + b * 0.007, 0], spine: [0.06 + s * 0.01, -0.06, 0], chest: [0.05 + b * 0.028, -0.06 + s * 0.008, 0], mid: [0.04, -0.32 + b * 0.006, 0.25], blade: [-0.2, -0.14 + s * 0.016, 0.97] });
 }
 
-/** 走路：雙手持劍，一步一步踩實，每一步身體都往下沉。跑步：右手把劍拖在身後，身體前傾頂著重量 */
+/** 走路：雙手持劍，一步一步踩實，每一步身體都往下沉。跑步：雙手把劍端在身體前面，劍尖斜向前上方，隨步伐沉重地起落 */
 function walk(phase, speed, period) {
   const g = WALK;
   const { s, up, footL, footR } = stride(phase, speed, period, g);
@@ -127,10 +127,9 @@ function run(phase, speed, period) {
   const g = RUN;
   const { s, up, footL, footR } = stride(phase, speed, period, g);
   const sway = Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2);
-  return one({
-    at: [sway * 0.018, g.drop - up * g.sink, 0], hips: [g.lean, -s * g.twist - 0.12, s * 0.03], spine: [g.lean * 0.4, s * g.twist * 0.8 - 0.06, 0], chest: [g.lean * 0.2, s * g.twist * 1.1 - 0.12, 0], look: [0.02, 0],
-    hand: [-0.17, -0.36 + up * 0.01, -0.12 + s * 0.05], blade: [-0.42, -0.3 + up * 0.02, -0.86], edge: [0, 1, 0.3], elbow: [-1, 0, 0],
-    left: [0.15 - s * 0.75, 0.26, 0.25 + Math.max(0, -s) * 0.25, 1.15 - s * 0.2], footL, footR,
+  return two({
+    at: [sway * 0.018, g.drop - up * g.sink, 0], hips: [g.lean, -s * g.twist - 0.12, s * 0.03], spine: [g.lean * 0.4, s * g.twist * 0.8 - 0.06, 0], chest: [g.lean * 0.2, s * g.twist * 0.6 - 0.06, 0], look: [0.02, 0],
+    mid: [0.01 - s * 0.012, -0.27 - up * 0.014, 0.28], blade: [-0.52 - s * 0.025, 0.3 - up * 0.04, 0.8], footL, footR,
   });
 }
 const WALK = { duty: 0.6, reach: 0.27, roll: 1.2, strike: 1.0, kick: 0.01, fold: 0.3, lift: 0.07, sink: 0.018, lean: 0.09, drop: -0.075, twist: 0.12, width: 0.13 };
@@ -155,7 +154,7 @@ export function createDornClips({ weapon, skills, dodge }, { run: fast, walk: sl
   return [
     bakeReach('idle', 3.4, (t) => clearWaist(idle(t))),
     bakeReach('walk', WALK_TIME, (t) => clearWaist(walk(t / WALK_TIME, slow / scale, WALK_TIME))),
-    bakeReach('run', RUN_TIME, (t) => run(t / RUN_TIME, fast / scale, RUN_TIME)),
+    bakeReach('run', RUN_TIME, (t) => clearWaist(run(t / RUN_TIME, fast / scale, RUN_TIME))),
     ...Object.entries(dornReactions(dodge)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
     ...skills.list.filter(dornSkills).map((def) => bakeReach(def.id, whole(def), choreograph(dornSkills(def)))),
     ...moves(weapon).map(([def, sample]) => bakeReach(def.id, whole(def), sample)),

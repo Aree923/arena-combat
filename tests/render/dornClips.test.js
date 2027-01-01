@@ -110,6 +110,20 @@ describe('多恩的專屬動作', () => {
     }
   });
 
+  it('跑步、向前閃避與突進時，劍始終在身體前面', () => {
+    const path = createDornBlades(character.weapon, SCALE);
+    expect(path('dorn_1')(0).blade.z).toBeGreaterThan(0.8); // 對照：備戰時劍尖朝前
+    for (const name of ['run', 'dodge', 'dorn_charge']) {
+      const { at, turn } = player(clips[name]);
+      const still = player(clips.idle);
+      const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(still.turn(0, 'handR').clone().invert()); // 備戰時朝前的方向，換成手的座標
+      each(clips[name], (t) => {
+        expect(axis.clone().applyQuaternion(turn(t, 'handR')).z, `${name} ${t.toFixed(2)}`).toBeGreaterThan(0.5);
+        expect(at(t, 'handR').z - at(t, 'hips').z, `${name} 手 ${t.toFixed(2)}`).toBeGreaterThan(0);
+      });
+    }
+  });
+
   it('劍與左手肘不會在一格之內突然跑掉', () => {
     for (const clip of Object.values(clips)) {
       const { at, turn } = player(clip);
