@@ -65,24 +65,10 @@ export const recoverFrom = (from, t0, t1) => [[t0 + (t1 - t0) * 0.42, HEAVE], [t
 const COCK = axePose(READY, { at: [-0.02, -0.2, -0.06], hips: [0.16, -0.85, 0], spine: [0.05, -0.22, 0], chest: [0.02, -0.3, 0], look: [0, 0.1], grip: [-0.36, 1.06, -0.2], aim: [-0.55, 0.2, -0.8], cut: [-0.8, -0.1, 0.55], elbow: [-0.3, -0.4, -1], grab: [0], left: [1.15, 0.2, 0.15, 0.3], footL: foot(0.15, 0.24, 0.1), footR: foot(-0.19, -0.26, -0.9) });
 const RELEASE = axePose(READY, { at: [0, -0.2, 0.1], hips: [0.24, 0.4, 0], spine: [0.08, 0.16, 0], chest: [0.02, 0.3, 0], look: [0, -0.02], grip: [-0.06, 1.16, 0.56], aim: [-0.1, 0.1, 1], cut: [1, 0, 0.1], elbow: [-0.6, -1, 0], grab: [0], left: [-0.7, 0.5, 0.05, 0.5], footR: foot(-0.15, 0.3, -0.15), footL: foot(0.17, -0.3, 0.5, 0.5) });
 const FOLLOW = axePose(RELEASE, { at: [0, -0.24, 0.08], hips: [0.28, 0.6, 0], chest: [0.04, 0.42, 0], grip: [0.22, 1.02, 0.42], aim: [0.75, 0.05, 0.65], cut: [0.65, -0.1, -0.75] });
-/** 大招：舉斧向天高唱，再像擂鼓一樣連劈三下 */
-const ROAR = chop(92 * RAD, { at: [0, -0.02, -0.01], hips: [-0.08, 0.05, 0], spine: [-0.12, 0, 0], chest: [-0.16, 0, 0], look: [-0.4, 0], grip: [-0.1, 1.66, 0.14], elbow: [-0.9, 0.0, 0.4], grab: [0], left: [1.0, 1.15, 0.0, 0.9], footL: foot(0.18, 0.14, 0.2), footR: foot(-0.2, -0.16, -0.45) });
-const ROAR_UP = axePose(ROAR, { at: [0, 0.005, -0.015], chest: [-0.2, 0, 0], look: [-0.46, 0], grip: [-0.1, 1.69, 0.13], left: [1.1, 1.3, 0.0, 0.75] });
-const REARM = chop(62 * RAD, { at: [0, -0.2, 0.04], hips: [0.2, 0, 0], spine: [0.08, 0, 0], chest: [0, 0, 0], look: [0.08, 0], grip: [-0.02, 1.28, 0.4], elbow: [-0.9, -0.4, 0], footL: foot(0.19, 0.44, 0.1), footR: foot(-0.21, -0.4, -0.5, 0.5) });
-const DEEP = axePose(IMPACT, { at: [0, -0.38, 0.13], hips: [0.55, 0, 0], grip: [-0.01, 0.7, 0.54] });
-/** 一記重劈的關鍵姿勢：hit 為斧頭落地的時刻 */
-const pound = (hit) => [[hit - 0.13, REARM], [hit - 0.06, FALL_LOW], [hit, IMPACT], [hit + 0.07, DEEP]];
-const FALL_LOW = chop(22 * RAD, { pole: [0.97, -0.2, 0.18], at: [0, -0.26, 0.09], hips: [0.36, 0, 0], spine: [0.14, 0, 0], chest: [0.06, 0, 0], grip: [-0.01, 1.1, 0.53], footL: foot(0.19, 0.44, 0.1), footR: foot(-0.21, -0.4, -0.5, 0.58) });
 
 const SKILLS = {
   leia_warcry: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.38, LOAD], [w * 0.78, RAISED], [w + v * 0.25, FALL], [w + v * 0.52, DRIVE], [w + v * 0.8, IMPACT], [w + v + 0.06, IMPACT], ...recoverFrom(IMPACT, w + v, w + v + r)],
   leia_throw: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.62, COCK], [w, RELEASE], [w + v + 0.06, FOLLOW], [w + v + r * 0.5, FOLLOW], [w + v + r, READY]],
-  leia_anthem: (def) => {
-    const { windup: w, active: v, recovery: r, strike, waves } = def;
-    const first = w + strike.delay, end = w + v + r, last = first + (waves.count - 1) * waves.interval;
-    return [[0, READY], [w * 0.28, LOAD], [w * 0.7, ROAR], [w * 1.0, ROAR_UP], [first - 0.17, AIRBORNE], [first - 0.07, FALL], [first - 0.035, DRIVE], [first, IMPACT], [first + 0.07, DEEP],
-      ...Array.from({ length: waves.count - 1 }, (_, i) => pound(first + (i + 1) * waves.interval)).flat(), [last + (end - last) * 0.6, PULL], [end, READY]];
-  },
 };
 /** @returns {[number, object][] | undefined} */
 export const leiaSkills = (def) => SKILLS[def.id]?.(def);

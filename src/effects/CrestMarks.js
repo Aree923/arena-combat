@@ -50,11 +50,11 @@ export class CrestMarks {
   }
 
   /** 對手身上的烙印 */
-  brand(character, target, size = 0.95) {
+  brand(character, target, size = 0.95, lift = 0) {
     const s = this.#of(character);
     s.brandLife = 0.34;
     s.brandSize = size;
-    s.brand.position.set(target.position.x, 1.15, target.position.z);
+    s.brand.position.set(target.position.x, 1.15 + lift, target.position.z);
   }
 
   update(dt, camera) {

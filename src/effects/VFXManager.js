@@ -124,12 +124,13 @@ export class VFXManager {
   }
 
   /** 專屬動作的下劈落地：只有畫面，傷害仍由原本的判定決定 */
-  #onSlam({ character, position }, { def }) {
-    const reach = (def.range ?? def.radius) * 0.62;
+  #onSlam({ character, position }, { def }, beat) {
+    const reach = (def.range ?? def.radius ?? 2.5) * 0.62;
+    const grow = 1 + (beat?.round ?? 0) * 0.4; // 連續重劈時一記比一記重
     const p = this.#p.set(position.x + Math.sin(character.yaw) * reach, 0.08, position.z + Math.cos(character.yaw) * reach);
-    this.#mark(character, p, { flat: true, form: 'quake', size: 1.5, life: 0.45 });
-    this.emitter.burst(character, p, 18, { power: 1.1, spread: 0.5 });
-    this.#dust(p, 14, 3.4);
+    this.#mark(character, p, { flat: true, form: 'quake', size: (beat ? 1.8 : 1.5) * grow, life: 0.45 * Math.sqrt(grow), ...(beat && { color: beat.color, light: beat.light }) });
+    this.emitter.burst(character, p, 18 * grow, { power: 1.1 * grow, spread: 0.5 });
+    this.#dust(p, 14 * grow, 3.4 * grow);
   }
 
   /** 登場演出的落地或出招：腳下噴出該角色的元素。@param {number} power 約 0.3～1.3 */
@@ -198,7 +199,7 @@ export class VFXManager {
     this.fire.update(dt);
     this.nature.update(dt);
     this.particles.update(dt);
-    this.slashes.forEach((s, i) => s.update(dt, this.views[i]));
+    this.slashes.forEach((s, i) => s.update(dt, this.views[i], camera));
     this.#updateTrails(camera);
     this.marks.update(dt, camera);
     this.ghosts.update(dt, camera, renderer);
