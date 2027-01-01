@@ -4,12 +4,9 @@ import { BowShot } from './BowShot.js';
 const VIOLET = 0x7a4dff;
 const PALE = 0xe9deff;
 const QUILLS = 7; // 每邊翅膀幾根羽毛
-const FEATHERS = 14;
-const RING = 5.5; // 雷羽懸在外圈，不會站到兩人中間
 const CLOUD = 6.2; // 雷從多高劈下來（公尺）
 const BOLTS = 6;
 const BOLT_LIFE = 0.3;
-const FALL = 0.16; // 最後雷羽插到地上的時間
 const NOISE = 'float hash(float n){ return fract(sin(n*127.1)*43758.5453); }';
 /** 一根電光羽毛：中間一道白亮的羽軸，外緣被電流撕成鋸齒。u 為 -1～1，v 為根部到末端 */
 const QUILL = `${NOISE}
@@ -27,31 +24,25 @@ const plane = (rows) => {
 
 /**
  * 伊森專用的弓光：普攻與 Q、E 沿用 BowShot；大招「追獵雷雲」加上背後展開的雷翼、射進雲裡的一道雷、
- * 每次落雷真正劈下來的閃電，以及懸在外圈、最後一起插下的雷羽。只有畫面，不影響判定
+ * 以及每次落雷真正劈下來的閃電。只有畫面，不影響判定
  */
 export class StormShot extends BowShot {
-  #m = new THREE.Matrix4();
-  #q = new THREE.Quaternion();
   #v = new THREE.Vector3();
   #s = new THREE.Vector3();
   #time = 0;
   #open = 0;
   #fired = null;
-  #rise = 0;
-  #sunk = 0;
   #pulse = 0;
   #strikes = new Map();
   #next = 0;
-  #done = false;
 
   constructor(onSkid, tools) {
     super(onSkid, tools);
     this.hazards = tools.hazards;
     this.uniforms = { time: { value: 0 }, color: { value: new THREE.Color(VIOLET) }, light: { value: new THREE.Color(PALE) } };
     this.wings = this.#createWings();
-    this.ring = this.#createRing();
     this.bolts = Array.from({ length: BOLTS }, () => this.#createBolt());
-    tools.scene?.add(this.wings, this.ring, ...this.bolts);
+    tools.scene?.add(this.wings, ...this.bolts);
   }
 
   /** 雷翼：一張網格，羽毛在著色器裡由收攏轉到張開 */
@@ -81,24 +72,6 @@ export class StormShot extends BowShot {
     mesh.visible = false;
     mesh.renderOrder = 2;
     quill.dispose();
-    return mesh;
-  }
-
-  /** 外圈懸空的雷羽，羽尖朝下 */
-  #createRing() {
-    const geometry = plane(4);
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { ...this.uniforms, fade: { value: 0 }, heat: { value: 0 } },
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 vQ; void main(){ vQ=vec3(position.x,1.-position.y,instanceMatrix[3].x+instanceMatrix[3].z); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 vQ; uniform float time; uniform float fade; uniform float heat; uniform vec3 color; uniform vec3 light; ${QUILL}
-        void main(){ vec4 c=quill(vQ.x,vQ.y,floor(vQ.z*3.),time,color,light,heat); gl_FragColor=vec4(c.rgb,c.a*fade);
-          #include <colorspace_fragment>
-        }`,
-    }), FEATHERS);
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    mesh.renderOrder = 2;
     return mesh;
   }
 
@@ -168,7 +141,7 @@ export class StormShot extends BowShot {
       this.mark?.(character, this.#v.set(view.position.x, 0.07, view.position.z), { flat: true, form: 'round', size: 2.2, life: 0.45, color: VIOLET, light: PALE });
     }
     this.#drawWings(dt, view, storm, camera);
-    this.#followStorm(dt, character, camera);
+    this.#followStorm(character);
   }
 
   #drawWings(dt, { model, character }, storm, camera) {
@@ -192,9 +165,8 @@ export class StormShot extends BowShot {
     this.wings.quaternion.setFromAxisAngle(this.#v.set(0, 1, 0), character.yaw); // 朝著對手張開；跟著側身轉的話，近的那一邊會蓋住身體
   }
 
-  /** 雷雲還在時：雷羽繞著外圈懸浮；每次判定落下，就真的劈一道閃電 */
-  #followStorm(dt, owner, camera) {
-    const zone = this.hazards?.zones.find((z) => z.owner === owner && z.def.id === 'ethan_storm');
+  /** 每次落雷判定落下，就真的劈一道閃電 */
+  #followStorm(owner) {
     const present = new Set();
     for (const s of this.hazards?.strikes ?? []) {
       if (s.owner !== owner || (s.def.id !== 'ethan_bolt' && s.def.id !== 'ethan_judgement')) continue;
@@ -207,18 +179,6 @@ export class StormShot extends BowShot {
       if (at.left > 0.05) continue; // 戰鬥結束等原因被清掉的，不算落下
       this.#land(owner, at);
     }
-    if (zone) {
-      if (!this.center || this.#rise === 0) this.center = new THREE.Vector3(zone.position.x, 0, zone.position.z);
-      this.center.lerp(this.#v.set(zone.position.x, 0, zone.position.z), 1 - Math.exp(-dt * 3));
-      this.#done = false;
-    }
-    const waiting = [...this.#strikes.values()].some((s) => s.last);
-    if (zone || waiting) { this.#rise = Math.min(1, this.#rise + dt * 1.7); this.#sunk = 0; }
-    else if (this.#rise > 0) {
-      this.#sunk += dt;
-      if (this.#sunk > (this.#done ? 0.5 : 0)) this.#rise = Math.max(0, this.#rise - dt * 3.2);
-    }
-    this.#drawRing(camera);
   }
 
   #land(owner, { x, z, last }) {
@@ -228,37 +188,14 @@ export class StormShot extends BowShot {
     this.#strike(this.#v.set(x + (Math.random() - 0.5) * 1.6, CLOUD, z + (Math.random() - 0.5) * 1.6), ground, size);
     this.mark?.(owner, this.#v.set(x, 0.07, z), { flat: true, form: last ? 'star' : 'round', size: last ? 3.4 : 1.5, life: last ? 0.55 : 0.3, color: VIOLET, light: PALE });
     if (!last) return;
-    this.#done = true;
     for (let i = 0; i < 3; i++) { // 審判：旁邊再劈三道細的，離中間遠一點才看得到人
       const a = (i / 3) * Math.PI * 2 + 0.5;
       this.#strike(this.#v.set(x + Math.sin(a) * 2, CLOUD, z + Math.cos(a) * 2), this.#s.set(x + Math.sin(a) * 2.3, 0.04, z + Math.cos(a) * 2.3), 0.9);
     }
   }
 
-  #drawRing(camera) {
-    const { ring, center } = this;
-    ring.visible = this.#rise > 0 && Boolean(camera) && Boolean(center);
-    if (!ring.visible) return;
-    ring.material.uniforms.fade.value = Math.min(1, this.#rise * 1.4) * 0.95;
-    ring.material.uniforms.heat.value = this.#pulse;
-    const face = Math.atan2(camera.position.x - center.x, camera.position.z - center.z);
-    const drop = this.#done ? Math.min(1, this.#sunk / FALL) ** 2 : 0;
-    for (let i = 0; i < FEATHERS; i++) {
-      const a = (i / FEATHERS) * Math.PI * 2 + this.#time * 0.22;
-      const near = Math.cos(a - face);
-      const up = Math.min(1, Math.max(0, this.#rise * 2 - ((i * 5) % FEATHERS) / FEATHERS)) * Math.min(1, Math.max(0, (0.38 - near) * 5)); // 鏡頭這一側淡出，不會擋住人
-      const s = (0.9 + (i % 3) * 0.16) * up;
-      const [x, z] = [center.x + Math.sin(a) * RING, center.z + Math.cos(a) * RING];
-      const hover = 1.35 + (i % 2) * 0.55 + Math.sin(this.#time * 2.2 + i * 1.7) * 0.12 + (1 - up) * 1.4;
-      this.#q.setFromAxisAngle(this.#v.set(0, 1, 0), Math.atan2(camera.position.x - x, camera.position.z - z) + Math.sin(i * 2.1 + this.#time) * 0.35);
-      ring.setMatrixAt(i, up > 0.01 ? this.#m.compose(this.#v.set(x, hover * (1 - drop) - drop * 0.12, z), this.#q, this.#s.set(0.15 * s, 1.5 * s, 1)) : this.#m.makeScale(0, 0, 0));
-    }
-    ring.instanceMatrix.needsUpdate = true;
-  }
-
   dispose() {
     super.dispose();
-    for (const mesh of [this.wings, this.ring, ...this.bolts]) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }
-    this.ring.dispose();
+    for (const mesh of [this.wings, ...this.bolts]) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }
   }
 }

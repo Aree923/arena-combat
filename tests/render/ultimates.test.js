@@ -70,7 +70,7 @@ describe('多恩大招「擎天群岳」的畫面', () => {
 });
 
 describe('伊森大招「追獵雷雲」的畫面', () => {
-  it('每次落雷判定都劈一道閃電；雷羽在外圈，雷雲散了就消失', () => {
+  it('每次落雷判定都劈一道閃電，結束後全部收乾淨', () => {
     const view = cast('thunder', 'bow', ART_SPECS.ethan);
     const { character } = view;
     const def = character.skills.list.find((s) => s.slot === 'ultimate');
@@ -90,11 +90,10 @@ describe('伊森大招「追獵雷雲」的畫面', () => {
       hazards.strikes = list.filter((k) => s < k.at && s > k.at - 0.6).map((k) => Object.assign(k, { remaining: k.at - s }));
       fx.update(STEP, view, camera);
       if (fx.wings.visible) { winged += 1; expect(s).toBeLessThan(whole + 0.6); }
-      if (fx.ring.visible) for (const p of instances(fx.ring)) expect(Math.hypot(p.x - fx.center.x, p.z - fx.center.z)).toBeCloseTo(5.5, 1);
     }
     expect(winged).toBeGreaterThan(20);
     expect(t.marks.filter((m) => Math.abs(m.at.x - 1) < 1e-6)).toHaveLength(3);
-    for (const mesh of [fx.wings, fx.ring, ...fx.bolts]) expect(mesh.visible).toBe(false);
+    for (const mesh of [fx.wings, ...fx.bolts]) expect(mesh.visible).toBe(false);
     fx.dispose();
     expect(scene.children).toHaveLength(0);
   });
