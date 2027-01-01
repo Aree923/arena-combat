@@ -19,7 +19,7 @@ const BACK = one({
 });
 const BACK_STOP = one({
   at: [0, -0.33, 0.02], hips: [0.42, -0.34, 0], spine: [0.22, -0.06, 0], chest: [0.14, -0.08, 0], look: [0, 0], hand: [-0.34, -0.22, 0.08], blade: [-0.86, -0.12, 0.45], elbow: [-0.5, -0.2, -0.8], left: [0.9, 0.35, 0.2, 0.5],
-  footL: foot(0.24, 0.36, 0.1), footR: foot(-0.26, -0.38, -0.6, 0.5),
+  footL: foot(0.24, 0.36, 0.1), footR: foot(-0.28, -0.32, -0.6, 0.4),
 });
 const LEFT = one({
   at: [0.05, -0.18, 0], hips: [0.2, -0.2, -0.26], spine: [0.1, 0, -0.08], chest: [0.06, 0, -0.04], look: [0.02, 0.04], hand: [-0.34, -0.24, 0.05], blade: [-0.9, -0.08, 0.4], elbow: [-0.3, -0.6, -0.7], left: [0.35, 0.6, 0.2, 0.7],
@@ -30,21 +30,21 @@ const LEFT_STOP = one({
   footL: foot(0.38, 0.16, 0.4), footR: foot(-0.3, -0.16, -0.55, 0.35),
 });
 const RIGHT = one({
-  at: [-0.05, -0.18, 0], hips: [0.2, -0.34, 0.24], spine: [0.1, -0.05, 0.08], chest: [0.06, -0.05, 0.04], look: [0.02, 0], hand: [-0.26, -0.3, 0.12], blade: [-0.66, -0.14, 0.74], left: [-0.1, 0.5, 0.15, 0.6],
+  at: [-0.05, -0.18, 0], hips: [0.2, -0.34, 0.24], spine: [0.1, -0.05, 0.08], chest: [0.06, -0.05, 0.04], look: [0.02, 0], hand: [-0.26, -0.3, 0.12], blade: [-0.66, -0.14, 0.74], left: [0.05, 0.7, 0.15, 0.7],
   footR: foot(-0.42, 0.1, -0.4, -0.05, 0.06), footL: foot(0.3, -0.04, 0.2, 0.8, 0.03),
 });
 const RIGHT_STOP = one({
-  at: [-0.08, -0.31, 0], hips: [0.3, -0.45, -0.16], spine: [0.14, -0.1, -0.06], chest: [0.08, -0.1, -0.03], look: [0.02, 0], hand: [-0.3, -0.28, 0.1], blade: [-0.74, -0.18, 0.64], left: [0.45, 0.6, 0.15, 0.6],
+  at: [-0.08, -0.31, 0], hips: [0.3, -0.45, -0.16], spine: [0.14, -0.1, -0.06], chest: [0.08, -0.1, -0.03], look: [0.02, 0], hand: [-0.3, -0.28, 0.1], blade: [-0.74, -0.18, 0.64], left: [0.5, 0.75, 0.15, 0.7],
   footR: foot(-0.4, -0.04, -0.7), footL: foot(0.28, 0.2, 0.2, 0.3),
 });
 const step = (d, go, stop) => [[0, go], [d * 0.22, go], [d * 0.46, stop], [d * 0.68, stop], [d, READY]];
 
 // ── 受擊：很難撼動，輕的只晃一下；重的才會退 ─────────────────
-const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1] });
-const RECOIL = ready({ at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [-0.08, -0.24, 0.2], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
+const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1], mid: [-0.04, -0.22, 0.32] });
+const RECOIL = ready({ at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.03, -0.24, 0.34], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
 const REEL = one({
-  at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.15, 0.7, 0.0, 0.5],
-  footL: foot(0.24, 0.1, 0.45, 0.1), footR: foot(-0.25, -0.4, -0.5, 0.35),
+  at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.5, 0.75, 0.0, 0.85],
+  footL: foot(0.24, 0.16, 0.45, 0.1), footR: foot(-0.3, -0.28, -0.6, 0.2),
 });
 const REEL_LOW = pose(REEL, { at: [0.02, -0.25, -0.09], spine: [0.16, 0.16, 0.05], chest: [0.2, 0.16, 0.05], look: [0.2, 0.5], hand: [-0.28, -0.32, 0.1], blade: [-0.72, -0.24, 0.62], left: [0.35, 0.5, 0.1, 0.55] });
 const LAUNCHED = one({
@@ -78,7 +78,7 @@ export function dornReactions({ duration }) {
     dodge: step(duration, FORWARD, FORWARD_STOP), dodge_back: step(duration, BACK, BACK_STOP), dodge_left: step(duration, LEFT, LEFT_STOP), dodge_right: step(duration, RIGHT, RIGHT_STOP),
     hit_flinch: [[0, READY], [0.045, JOLT], [flinch.duration, READY]],
     hit_light: [[0, JOLT], [0.06, RECOIL], [0.18, RECOIL], [light.duration, READY]],
-    hit_heavy: [[0, RECOIL], [0.09, REEL], [0.23, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
+    hit_heavy: [[0, RECOIL], [0.15, REEL], [0.25, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
     hit_knockback: [[0, RECOIL], [0.08, LAUNCHED], [0.27, LAUNCHED], [0.42, SKID], [0.6, SKID], [knockback.duration, READY]],
     stunned: [[0, RECOIL], [0.22, DAZED], [0.5, DAZED_SWAY], [0.8, DAZED], [daze - 0.22, DAZED], [daze, READY]], // 0.22～0.8 會被重複播放
     defeated: [[0, RECOIL], [0.45, KNEEL], [0.8, KNEEL], [1.25, FALLEN]],
@@ -107,7 +107,7 @@ const press = (k) => pose(DRIVEN, { at: [0, -0.34 - k * 0.05, 0.02], hips: [0.34
 
 const SKILLS = {
   dorn_pillars: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LIFT], [w, STOMP], [w + v, STOMP], [w + v + r * 0.35, RAISE], [w + v + r * 0.6, RAISE], [w + v + r, READY]],
-  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.1, BRACE], [w + v + r * 0.55, BRACE], [w + v + r, READY]],
+  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.1, BRACE], [w + v + r * 0.5, BRACE], [w + v + r, READY]],
   dorn_colossus: ({ windup: w, active: v, recovery: r, waves }) => {
     const { count = 4, interval = v / 4 } = waves ?? {};
     const pulses = Array.from({ length: count - 1 }, (_, i) => w + (i + 1) * interval).filter((t) => t < w + v - 0.03);

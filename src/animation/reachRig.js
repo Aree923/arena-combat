@@ -97,7 +97,7 @@ export function shouldersOf(p) {
   return Object.fromEntries(['L', 'R'].map((s) => [s, armRoot(s, p.wide).applyQuaternion(chest).add(at)]));
 }
 
-/** @returns {{position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向 */
+/** @returns {{fores:THREE.Vector3[][], waist:object, position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向。fores：左右前臂的兩端（還沒算 spin） */
 export function solve(p) {
   const spin = new THREE.Quaternion().setFromAxisAngle(UP, p.spin[0]);
   const out = {};
@@ -129,10 +129,13 @@ export function solve(p) {
   out.foreL = upperL.clone().invert().multiply(lowerL);
   out.handL = lowerL.clone().invert().multiply(handL);
 
+  const wrist = (s, upper, lower) => { const from = armRoot(s, p.wide).applyQuaternion(chest).add(chestAt).add(rest[`fore${s}`].offset.clone().applyQuaternion(upper)); return [from, rest[`hand${s}`].offset.clone().applyQuaternion(lower).add(from)]; };
+  const fores = [wrist('L', upperL, lowerL), wrist('R', R.upper, R.lower)];
+
   legs(p, hips, hipsAt, out);
   out.hips = spin.clone().multiply(hips);
   const held = ({ grip, z: to }) => ({ grip: grip.clone().applyQuaternion(spin), blade: to.clone().applyQuaternion(spin) });
-  return { position: hipsAt.applyQuaternion(spin), rotation: out, ...held(R), palm: hand, left: L && { ...held(L), palm: L.hand } };
+  return { fores, waist: { at: hipsAt.clone(), turn: spine }, position: hipsAt.applyQuaternion(spin), rotation: out, ...held(R), palm: hand, left: L && { ...held(L), palm: L.hand } };
 }
 
 /** 左臂：像鐘擺一樣繞肩膀擺動，手肘只會往前彎 */

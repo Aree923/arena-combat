@@ -97,8 +97,11 @@ def arms():
     m = Mesh(); m.grid([arm_ring(1.158+dy, g, 14) for dy, g in ((-.012, -.002), (-.0115, .0055), (.0115, .0055), (.012, -.002))], wrap=True); m.build('上臂束帶', ['赭布'], '手臂', mirror=True, sharp=40, core=armcore)
     # 岩石護臂：七角截面，由三段岩環疊成，上緣外翻
     m = Mesh(); N = 7
+    def cuff(y, g, start):
+        """護臂截面：朝身體的內側與前緣收薄，雙手握劍時才不會刮到肚子"""
+        x, z, a, b = arm_at(y); P = arm_ring(y, g, N, start=start).copy(); P[:, 0] = np.maximum(P[:, 0], x-a-min(g, .016)); k = P[:, 0] < x+.012; P[k, 2] = np.minimum(P[k, 2], z+b+min(g, .019)); return P
     for lo, hi, g0, g1, st, mt in ((.992, 1.070, .020, .038, .2, 0), (.938, 1.000, .023, .032, .55, 1), (.872, .946, .021, .034, .1, 0)):
-        m.grid([arm_ring(lo-.001, g0-.010, N, start=st), arm_ring(lo, g0, N, start=st), arm_ring(lo+.012, g0+.006, N, start=st), arm_ring(hi-.010, g1, N, start=st+.06), arm_ring(hi, g1-.007, N, start=st+.06), arm_ring(hi-.004, g1-.020, N, start=st+.06)], wrap=True, mat=mt)
+        m.grid([cuff(lo-.001, g0-.010, st), cuff(lo, g0, st), cuff(lo+.012, g0+.006, st), cuff(hi-.010, g1, st+.06), cuff(hi, g1-.007, st+.06), cuff(hi-.004, g1-.020, st+.06)], wrap=True, mat=mt)
     for y, dx, r, s in ((1.030, .070, (.022, .046, .040), 3), (.965, .066, (.018, .036, .034), 8)): x = float(arm_at(y)[0]); rock(m, (x+dx, y, 0), r, s, rot((0, 0, 1), -6))
     stone(m, '岩石護臂', ['岩石', '暗岩'], '手臂', mirror=True, core=armcore)
     m = Mesh(); m.grid([arm_ring(y, .0200, N, start=.3) for y in (.930, .952)], wrap=True); m.grid([arm_ring(y, .0200, N, start=.3) for y in (.985, 1.006)], wrap=True); m.build('護臂礦脈', ['礦脈'], '手臂', mirror=True, sharp=20, core=armcore)
@@ -146,11 +149,11 @@ def cloth(m, az, w0, w1, L, flare, y0=.955, n=10, cols=9, tip=.0, sway=0., wave=
 def skirt():
     """後方長腰布到小腿，左右不等長；前方一條窄垂布；兩側是岩石裙甲"""
     m = Mesh(); cloth(m, 160, 38, 32, .44, .085, tip=.045, n=10, cols=9, wave=.014, off=.018, ph=1.2); cloth(m, 207, 34, 27, .56, .120, tip=.06, n=11, cols=8, wave=.016, off=.040); m.build('後腰布', ['赭布', '米白', '內襯', '內襯'], '裙', core=axis, sharp=0, solid=(.005, -1, 2, 0), even=False)  # 左右兩片，不等長
-    m = Mesh(); cloth(m, 0, 21, 18, .34, .030, tip=.055, n=8, cols=7, wave=.005); m.build('前垂布', ['赭布', '米白', '內襯', '內襯'], '裙', core=axis, sharp=0, solid=(.005, -1, 2, 0), even=False)
+    m = Mesh(); cloth(m, 0, 21, 18, .34, .035, tip=.055, n=8, cols=7, wave=.005); m.build('前垂布', ['赭布', '米白', '內襯', '內襯'], '裙', core=axis, sharp=0, solid=(.005, -1, 2, 0), even=False)
     # 前垂布上的山形紋
     m = Mesh()
     for y, k in ((.790, 1), (.752, .8)):
-        for a, b in (((-.034, -.014), (-.012, .016)), ((-.012, .016), (.000, .000)), ((.000, .000), (.014, .022)), ((.014, .022), (.036, -.014))): A_, B_ = [V(q[0]*k, y+q[1]*k, .1215+.030*((.955-y)/.34)**1.25) for q in (a, b)]; m.grid(tube([A_, (A_+B_)/2, B_], lambda t: (.0042, .003), (0, 0, 1), [(-1, 0), (0, 1), (1, 0), (0, -.5)], 3), wrap=True, ends=(True, True))
+        for a, b in (((-.034, -.014), (-.012, .016)), ((-.012, .016), (.000, .000)), ((.000, .000), (.014, .022)), ((.014, .022), (.036, -.014))): A_, B_ = [V(q[0]*k, y+q[1]*k, .1215+.035*((.955-y)/.34)**1.25) for q in (a, b)]; m.grid(tube([A_, (A_+B_)/2, B_], lambda t: (.0042, .003), (0, 0, 1), [(-1, 0), (0, 1), (1, 0), (0, -.5)], 3), wrap=True, ends=(True, True))
     m.build('垂布山紋', ['米白'], '裙', sharp=30)
     m = Mesh()
     for s in (1, -1):

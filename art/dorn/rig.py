@@ -41,7 +41,7 @@ def weights(name, P, side):
     if name in ('岩肩', '肩上礦晶'): s = ROCK[0]+(ROCK[1]-ROCK[0])*smooth(1.40, 1.25, cy); return w.add('chest', 1-s).lr('arm', s, x)
     if name in ('寬腰帶', '岩石帶釦', '帶釦礦晶'): return w.add('hips', 1)
     if name == '後腰布': return hem(w, x, y, z, side)
-    if name in ('前垂布', '垂布山紋'): k = (1-smooth(.82, .95, y))*.95; L = smooth(-.07, .07, x); return w.add('hips', 1-k).add('thighL', k*L).add('thighR', k*(1-L))
+    if name in ('前垂布', '垂布山紋'): k = (1-smooth(.82, .95, y))*.98; L = smooth(-.08, .08, x); return w.add('hips', 1-k).add('thighL', k*L).add('thighR', k*(1-L))
     if name == '岩石裙甲': k = np.where(cy < .83, .85, .6); return w.add('hips', 1-k).lr('thigh', k, x)
     if name in ('長褲', '褲腰'):
         h, k = up(y, *HIP), up(y, .49, .06); mid = smooth(-MID, MID, x) if name == '褲腰' else (side >= 0)*1.; T = (1-h)*k; S = (1-h)*(1-k)

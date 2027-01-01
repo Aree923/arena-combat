@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { foot } from './alderPoses.js';
-import { ARM, shouldersOf } from './reachRig.js';
+import { ARM, shouldersOf, solve } from './reachRig.js';
 
 /** 山嶽・多恩各組動作共用的姿勢與工具。大劍很重：重心低、腳站得寬，身體先動、劍最後才跟上 */
 export const DORN_SHOULDER = 0.05; // 骨架每側加寬；必須和 art/dorn/export_game_data.mjs 相同
@@ -12,7 +12,7 @@ const vec = (a) => new THREE.Vector3(...a);
 const BASE = Object.freeze({
   at: [0, -0.085, 0], hips: [0.1, -0.34, 0], spine: [0.06, -0.1, 0], chest: [0.05, -0.12, 0], look: [0.03, 0.03],
   hand: [-0.1, -0.3, 0.1], blade: [-0.35, -0.42, 0.85], edge: [0, 1, 0.3], elbow: [-0.6, -0.5, -0.8],
-  left: [0.1, 0.35, 0.2, 0.5], grab: [0], elbowL: [1, 0, 0.2], gap: [GAP], wide: [DORN_SHOULDER],
+  left: [0.1, 0.35, 0.2, 0.5], grab: [0], elbowL: [1, 0.05, 0.05], gap: [GAP], wide: [DORN_SHOULDER],
   footL: foot(0.2, 0.25, 0.12), footR: foot(-0.22, -0.23, -0.75), spin: [0],
 });
 
@@ -21,10 +21,11 @@ export const one = (change) => ({ ...BASE, ...change });
 
 /**
  * 雙手握劍。mid：兩手中點相對於兩肩中點的位置，跟著身體左右轉；blade：劍的方向（世界座標）
+ * elbow：右手肘的朝向，也跟著身體左右轉
  * lead：刃口朝向的方向，也就是劍揮過去的方向
  */
 export function two({ mid, blade, lead = [0, -1, 0.2], ...change }) {
-  const p = { ...BASE, left: [0.9, 0.1, 0.3, 0.6], elbow: [-1, 0, 0.1], ...change, grab: [1], blade };
+  const p = { ...BASE, left: [0.9, 0.35, 0.05, 0.6], elbow: [-1, 0, 0.1], ...change, grab: [1], blade };
   const yaw = p.hips[1] + p.spine[1] + p.chest[1];
   const { L, R } = shouldersOf(p);
   const z = vec(blade).normalize();
@@ -32,18 +33,44 @@ export function two({ mid, blade, lead = [0, -1, 0.2], ...change }) {
   const y = vec(lead).normalize().negate();
   y.addScaledVector(z, -y.dot(z)).normalize();
   const palm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
-  return { ...p, hand: grip.clampLength(0, ARM * 0.985).toArray(), palm: palm.toArray() };
+  return { ...p, elbow: vec(p.elbow).applyAxisAngle(UP, yaw).toArray(), hand: grip.clampLength(0, ARM * 0.985).toArray(), palm: palm.toArray() };
+}
+
+const GIRTH = [0.25, 0.24]; // 腰身的半寬與半深，已加上岩石護臂的厚度
+/**
+ * 護臂很厚：姿勢之間過渡時，前臂若會壓進肚子，就把握劍的雙手往外推開。逐格計算，推多少隨深度連續變化
+ * @param {object} p 取樣出來的姿勢
+ */
+export function clearWaist(p) {
+  if (p.grab[0] < 0.02) return p;
+  let q = p;
+  for (let round = 0; round < 5; round++) {
+    const { fores, waist } = solve(q);
+    const back = waist.turn.clone().invert();
+    const push = new THREE.Vector3();
+    for (const [from, to] of fores) for (let k = 0; k <= 4; k++) {
+      const v = from.clone().lerp(to, k / 4).sub(waist.at).applyQuaternion(back);
+      if (v.y < -0.06 || v.y > 0.46) continue;
+      const e = Math.hypot(v.x / GIRTH[0], v.z / GIRTH[1]);
+      if (e >= 1) continue;
+      const out = new THREE.Vector3(v.x, 0, Math.max(v.z, 0.02)).multiplyScalar(1 / Math.max(e, 0.3) - 1).applyQuaternion(waist.turn);
+      if (out.lengthSq() > push.lengthSq()) push.copy(out);
+    }
+    if (push.lengthSq() < 1e-8) break;
+    q = { ...q, hand: q.hand.map((n, i) => n + push.getComponent(i) * Math.min(1, p.grab[0] * 1.6) * 0.8) };
+  }
+  return q;
 }
 
 /** 備戰：兩手握在腰前，劍尖斜指地面，雙腳站寬踩實 */
-export const ready = (change) => two({ mid: [-0.06, -0.24, 0.26], blade: [-0.38, -0.42, 0.83], ...change });
+export const ready = (change) => two({ mid: [-0.01, -0.295, 0.295], blade: [-0.38, -0.42, 0.83], ...change });
 export const READY = Object.freeze(ready());
 
 /** 水平方向 a（0 為正前、正值向左）、仰角 e 的單位方向 */
 export const aim = (a, e) => [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 
 /** 橫斬途中的一刻。a、e：劍的方向與仰角；way：1 由右向左；lag：劍落後雙手多少；body：身體轉多少 */
-export function sweep(a, e, way, { lag = 0.3, body = 0.62, lean = 0.24, drop = -0.19, high = -0.22, far = 0.25, ...rest }) {
+export function sweep(a, e, way, { lag = 0.3, body = 0.62, lean = 0.24, drop = -0.19, high = -0.22, far = 0.31, ...rest }) {
   const yaw = a * body;
   const turn = Math.max(-0.95, Math.min(0.95, a + lag * way - yaw));
   return two({

@@ -45,7 +45,7 @@ function inside(O, points, tris, limit, rep, axis) {
 }
 export function audit(kind, clip, samples = 30, tamper = null) {
   const s = setup(kind), p = puppets[kind], out = {}; const hb = s.model.bones.head, headInv = s.parts[0].skeleton.boneInverses[s.names.indexOf('head')];
-  const note = (k, v, frac, t, where = '') => { const o = out[k] ??= { max: 0, frac: 0, n: 0, t: 0, where: '' }; if (v > o.max) Object.assign(o, { max: v, t, where }); o.frac = Math.max(o.frac, frac); if (v > (LIMITS[k] ?? 1e9)) o.n += 1; };
+  const note = (k, v, frac, t, where = '') => { const o = out[k] ??= { max: 0, frac: 0, n: 0, t: 0, where: '' }; if (v > o.max) Object.assign(o, { max: v, t, where }); o.frac = Math.max(o.frac, frac); if (v > (LIMITS[k] ?? 1e9)) { o.n += 1; (o.over ??= []).push(`${t.toFixed(2)}:${v.toFixed(0)} ${where}`); } };
   for (let f = 0; f < samples; f++) {
     const t = f / (samples - 1); p.pose(clip, t, { warm: f === 0 }); if (tamper) { s.model.bones[tamper[0]].rotateZ(tamper[1]); s.model.group.updateMatrixWorld(true); } const O = skin(s), w = (i) => (i < 0 ? '' : `${s.dom[i]} (${s.R(i).map((v) => v.toFixed(2))})`);
     const at = (b) => s.model.bones[b].getWorldPosition(new THREE.Vector3()).divideScalar(s.model.group.scale.x), axes = Object.fromEntries(['L', 'R'].map((d) => [d, [[at(`thigh${d}`), at(`shin${d}`)], [at(`shin${d}`), at(`foot${d}`)]]]));
