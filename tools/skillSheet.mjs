@@ -30,7 +30,7 @@ await page.evaluate(() => {
     const [element, weapon, gender] = id.split('_');
     g.choice = { element, weapon, gender };
     g.rival = { element: element === 'earth' ? 'physical' : 'earth', weapon: 'sword', gender: 'male' };
-    g.startBattle();
+    g.startBattle(); g.countdown?.finish();
     const sim = g.session.simulation;
     sim.controllers.length = 0;
     const { player, enemy } = sim;

@@ -23,7 +23,7 @@ fs.mkdirSync(out, { recursive: true });
 const stats = {};
 const pickId = (id) => { const [element, weapon, gender] = id.split('_'); return { element, weapon, gender }; };
 const fighters = { me: pickId(process.env.ME || 'fire_sword_male'), foe: pickId(process.env.FOE || 'water_bow_female') };
-await page.evaluate(({ me, foe }) => { const g = window.__arena; g.state.change('CHARACTER_SELECT'); g.choice = me; g.rival = foe; g.startBattle(); }, fighters); // 第一場會用存檔的角色，先開一場
+await page.evaluate(({ me, foe }) => { const g = window.__arena; g.state.change('CHARACTER_SELECT'); g.choice = me; g.rival = foe; g.startBattle(); g.countdown?.finish(); }, fighters); // 第一場會用存檔的角色，先開一場
 for (const region of regions.split(',')) {
   const load = await page.evaluate(async (r) => { const t = performance.now(); await window.__arena.scene.setRegion?.(r === 'temple' ? null : r); return Math.round(performance.now() - t); }, region);
   console.log(region, '載入毫秒', load);
@@ -34,7 +34,7 @@ for (const region of regions.split(',')) {
       if (g.state.is('BATTLE')) g.state.change('PAUSED');
             if (g.state.is('MENU')) g.state.change('CHARACTER_SELECT');
       g.choice = me; g.rival = foe;
-      g.startBattle();
+      g.startBattle(); g.countdown?.finish();
       g.scene.setRegion(region === 'temple' ? null : region); // 開戰時遊戲會先換回神殿
       const sim = g.session.simulation; sim.controllers.length = 0;
       const { player, enemy } = sim; const off = view === 'edge' ? 7 : view === 'rim' || view === 'low' ? -11.2 : 0;

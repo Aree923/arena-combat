@@ -31,7 +31,7 @@ await page.evaluate((gray) => {
     if (!g.state.is('PAUSED')) g.state.change('PAUSED');
     g.choice = { element, weapon: 'sword', gender: 'female' };
     g.rival = { element: element === 'earth' ? 'physical' : 'earth', weapon: 'greatsword', gender: 'male' };
-    g.startBattle();
+    g.startBattle(); g.countdown?.finish();
     const { simulation: sim, vfx, views } = g.session;
     sim.controllers.length = 0;
     const { player, enemy } = sim;
