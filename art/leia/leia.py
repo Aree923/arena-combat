@@ -160,11 +160,11 @@ def crown():
 def axe():
     """握把中心為原點，柄沿 +Z，主刃朝 -Y；長度與位置和遊戲原本的戰斧相同"""
     R = lambda m, q, n=8, mat=0: m.grid([ring((0, 0, z), (0, 1, 0), (1, 0, 0), r, r*k, n=n) for z, r, k in q], wrap=True, ends=(True, True), mat=mat)
-    m = Mesh(); R(m, [(-.30, .0165, 1), (.30, .0165, 1), (1.10, .0165, 1)]); m.build('斧_柄', ['黑鋼'], '戰斧', sharp=40); m = Mesh()
-    for a, b, k in ((-.105, .105, 12), (.30, .42, 7)): R(m, [(z, .0190+(.0014 if i % 2 else -.0008), 1) for i, z in enumerate(np.linspace(a, b, k))])
+    m = Mesh(); R(m, [(-.20, .0165, 1), (.30, .0165, 1), (1.10, .0165, 1)]); m.build('斧_柄', ['黑鋼'], '戰斧', sharp=40); m = Mesh()
+    for a, b, k in ((-.185, .085, 15), (.30, .42, 7)): R(m, [(z, .0190+(.0014 if i % 2 else -.0008), 1) for i, z in enumerate(np.linspace(a, b, k))])
     m.build('斧_纏布', ['纏布'], '戰斧', sharp=25); m = Mesh()
     for z in (.285, .435, .735): R(m, [(z-.014, .017, 1), (z-.0135, .025, 1), (z+.0135, .025, 1), (z+.014, .017, 1)])
-    R(m, [(-.335, .006, 1), (-.322, .024, 1), (-.300, .028, 1), (-.282, .018, 1)]); R(m, [(.775, .018, 1), (.785, .030, 1.0), (.84, .034, 1), (.95, .037, 1), (1.06, .034, 1), (1.115, .030, 1), (1.125, .018, 1)])
+    R(m, [(-.245, .006, 1), (-.232, .024, 1), (-.210, .028, 1), (-.192, .018, 1)]); R(m, [(.775, .018, 1), (.785, .030, 1.0), (.84, .034, 1), (.95, .037, 1), (1.06, .034, 1), (1.115, .030, 1), (1.125, .018, 1)])
     m.grid([[V(x*w*.55, y*w, z) for x, y in ((0, 1), (1, 0), (0, -1), (-1, 0))] for z, w in ((1.11, .016), (1.14, .030), (1.19, .022), (1.30, .0008))], wrap=True, ends=(True, True)); m.build('斧_鋼環', ['黑鋼'], '戰斧', sharp=30)
     def blade(m, s, reach, half, root, mid, cv, n=15):
         """新月刃：柄端窄、上下緣內凹，刃口外弧；斜面另一個材質"""
@@ -198,6 +198,7 @@ if __name__ == '__main__':
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); count.setdefault(o.users_collection[0].name, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
     for g, v in count.items(): print(f'部位 {g} {sum(v.values())}', '' if g == '臉' else v)
     print('部位 合計', sum(sum(v.values()) for g, v in count.items() if g != '戰斧'))
+    if '--no-paint' not in sys.argv: sys.path.insert(0, _d); import texture; texture.run(out, HEAD, LIFT, data['params'])
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/leia.blend', compress=True); show()
     opt = dict(export_format='GLB', use_selection=True, export_apply=True, export_attributes=True, export_animations=False, export_skins=False)
     for name, pick in (('blockout', lambda g: g != '戰斧'), ('sword', lambda g: g == '戰斧')):

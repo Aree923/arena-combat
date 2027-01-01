@@ -125,7 +125,7 @@ export class VFXManager {
 
   /** 專屬動作的下劈落地：只有畫面，傷害仍由原本的判定決定 */
   #onSlam({ character, position }, { def }) {
-    const reach = def.range * 0.62;
+    const reach = (def.range ?? def.radius) * 0.62;
     const p = this.#p.set(position.x + Math.sin(character.yaw) * reach, 0.08, position.z + Math.cos(character.yaw) * reach);
     this.#mark(character, p, { flat: true, form: 'quake', size: 1.5, life: 0.45 });
     this.emitter.burst(character, p, 18, { power: 1.1, spread: 0.5 });

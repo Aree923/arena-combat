@@ -103,7 +103,7 @@ export class BladeSlash {
       const progress = thrust ? since / 0.05 : since / ((sweeps(def) ? def.multiHit.interval : def.active) + LINGER);
       this.uniforms.head.value = Math.min(1, progress) * 1.02;
       if (progress >= 1) this.after += dt;
-      if (def.swing === SWING.OVERHEAD && since >= def.active * 0.8 && this.#slammed !== attack) {
+      if ((def.swing === SWING.OVERHEAD || def.kind === 'area') && since >= def.active * 0.8 && this.#slammed !== attack) {
         this.#slammed = attack;
         this.onSlam(view, attack);
       }
@@ -140,12 +140,13 @@ const sweeps = (def) => Boolean(def.multiHit) && def.swing !== SWING.THRUST;
 function ribbon(def, at, [from, span]) {
   const [position, uv, index] = [[], [], []];
   const edge = [];
+  const range = def.range ?? def.radius; // 震地的範圍攻擊只有半徑
   for (let i = 0; i <= STEPS; i++) {
     const { grip, blade } = at(from + (i / STEPS) * (span + LINGER));
     const flat = Math.hypot(blade.x, blade.z);
     // 由握把沿劍身延伸到水平距離等於 range；劍接近垂直時以劍長為準
     const along = grip.x * blade.x + grip.z * blade.z;
-    const reach = flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - def.range ** 2)))) / (flat * flat) : 1.5;
+    const reach = flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - range ** 2)))) / (flat * flat) : 1.5;
     for (const [k, r] of [[0, 0.35], [1, Math.min(2.2, Math.max(1.2, reach))]]) {
       position.push(grip.x + blade.x * r, Math.max(0.05, grip.y + blade.y * r), grip.z + blade.z * r);
       uv.push(i / STEPS, k);
