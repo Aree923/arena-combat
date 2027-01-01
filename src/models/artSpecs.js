@@ -13,6 +13,8 @@ import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
+import { poundTimes } from '../animation/leiaAnthem.js';
+import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { LISE } from './designs/lise.js';
 import { flameLooseness } from './looseParts.js';
 
@@ -29,6 +31,8 @@ import { flameLooseness } from './looseParts.js';
  * shoulder：骨架肩寬的增量（公尺），必須和檔案裡的骨架相同；沒有時為 0
  * steps：能邊移動邊出手的角色，出手時雙腳的步伐（見 Footwork.js）；沒有時整個身體照攻擊動作
  * thrown：會丟出去的武器所在的骨骼；飛行時手上那把會收起來，飛出去的那把用同一份模型
+ * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
+ * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
 export const ALDER_ART = Object.freeze({
@@ -85,10 +89,13 @@ const AZURE = `
           return mix( c, vec3( c.g * 0.9 + c.r * 0.08, c.g * 0.7 + c.r * 0.3, c.r * 1.05 ), red );
         }`;
 /** 戰斧綁在自己的骨骼上，和身體一起畫 */
+const beats = new Map(); // 同一招每次都用同一份，才分得出是哪一記
+const leiaBeats = (def) => (def.id === 'leia_anthem' ? beats.get(def) ?? beats.set(def, anthemBeats(poundTimes(def))).get(def) : undefined);
 export const LEIA_ART = Object.freeze({
   bones: [...LEIA.bones, ...AXE_BONES], flow: LEIA.flow, scale: 1.03, held: false, veil: false, brow: true, thrown: 'axe',
   ink: Object.freeze({ body: 0x1c1418, face: 0x7a3a30, hair: 0x23232d }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.25, -0.06), hemPad: 0.065, rival: AZURE, slashTint: null, slashSlim: [1, 1],
   createClips: createLeiaClips, createBladePath: createLeiaBlades,
+  Slash: AnthemSlash, slashBeats: leiaBeats, crestLift: 1.75,
 });
 
 export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART });

@@ -1,6 +1,7 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { stride } from './gait.js';
 import { AIRBORNE, DRIVE, FALL, IMPACT, LOAD, leiaReactions, leiaSkills, recoverFrom } from './leiaActs.js';
+import { anthemKeys } from './leiaAnthem.js';
 import { CARRY, READY, TAU, UPRIGHT, axePose, foot, pose, sweep } from './leiaPoses.js';
 import { bakeReach, choreograph, solve } from './reachRig.js';
 
@@ -8,6 +9,7 @@ import { bakeReach, choreograph, solve } from './reachRig.js';
  * 戰歌・蕾雅的專屬動作：大角度橫掃、帶著斧頭轉一整圈的雙旋斬、反掃、躍劈。閃避、受擊與技能在 leiaActs.js。
  * 只換畫面。時間讀自攻擊定義，揮斧的角度由判定的扇形推導，因此斧頭、刀光與判定同步。
  */
+const skillKeys = (def) => (def.id === 'leia_anthem' ? anthemKeys(def) : leiaSkills(def));
 const mix = (a, b, u) => a + (b - a) * u;
 
 /** 一段橫掃：斧頭先沉到身後 → 判定區間掃過扇形 → 斧頭的重量把身體帶過去 → 收回 */
@@ -100,9 +102,9 @@ function moves({ attacks, heavy, dash }) {
     .map(([def, keys]) => [def, choreograph(keys)]);
 }
 
-/** 刀光用：某一招在時間 t 時握斧的位置與斧柄的方向（已含模型放大倍率）；Q 也沿著斧頭畫 */
+/** 刀光用：某一招在時間 t 時握斧的位置與斧柄的方向（已含模型放大倍率）；Q 與大招也沿著斧頭畫 */
 export function createLeiaBlades(weapon, scale, skills = []) {
-  const cry = skills.filter((def) => def.id === 'leia_warcry').map((def) => [def, choreograph(leiaSkills(def))]);
+  const cry = skills.filter(({ id }) => id === 'leia_warcry' || id === 'leia_anthem').map((def) => [def, choreograph(skillKeys(def))]);
   const paths = new Map([...moves(weapon), ...cry].map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
   return (id) => paths.get(id);
 }
@@ -115,7 +117,7 @@ export function createLeiaClips({ weapon, skills, dodge }, { run, walk, scale })
     bakeReach('walk', WALK_TIME, (t) => gait(t / WALK_TIME, walk / scale, WALK_TIME, WALK)),
     bakeReach('run', RUN_TIME, (t) => gait(t / RUN_TIME, run / scale, RUN_TIME, RUN)),
     ...Object.entries(leiaReactions(dodge)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
-    ...skills.list.filter(leiaSkills).map((def) => bakeReach(def.id, whole(def), choreograph(leiaSkills(def)))),
+    ...skills.list.filter(skillKeys).map((def) => bakeReach(def.id, whole(def), choreograph(skillKeys(def)))),
     ...moves(weapon).map(([def, sample]) => bakeReach(def.id, whole(def), sample)),
   ];
 }

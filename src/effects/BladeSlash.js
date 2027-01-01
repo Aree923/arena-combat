@@ -15,6 +15,7 @@ const LINGER = 0.05; // 判定結束後，劍還會多走一小段
  */
 export class BladeSlash {
   #slammed = null;
+  #slamOwner = null;
   #dodgeTime = 1;
 
   /** @param {{glow:number, light:number}} look @param {(view:object, attack:object)=>void} onSlam 下劈落地的瞬間 */
@@ -22,7 +23,9 @@ export class BladeSlash {
     this.onSkid = onSkid;
     this.basic = new SlashArc(scene, look.glow, view.character.config.element);
     this.onSlam = onSlam;
+    this.look = { glow: look.glow, light: look.light, tint: view.model.slashTint ?? [0.86, 0.42, 0.4], slim: view.model.slashSlim ?? [1, 1] };
     this.path = view.model.bladePath;
+    this.beats = view.model.slashBeats; // 一招分成好幾記重劈時，每一記的時間與顏色
     this.geometries = new Map();
     this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) }, slim: { value: new THREE.Vector2(...(view.model.slashSlim ?? [1, 1])) } };
     this.material = new THREE.ShaderMaterial({
@@ -74,11 +77,19 @@ export class BladeSlash {
   }
 
   /** 同一招裡連續兩刀時，每一刀各有自己的路徑 */
-  #geometry(def, round) {
+  #geometry(def, round, beat) {
     const split = sweeps(def);
-    const key = split ? `${def.id}:${round}` : def.id;
-    if (!this.geometries.has(key)) this.geometries.set(key, def.swing === SWING.THRUST ? spear(def, this.path) : ribbon(def, this.path(def.id, round), split ? [def.windup + round * def.multiHit.interval, def.multiHit.interval] : [def.windup, def.active]));
+    const key = split || beat ? `${def.id}:${round}` : def.id;
+    if (!this.geometries.has(key)) this.geometries.set(key, def.swing === SWING.THRUST ? spear(def, this.path) : ribbon(def, this.path(def.id, round), beat ? [beat.from, beat.span] : split ? [def.windup + round * def.multiHit.interval, def.multiHit.interval] : [def.windup, def.active], beat));
     return this.geometries.get(key);
+  }
+
+  /** 這一記用自己的顏色；沒有指定時回到角色原本的顏色 */
+  #paint(beat) {
+    this.uniforms.color.value.set(beat?.color ?? this.look.glow);
+    this.uniforms.light.value.set(beat?.light ?? this.look.light);
+    this.uniforms.tint.value.set(...(beat?.tint ?? this.look.tint));
+    this.uniforms.slim.value.set(...(beat?.slim ?? this.look.slim));
   }
 
   update(dt, view) {
@@ -90,22 +101,27 @@ export class BladeSlash {
     const own = attack && this.path(attack.def.id);
     this.basic.update(dt, own ? { character: { attack: null, yaw: view.character.yaw }, position: view.position } : view);
     this.uniforms.time.value += dt;
-    if (own && attack.elapsed >= attack.def.windup) {
+    const beats = own && this.beats?.(attack.def);
+    if (own && attack.elapsed >= (beats ? beats[0].from : attack.def.windup)) {
       const { def } = attack;
       const thrust = def.swing === SWING.THRUST;
-      const round = def.multiHit ? attack.round : 0;
+      const round = beats ? beats.findLastIndex((b) => attack.elapsed >= b.from) : def.multiHit ? attack.round : 0;
+      const beat = beats?.[round];
       if (this.attack !== attack || this.round !== round) {
         Object.assign(this, { attack, round, after: 0 });
-        this.mesh.geometry = this.#geometry(def, round);
+        this.mesh.geometry = this.#geometry(def, round, beat);
+        this.#paint(beat);
         this.uniforms.thrust.value = thrust ? 1 : 0;
       }
-      const since = attack.elapsed - def.windup - (def.multiHit ? round * def.multiHit.interval : 0);
-      const progress = thrust ? since / 0.05 : since / ((sweeps(def) ? def.multiHit.interval : def.active) + LINGER);
+      const since = beat ? attack.elapsed - beat.from : attack.elapsed - def.windup - (def.multiHit ? round * def.multiHit.interval : 0);
+      const progress = thrust ? since / 0.05 : since / ((beat?.span ?? (sweeps(def) ? def.multiHit.interval : def.active)) + LINGER);
       this.uniforms.head.value = Math.min(1, progress) * 1.02;
       if (progress >= 1) this.after += dt;
-      if ((def.swing === SWING.OVERHEAD || def.kind === 'area') && since >= def.active * 0.8 && this.#slammed !== attack) {
-        this.#slammed = attack;
-        this.onSlam(view, attack);
+      const slam = beat ?? attack;
+      if ((beat || def.swing === SWING.OVERHEAD || def.kind === 'area') && since >= (beat?.span ?? def.active * 0.8) && (this.#slammed !== slam || this.#slamOwner !== attack)) {
+        this.#slammed = slam;
+        this.#slamOwner = attack;
+        this.onSlam(view, attack, beat && { ...beat, round });
       }
     } else this.after += dt;
     this.uniforms.fade.value = Math.max(0, 1 - this.after / FADE);
@@ -137,16 +153,16 @@ const build = (position, uv, index) => {
 const sweeps = (def) => Boolean(def.multiHit) && def.swing !== SWING.THRUST;
 
 /** 劍身掃過的帶狀面；外緣的水平距離就是判定距離（範圍攻擊沒有 range，用半徑） */
-export function ribbon(def, at, [from, span]) {
+export function ribbon(def, at, [from, span], { thick = 1, reach: fixed } = {}) {
   const [position, uv, index] = [[], [], []];
   const edge = [];
-  const range = def.range ?? def.radius; // 震地的範圍攻擊只有半徑
+  const range = def.range ?? def.radius ?? def.strike.radius; // 震地的範圍攻擊只有半徑
   for (let i = 0; i <= STEPS; i++) {
     const { grip, blade } = at(from + (i / STEPS) * (span + LINGER));
     const flat = Math.hypot(blade.x, blade.z);
     // 由握把沿劍身延伸到水平距離等於 range；劍接近垂直時以劍長為準
     const along = grip.x * blade.x + grip.z * blade.z;
-    const reach = flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - range ** 2)))) / (flat * flat) : 1.5;
+    const reach = fixed ?? (flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - range ** 2)))) / (flat * flat) : 1.5);
     for (const [k, r] of [[0, 0.35], [1, Math.min(2.2, Math.max(1.2, reach))]]) {
       position.push(grip.x + blade.x * r, Math.max(0.05, grip.y + blade.y * r), grip.z + blade.z * r);
       uv.push(i / STEPS, k);
@@ -159,7 +175,7 @@ export function ribbon(def, at, [from, span]) {
     normal.subVectors(edge[Math.min(STEPS, i + 1)].tip, edge[Math.max(0, i - 1)].tip).cross(blade).normalize();
     const base = position.length / 3;
     for (const [k, side] of [[2, -1], [3, 1]]) {
-      position.push(tip.x - blade.x * 0.28 + normal.x * side * THICK, Math.max(0.04, tip.y - blade.y * 0.28 + normal.y * side * THICK), tip.z - blade.z * 0.28 + normal.z * side * THICK);
+      position.push(tip.x - blade.x * 0.28 + normal.x * side * THICK * thick, Math.max(0.04, tip.y - blade.y * 0.28 + normal.y * side * THICK * thick), tip.z - blade.z * 0.28 + normal.z * side * THICK * thick);
       uv.push(i / STEPS, k);
     }
     if (i < STEPS) index.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
