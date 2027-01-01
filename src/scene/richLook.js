@@ -61,12 +61,12 @@ export const paintSurface = (material, { low = -0.2, high = 3.2, depth = 0.3 } =
 });
 
 /** 地面：石板的細紋、飄過的雲影、逆光時的反光，以及角色腳下的接觸陰影 */
-export function paintFloor(material, { time, barrier }, { sheen = 'vec3(1.0, 0.66, 0.40)', haze = 'vec3(0.93, 0.56, 0.50)', extra = '', key = 'floor' } = {}) {
+export function paintFloor(material, { time, barrier }, { sheen = 'vec3(1.0, 0.66, 0.40)', haze = 'vec3(0.93, 0.56, 0.50)', extra = '', head = '', uniforms = {}, key = 'floor' } = {}) {
   patch(material, key, (shader) => {
     worldSpace(shader);
-    Object.assign(shader.uniforms, { rlTime: time, rlPlayer: barrier.player, rlEnemy: barrier.enemy });
+    Object.assign(shader.uniforms, { rlTime: time, rlPlayer: barrier.player, rlEnemy: barrier.enemy }, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float rlTime; uniform vec3 rlPlayer; uniform vec3 rlEnemy;')
+      .replace('#include <common>', `#include <common>\nuniform float rlTime; uniform vec3 rlPlayer; uniform vec3 rlEnemy;\n${head}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float rlGrain = rlNoise(vec3(vSpot.xz * 5.0, 0.0)) * 0.55 + rlNoise(vec3(vSpot.xz * 17.0, 3.0)) * 0.45;
         float rlStain = rlNoise(vec3(vSpot.xz * 0.55, 9.0)) * 0.6 + rlNoise(vec3(vSpot.xz * 1.6, 5.0)) * 0.4;
@@ -88,7 +88,7 @@ export function paintFloor(material, { time, barrier }, { sheen = 'vec3(1.0, 0.6
 }
 
 /** 雲：同樣的雲團，改成柔和的立體明暗，頂端有一道亮邊，暗部偏藍紫 */
-const softClouds = (shader) => {
+export const softClouds = (shader) => {
   const swap = (text, from, to) => { if (!text.includes(from)) throw new Error(`Rich look: cloud shader changed near "${from.slice(0, 30)}"`); return text.replace(from, to); };
   let out = swap(shader, 'vec3 cloud=l>.46?hi:l>-.05?mid:lo;', `l+=(fbm(q*2.3+id*3.7)-.55)*1.05; // 用雲團自己的座標，繞一圈才不會有接縫
             vec3 cloud=mix(lo*vec3(.72,.80,1.12),mid*vec3(.94,.90,1.10),smoothstep(-.55,.10,l)); cloud=mix(cloud,hi*vec3(1.04,1.02,1.),smoothstep(.06,.62,l)); cloud+=vec3(.16,.12,.06)*smoothstep(.72,1.02,l);`);

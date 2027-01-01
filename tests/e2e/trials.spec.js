@@ -29,6 +29,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true }).f
 const press = (page, name) => (page.phone ? button(page, name).tap() : button(page, name).click());
 const pick = (page, selector) => { const l = page.locator(selector).filter({ visible: true }); return page.phone ? l.tap() : l.click(); };
 const flow = (page) => page.evaluate(() => window.__arena.state.current);
+const temple = (page) => page.evaluate(() => window.__arena.scene.arena.home.visible); // 是否顯示原本的神殿
 const profile = (page) => page.evaluate(() => window.__arena.account.profile);
 
 /** 自動操作：輸入來源換成程式，並停止繪圖讓遊戲以真實速度進行；戰鬥、上傳與裁定都走正式流程 */
@@ -169,6 +170,7 @@ test('打輸：不解鎖，可以重新挑戰；暫停、返回試煉正常', as
   await page.locator('.levels input[value="extreme"]').check();
   await press(page, '開始挑戰');
   await expect.poll(() => flow(page), { timeout: 60_000 }).toBe('BATTLE');
+  expect(await temple(page)).toBe(false); // 水之領域有自己的場景
   await expect(page.locator('.plate')).toContainText('極限');
   await autoplay(page, false); // 站著不動
   await expect.poll(() => flow(page), { timeout: 240_000 }).toBe('DEFEAT');
@@ -182,6 +184,7 @@ test('打輸：不解鎖，可以重新挑戰；暫停、返回試煉正常', as
   await expect(button(page, '返回試煉')).toBeVisible();
   await press(page, '返回試煉');
   await expect(page.locator('.trials .boss-info h3')).toHaveText('冰河・羅恩');
+  expect(await temple(page)).toBe(true); // 離開後換回神殿
 });
 
 test('手機橫向：全部用手指操作，真實觸控進入戰鬥並上傳紀錄；每個畫面都沒有超出螢幕的按鈕', async ({ browser }) => {
