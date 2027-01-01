@@ -34,20 +34,26 @@ const FIRST = { step: LIFT_R, feet: FEET_R };
 const THIRD = { r: 0.36, rise: -0.1, fall: 0.2, step: LIFT_R, feet: FEET_R };
 const DASH = { rise: 0.05, fall: -0.1, wind: 0.35, drop: -0.24, low: 0.96, step: { ...LIFT_R, drop: -0.28 }, feet: { footR: foot(-0.16, 0.4, -0.1), footL: foot(0.18, -0.38, 0.5, 0.6) } };
 
-/** 雙旋斬：借斧頭的重量轉一整圈，斧頭兩次掃過正前方。身體先轉過去，斧頭在外圈追上來 */
+/**
+ * 雙旋斬：借斧頭的重量轉一整圈。第一次經過前方時斧頭舉高、從對手頭上繞過去，第二次壓低掃過正前方。
+ * 判定的扇形在出招區間的正中間掃過正前方，兩擊都在那時命中，所以斧頭也在那一刻到達正前方。
+ */
 function whirlKeys(def, from) {
   const { windup: w, active: v, recovery: r } = def;
-  // 斧頭的方向：判定開始時在左前方，一路往右轉。兩次經過正前方各落在兩擊的前半
-  const heading = (t) => 1.25 - (t / v) * (TAU + 1.25 + 1.75);
-  const spun = (t) => mix(0.25, -TAU, Math.min(1, Math.max(0, t / v)));
+  const begin = w * 0.25 - w, front = v * 0.47; // 以判定開始為 0
+  // 斧頭的方向：從左前方一路往右轉，front 時正好轉滿一圈回到正前方，之後才慢下來
+  const heading = (t) => (t <= front ? mix(1.25, -TAU, (t - begin) / (front - begin)) : -TAU - 1.75 * (1 - (1 - (t - front) / (v - front)) ** 1.6));
+  const spun = (t) => mix(0.25, -TAU, Math.min(1, Math.max(0, (t - begin) / (front - begin))));
   const wide = (k) => ({ footL: foot(0.15, 0.14 - 0.1 * k, 0.1, 0.35 * k), footR: foot(-0.17, -0.12 + 0.06 * k, -0.4, 0.5 * k, 0.05 * k) });
   const at = (t, e, change) => sweep(heading(t) - spun(t), e, -1, { spin: spun(t), h: 1.15, drop: -0.13, lean: 0.12, r: 0.37, ...change });
   const end = at(v, 0.02, { ...wide(0), footL: foot(0.17, 0.26, 0.15), footR: foot(-0.2, -0.26, -0.7, 0.25), lead: 0.1, drop: -0.19 });
-  const n = 8;
+  const n = 12;
   return [
     [0, pose(from, { spin: [from.spin[0]] })],
-    [w * 0.55, sweep(1.4, 0.05, -1, { spin: 0.55, lead: -0.3, h: 0.98, r: 0.42, off: 0.04, drop: -0.17, lean: 0.12, footL: foot(0.15, 0.2, 0.2), footR: foot(-0.17, -0.16, -0.3, 0.3) })],
-    ...Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [w + v * u, i === n ? end : at(v * u, 0.06 - Math.sin(u * Math.PI) * 0.06, { ...wide(Math.sin(u * Math.PI)), lead: u < 0.3 ? mix(-0.2, 0.4, u / 0.3) : mix(0.4, 0.1, (u - 0.3) / 0.7), h: mix(1.02, 1.15, Math.min(1, u * 2)), r: mix(0.42, 0.37, Math.min(1, u * 2)) })]; }),
+    ...Array.from({ length: n + 1 }, (_, i) => {
+      const u = i / n, t = mix(begin, v, u), near = Math.min(1, u * 2);
+      return [w + t, i === n ? end : at(t, 0.5 * Math.max(0, 1 - u / 0.45), { ...wide(Math.sin(u * Math.PI)), lead: u < 0.3 ? mix(-0.2, 0.4, u / 0.3) : mix(0.4, 0.1, (u - 0.3) / 0.7), h: mix(1.02, 1.12, near), r: mix(0.42, 0.37, near) })];
+    }),
     [w + v + 0.08, pose(end, { spin: [-TAU - 0.3] })], [w + v + r * 0.4, pose(end, { spin: [-TAU - 0.24] })],
     [w + v + r * 0.62, sweep(-1.2, 0.3, -1, { spin: -TAU - 0.12, h: 1, r: 0.32, off: -0.02, lead: 0, drop: -0.14, cut: [-0.9, -0.5, 0], footL: foot(0.16, 0.24, 0.15), footR: foot(-0.19, -0.24, -0.75, 0.1) })],
     [w + v + r * 0.82, axePose(READY, { spin: [-TAU], aim: [-0.72, 0.58, 0.4], cut: [-0.5, -0.6, 0.6], grip: [-0.14, 0.99, 0.26] })], [w + v + r, pose(READY, { spin: [-TAU] })],

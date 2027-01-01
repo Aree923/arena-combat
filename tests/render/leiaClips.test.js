@@ -57,21 +57,18 @@ describe('蕾雅的專屬動作', () => {
     }
   });
 
-  it('雙旋斬一路往右轉，兩擊的期間各掃過正前方一次', () => {
+  it('雙旋斬一路往右轉，判定掃過正前方的那一刻斧頭也在正前方', () => {
     const def = attacks[1];
-    const crossings = [0, 0];
     let last;
-    for (let t = 0; t <= def.active; t += 1 / 240) {
-      const { blade } = path(def.id)(def.windup + t);
+    for (let t = def.windup * 0.3; t <= def.windup + def.active; t += 1 / 240) {
+      const { blade } = path(def.id)(t);
       const a = Math.atan2(blade.x, blade.z);
-      if (last !== undefined) {
-        const turned = Math.atan2(Math.sin(a - last), Math.cos(a - last));
-        expect(turned, `${t}`).toBeLessThan(0.02);
-        if (last > 0 && a <= 0 && last < 1) crossings[Math.min(1, Math.floor(t / def.multiHit.interval))] += 1;
-      }
+      if (last !== undefined) expect(Math.atan2(Math.sin(a - last), Math.cos(a - last)), `${t}`).toBeLessThan(0.02);
       last = a;
     }
-    expect(crossings).toEqual([1, 1]);
+    const { blade } = path(def.id)(def.windup + def.active * 0.47);
+    expect(Math.abs(Math.atan2(blade.x, blade.z))).toBeLessThan(0.35);
+    expect(Math.abs(blade.y)).toBeLessThan(0.2);
   });
 
   it('重劈在判定結束前劈到地面，大招三次落地都對上三重衝擊', () => {
