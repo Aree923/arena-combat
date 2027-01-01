@@ -2,7 +2,9 @@ import { COIL, READY, TAU, chop } from './alderPoses.js';
 import { GUARD as AMY_GUARD, aimed, gunPose, kick } from './amyPoses.js';
 import { keyed } from './animationClips.js';
 import { bakeBow } from './bowRig.js';
+import { READY as DORN_READY, clearWaist, fall, one, ready } from './dornPoses.js';
 import { GUARD as ETHAN_GUARD, bowPose, draw, loose } from './ethanPoses.js';
+import { CARRY, READY as LEIA_READY, axePose, chop as heave } from './leiaPoses.js';
 import { CROSSED, GUARD as LISE_GUARD, OPEN, foot, pose } from './lisePoses.js';
 import * as P from './poses.js';
 import { bakeReach, choreograph } from './reachRig.js';
@@ -75,7 +77,37 @@ const amy = () => ({
   keys: [[0, skip(0, true)], [0.3, skip(0.5, false)], [0.66, skip(TAU, true, { at: [0, -0.06, 0], footL: foot(0.1, 0.1, 0.1), footR: foot(-0.1, -0.08, -0.3, 0.3) })], [0.92, UPWARD], [0.99, UPWARD], [1.04, kick(UPWARD, 0.8)], [1.2, UPWARD], [1.42, pose(aimed({ both: false, push: 0.3, high: 1.3, line: -0.1, tip: 0.5, cant: 0.2, ...WINGS, handL: [0.12, -0.3, 0.12] }), { spin: [TAU], look: [0, 0.1] })], [1.9, pose(AMY_GUARD, { spin: [TAU] })]],
 });
 
-const OWN = { alder, lise, ethan, amy };
+// ── 山嶽・多恩：像巨石一樣直直砸下來，單拳撐地，起身後把巨劍插進地面，站定 ─────────
+const SIDE_BLADE = { hand: [-0.34, -0.22, 0.02], blade: [-0.9, -0.06, 0.1], elbow: [-0.6, -0.2, -0.8] };
+const BOULDER = one({ ...SIDE_BLADE, at: [0, 0.02, 0], hips: [0.16, 0.1, 0], spine: [0.1, 0, 0], chest: [0.06, 0, 0], look: [0.12, 0], left: [1.9, 0.3, 0.3, 1.3], footL: foot(0.19, 0.14, 0.1, 0.1, 0.24), footR: foot(-0.2, -0.14, -0.3, 0.5, 0.2) });
+const CRATER = one({ ...SIDE_BLADE, at: [0.02, -0.5, 0.04], hips: [0.8, 0.12, -0.12], spine: [0.36, 0.05, -0.08], chest: [0.24, 0.06, -0.06], look: [0.12, 0], left: [1.35, 0.06, 0.05, 0.05], footL: foot(0.28, 0.36, 0.3), footR: foot(-0.27, -0.34, -0.6, 0.7) });
+const STAND = { footL: foot(0.23, 0.16, 0.25), footR: foot(-0.24, -0.12, -0.45) };
+const upright = (high, change) => fall(-1.5, { side: 0.02, lead: [0, 0, 1], elbow: [-0.9, 0.1, 0.2], mid: [0, high, 0.32], ...STAND, ...change });
+const HEFT = upright(0.34, { at: [0, -0.03, -0.03], hips: [-0.08, 0, 0], spine: [-0.1, 0, 0], chest: [-0.12, 0, 0], look: [0.06, 0] });
+const PLANT = upright(-0.38, { at: [0, -0.2, 0.03], hips: [0.24, 0, 0], spine: [0.1, 0, 0], chest: [0.08, 0, 0], look: [0.04, 0] });
+const MONUMENT = upright(-0.33, { at: [0, -0.07, 0], hips: [0.02, 0, 0], spine: [-0.03, 0, 0], chest: [-0.06, 0, 0], look: [-0.03, 0] });
+const dorn = () => ({
+  bake: bakeReach, fit: clearWaist, path: [[0, [0, 2.5, -0.3]], [0.28, GROUND]], cues: [[0.28, 1.6], [1.06, 1]],
+  keys: [[0, BOULDER], [0.2, BOULDER], [0.31, CRATER], [0.54, CRATER], [0.88, HEFT], [0.94, HEFT], [1.06, PLANT], [1.3, MONUMENT], [1.56, MONUMENT], [1.8, ready({ at: [0, -0.1, 0], mid: [-0.01, -0.2, 0.36], blade: [-0.3, -0.5, 0.8] })], [2, DORN_READY]],
+});
+
+// ── 戰歌・蕾雅：扛著戰斧大步走上場，站定後單手把斧頭斜指天空，張開手臂高唱 ─────────────
+const march = (left, pass, change) => axePose(LEIA_READY, {
+  ...CARRY, at: [0, pass ? -0.02 : -0.08, 0.02], hips: [0.12, left ? -0.16 : 0.16, 0], spine: [0.03, 0, 0], chest: [0, left ? 0.12 : -0.12, 0], look: [-0.02, 0], left: left ? [-0.5, 0.25, 0.1, 0.5] : [0.6, 0.25, 0.2, 0.6],
+  footL: left ? foot(0.1, 0.36, 0.05, -0.15) : foot(0.1, -0.36, 0.05, 0.7), footR: left ? foot(-0.1, -0.36, -0.05, 0.7) : foot(-0.1, 0.36, -0.05, -0.15), ...change,
+});
+const HALT = march(true, false, { at: [0, -0.15, 0], hips: [0.14, -0.3, 0], look: [0.02, 0.05], left: [0.1, 0.5, 0.2, 0.6], footL: foot(0.17, 0.26, 0.15), footR: foot(-0.19, -0.18, -0.6) });
+const SONG = heave(1.6, { aim: [-0.62, 0.68, 0.3], cut: [-0.6, -0.72, 0.4], at: [0, -0.02, -0.01], hips: [-0.08, 0.05, 0], spine: [-0.1, 0, 0], chest: [-0.14, 0, 0], look: [-0.34, 0], grip: [-0.42, 1.42, 0.24], elbow: [-0.6, -0.8, 0], grab: [0], left: [0.9, 1.15, 0, 0.7], footL: foot(0.17, 0.22, 0.2), footR: foot(-0.19, -0.16, -0.5) });
+const CHORUS = axePose(SONG, { at: [0, 0.005, -0.015], chest: [-0.18, 0, 0], look: [-0.4, 0], grip: [-0.46, 1.45, 0.24], left: [1, 1.3, 0, 0.55] });
+const leia = () => ({
+  bake: bakeReach, even: true, path: [[0, [0.25, 0, -1.5]], [0.27, [0.13, 0, -0.78]], [0.54, [0, 0, -0.08]], [0.64, GROUND]], cues: [[0.27, 0.25], [0.56, 0.5], [1.06, 1.1]],
+  keys: [
+    [0, march(true)], [0.14, march(false, true, { footL: foot(0.1, 0, 0.05), footR: foot(-0.1, 0.02, -0.05, 0.3, 0.14) })], [0.27, march(false)],
+    [0.41, march(true, true, { footR: foot(-0.1, 0, -0.05), footL: foot(0.1, 0.02, 0.05, 0.3, 0.14) })], [0.54, march(true)], [0.68, HALT], [0.8, HALT], [1.06, SONG], [1.22, CHORUS], [1.5, CHORUS], [1.95, LEIA_READY],
+  ],
+});
+
+const OWN = { alder, lise, ethan, amy, dorn, leia };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {
@@ -97,14 +129,17 @@ const turned = (keys, [from, to, turns]) => keys.flatMap(([t, p], i) => {
   return next && t < to && p === next[1] ? [[t, face(p, t)], ...[0.25, 0.5, 0.75].map((u) => { const time = t + (next[0] - t) * u; return [time, face(p, time), (x) => x]; })] : [[t, face(p, t)]];
 });
 
+/** fit：逐格修正取樣出來的姿勢，例如多恩的厚護臂要避開腰 */
+const sampled = (keys, fit) => { const sample = choreograph(keys); return (t) => fit(sample(t)); };
+
 /**
  * @param {string} weapon 武器種類
  * @param {string|undefined} design 正在使用的正式模型；原本的模型不給
  * @returns {{clip:import('three').AnimationClip, duration:number, offset:(t:number)=>number[], cues:[number, number][]}}
  */
 export function createEntrance(weapon, design) {
-  const { bake, keys, path, cues, even, spins } = OWN[design]?.() ?? BY_WEAPON[weapon] ?? BY_WEAPON.sword;
+  const { bake, fit = (p) => p, keys, path, cues, even, spins } = OWN[design]?.() ?? BY_WEAPON[weapon] ?? BY_WEAPON.sword;
   const duration = keys.at(-1)[0];
-  const clip = bake ? bake('entrance', duration, choreograph(keys)) : keyed('entrance', spins ? turned(keys, spins) : keys);
+  const clip = bake ? bake('entrance', duration, sampled(keys, fit)) : keyed('entrance', spins ? turned(keys, spins) : keys);
   return { clip, duration, offset: follow(path, even), cues };
 }

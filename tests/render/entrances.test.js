@@ -11,6 +11,7 @@ const make = (element, weapon, gender) => new Character({ id: 'a', config: creat
 const CASES = [
   ...['sword', 'greatsword', 'axe', 'daggers', 'bow', 'pistol'].map((w) => [w, undefined, make('earth', w, 'female')]),
   ['sword', 'alder', make('fire', 'sword', 'male')], ['daggers', 'lise', make('wind', 'daggers', 'female')], ['bow', 'ethan', make('thunder', 'bow', 'male')], ['pistol', 'amy', make('water', 'pistol', 'female')],
+  ['greatsword', 'dorn', make('earth', 'greatsword', 'male')], ['axe', 'leia', make('physical', 'axe', 'female')],
 ];
 
 describe.each(CASES)('登場演出 %s %s', (weapon, design, character) => {
@@ -30,7 +31,7 @@ describe.each(CASES)('登場演出 %s %s', (weapon, design, character) => {
 
   it('腳不會穿進地面，最後停在待機姿勢', () => {
     const play = (clip, times, visit) => {
-      const { bones, root } = createSkeleton({ extra: spec?.bones });
+      const { bones, root } = createSkeleton({ extra: spec?.bones, shoulder: spec?.shoulder });
       const group = new THREE.Group().add(root);
       const mixer = new THREE.AnimationMixer(group);
       mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
