@@ -7,7 +7,7 @@ import alder as A
 from scipy.spatial import HalfspaceIntersection
 
 WARP.clear()
-COLORS.update(皮膚=0xecbb94, 頭髮=0xa8742f, 皮革=0x43332a, 深布=0x2b2524, 岩石=0xaba193, 暗岩=0x756a60, 赭布=0xb0512a, 米白=0xe9dcc0, 礦脈=0xffb03a, 長褲=0x3a322f, 靴子=0x4b382b, 鞋底=0x1e1917, 古銅=0xa8793c, 刃面=0xd8d2c6, 手套=0x372b25)
+COLORS.update(內襯=0x6e3422, 皮膚=0xecbb94, 頭髮=0xa8742f, 皮革=0x43332a, 深布=0x2b2524, 岩石=0xaba193, 暗岩=0x756a60, 赭布=0xb0512a, 米白=0xe9dcc0, 礦脈=0xffb03a, 長褲=0x3a322f, 靴子=0x4b382b, 鞋底=0x1e1917, 古銅=0xa8793c, 刃面=0xd8d2c6, 手套=0x372b25)
 A.SWATCH[:] = [linear(h) for h in (0x5e3c1a, 0x8a5c26, 0xb58238, 0xdcb061)]
 HEAD, LIFT = .845, .010
 SX, EX, WX = .200, .220, .230   # 肩、肘、腕關節的 X
@@ -24,19 +24,35 @@ def rock(m, c, r, seed=0, R=np.eye(3), cuts=(), n=13, rough=.13, mat=0):
     hs = HalfspaceIntersection(np.c_[D, -H*.86], np.zeros(3)); P = hs.intersections; key = {}; idx = []
     for p in P: k = tuple(np.round(p, 5)); idx.append(key.setdefault(k, len(key)))
     Q = np.array(list(key)); b = m.add((Q*np.asarray(r))@R.T+np.asarray(c))
+    r = np.asarray(r, float); thin = int(np.argmin(r)); ax = [i for i in range(3) if i != thin]; isl = len(ISLANDS); flat = []  # 貼圖：沿最薄的軸分成正反兩片，由中心往外攤平，側面才不會被壓扁
+    for g_ in (1, -1): ab = norm(Q[:, ax]); k_ = np.linalg.norm(Q[:, ax], axis=1); q = ab*(.2*np.arctan2(k_, g_*Q[:, thin])+.8*k_)[:, None]*r[ax]; flat.append(q); w = np.ptp(q, 0); ISLANDS.append(dict(W=float(w[0]), U=V(0, w[0]), V=V(0, w[1]), wrap=False, C=2))
     for d, h in zip(D, H):
         on = [i for i, q in enumerate(Q) if abs(q@d-h*.86) < 2e-4]
         if len(on) < 3: continue
-        o = Q[on].mean(0); u = norm(np.cross(d, (.3, .5, .81))); v = np.cross(d, u); on.sort(key=lambda i: math.atan2((Q[i]-o)@v, (Q[i]-o)@u)); m.face([b+i for i in on], mat)
+        o = Q[on].mean(0); u = norm(np.cross(d, (.3, .5, .81))); v = np.cross(d, u); on.sort(key=lambda i: math.atan2((Q[i]-o)@v, (Q[i]-o)@u)); m.face([b+i for i in on], mat, [tuple(flat[int(d[thin] < 0)][i]) for i in on], isl+int(d[thin] < 0))
     return m
 def plate(m, poly, fn, h=.02, lip=.012, mat=0, back=.006, top=.0, rise=None):
     """貼著身體的岩板：poly 為外框；fn(x, y, 離表面距離) → 點。邊緣斜切，中央略高"""
-    Q = np.array(poly, float); c = Q.mean(0); d = norm(Q-c); L = [(Q, -back), (Q, h*.62), (Q-d*lip, h)]; rows = [[fn(*p, o+(rise(*p) if rise else 0)*(i > 0)) for p in q] for i, (q, o) in enumerate(L)]; b = m.n; m.grid(rows, wrap=True, mat=mat)
-    n = len(Q); t = m.n-n; k = m.add([fn(*c, h+top+(rise(*c) if rise else 0))])
-    for i in range(n): m.face((t+i, t+(i+1) % n, k), mat)
+    Q = np.array(poly, float); c = Q.mean(0); d = norm(Q-c); L = [(Q, -back), (Q, h*.62), (Q-d*lip, h)]; rows = [[fn(*p, o+(rise(*p) if rise else 0)*(i > 0)) for p in q] for i, (q, o) in enumerate(L)]
+    n = len(Q); b = m.add(rows); k = m.add([fn(*c, h+top+(rise(*c) if rise else 0))]); sc = V(*[np.linalg.norm(np.asarray(fn(*(c+q), h))-fn(*(c-q), h))/2e-3 for q in np.eye(2)*1e-3])  # 外框座標可能是角度，換成公尺
+    F2 = (Q-c)*sc; flat = np.vstack([F2+norm(F2)*(back+h*.62), F2, (Q-d*lip-c)*sc, [[0, 0]]]); isl = len(ISLANDS); ISLANDS.append(dict(W=float(np.ptp(flat[:, 0])), U=V(0, 1), V=V(0, float(np.ptp(flat[:, 1]))), wrap=False, C=n)); T = [tuple(q) for q in flat]
+    for r in (0, 1):
+        for i in range(n): j = (i+1) % n; q = (r*n+i, r*n+j, (r+1)*n+j, (r+1)*n+i); m.face([b+g for g in q], mat, [T[g] for g in q], isl)
+    for i in range(n): j = (i+1) % n; m.face((b+2*n+i, b+2*n+j, k), mat, [T[2*n+i], T[2*n+j], T[3*n]], isl)
     return m
 def stone(m, name, mats, coll, bevel=.0035, **k):
-    o = m.build(name, mats, coll, sharp=12, **k); b = o.modifiers.new('倒角', 'BEVEL'); b.width = bevel; b.segments = 1; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(24); return o
+    o = m.build(name, mats, coll, sharp=12, **k); b = o.modifiers.new('倒角', 'BEVEL'); b.width = bevel; b.segments = 1; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(24)
+    if len(o.modifiers) > 1: o.modifiers.move(len(o.modifiers)-1, 0)  # 先倒角再鏡射，左右才會完全相同
+    import bmesh
+    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier='倒角')
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.dissolve_degenerate(bm, dist=3e-4, edges=bm.edges); bm.to_mesh(o.data); bm.free()
+    # 每個頂點的法線取相鄰最大的那一面：石面是平的、倒角是圓的，而且不必把頂點拆開，檔案小很多
+    me = o.data; best = np.zeros(len(me.vertices)); nrm = np.zeros((len(me.vertices), 3))
+    for p in me.polygons:
+        for v in p.vertices:
+            if p.area > best[v]: best[v] = p.area; nrm[v] = p.normal
+    for e in me.edges: e.use_edge_sharp = False
+    me.normals_split_custom_set_from_vertices(nrm.tolist()); return o
 
 # ── 軀幹：寬肩厚胸的倒三角 ──
 BODY = [(.90, .134, .104, .116), (.95, .131, .103, .106), (1.00, .128, .102, .098), (1.05, .131, .106, .098), (1.10, .142, .113, .103), (1.15, .157, .124, .112), (1.20, .171, .135, .121), (1.25, .179, .138, .126), (1.295, .176, .124, .122), (1.33, .158, .100, .108), (1.36, .122, .078, .091), (1.385, .085, .066, .076)]
@@ -65,7 +81,7 @@ def armor():
     # 背：沿脊椎往下疊的三塊
     plate(m, [(-.140, 1.240), (-.118, 1.316), (-.040, 1.334), (.044, 1.330), (.120, 1.314), (.142, 1.246), (.060, 1.214), (.010, 1.232), (-.058, 1.206)], B_, .026, .012, top=.010); plate(m, [(-.112, 1.192), (-.056, 1.196), (.010, 1.222), (.058, 1.204), (.110, 1.202), (.096, 1.134), (.030, 1.112), (-.040, 1.118), (-.098, 1.132)], B_, .020, .010, mat=1, top=.006); plate(m, [(-.062, 1.104), (.000, 1.100), (.060, 1.100), (.048, 1.048), (.000, 1.030), (-.050, 1.046)], B_, .017, .009, top=.004)
     stone(m, '胸背岩甲', ['岩石', '暗岩'], '岩甲', core=axis)
-    m = Mesh(); P = [on(x, y-.008, .012) for x, y in up]; 
+    m = Mesh(); P = [on(x, y-.008, .021) for x, y in up]
     for a, b in zip(P, P[1:]): e = norm(b-a); m.grid(tube([a-e*.003, (a+b)/2, b+e*.003], lambda t: (.0085, .007), (0, 0, 1), [(-1, 0), (-.5, .8), (.5, .8), (1, 0), (0, -1)], 3), wrap=True, ends=(True, True))
     m.build('胸前礦脈', ['礦脈'], '岩甲', sharp=30)
 
@@ -129,8 +145,8 @@ def cloth(m, az, w0, w1, L, flare, y0=.955, n=10, cols=9, tip=.0, sway=0., wave=
     return m.grid(rows, mat=mat if callable(mat) else (lambda r, c: 1 if r == n-2 else 0))
 def skirt():
     """後方長腰布到小腿，左右不等長；前方一條窄垂布；兩側是岩石裙甲"""
-    m = Mesh(); cloth(m, 160, 38, 32, .44, .085, tip=.045, n=10, cols=9, wave=.014, off=.018, ph=1.2); cloth(m, 207, 34, 27, .56, .120, tip=.06, n=11, cols=8, wave=.016, off=.040); m.build('後腰布', ['赭布', '米白'], '裙', core=axis, sharp=0, solid=(.005, -1, 0, 0), even=False)  # 左右兩片，不等長
-    m = Mesh(); cloth(m, 0, 21, 18, .34, .030, tip=.055, n=8, cols=7, wave=.005); m.build('前垂布', ['赭布', '米白'], '裙', core=axis, sharp=0, solid=(.005, -1, 0, 0), even=False)
+    m = Mesh(); cloth(m, 160, 38, 32, .44, .085, tip=.045, n=10, cols=9, wave=.014, off=.018, ph=1.2); cloth(m, 207, 34, 27, .56, .120, tip=.06, n=11, cols=8, wave=.016, off=.040); m.build('後腰布', ['赭布', '米白', '內襯', '內襯'], '裙', core=axis, sharp=0, solid=(.005, -1, 2, 0), even=False)  # 左右兩片，不等長
+    m = Mesh(); cloth(m, 0, 21, 18, .34, .030, tip=.055, n=8, cols=7, wave=.005); m.build('前垂布', ['赭布', '米白', '內襯', '內襯'], '裙', core=axis, sharp=0, solid=(.005, -1, 2, 0), even=False)
     # 前垂布上的山形紋
     m = Mesh()
     for y, k in ((.790, 1), (.752, .8)):
@@ -218,7 +234,7 @@ def beard():
     def at(x, y, off): h = t.ray_cast((x, -.4, y), (0, 1, 0))[0]; return V(x, y, (-h[1] if h else .09)+off)
     m = Mesh(); rows = []
     for y, w in ((1.4345, .004), (1.4300, .0125), (1.4230, .0165), (1.4150, .0150), (1.4080, .0100), (1.4020, .0030)): rows.append([at(x*w, y+.0025*x*x, off) for x, off in ((-1, -.001), (-.5, .0030), (0, .0042), (.5, .0030), (1, -.001))])
-    m.grid(rows); m.tint(A.shade([.25])[0]); m.build('短鬍', ['頭髮'], '頭髮', core=lambda p: HUB, sharp=0, tint=True)
+    m.grid(rows); m.tint(A.shade([.62])[0]); m.build('短鬍', ['頭髮'], '頭髮', core=lambda p: HUB, sharp=0, tint=True)
 def band():
     m = Mesh(); N = 24; el = lambda a: 27-7*(1-math.cos(math.radians(a)))*.5; row = lambda de, r: [H(a, el(a)+de, r) for a in np.linspace(0, 360, N, endpoint=False)]
     m.grid([row(-4.6, 1.02), row(-4.6, 1.255), row(4.6, 1.285), row(4.6, 1.02)], wrap=True); m.build('束帶', ['赭布'], '髮飾', core=lambda p: HUB, sharp=40)
@@ -261,6 +277,7 @@ if __name__ == '__main__':
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); count.setdefault(o.users_collection[0].name, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
     for g, v in count.items(): print(f'部位 {g} {sum(v.values())}', '' if g == '臉' else v)
     print('部位 合計', sum(sum(v.values()) for g, v in count.items() if g != '劍'))
+    if '--no-paint' not in sys.argv: import texture; texture.run(out, HEAD, LIFT, data['params'])
     opt = dict(export_format='GLB', use_selection=True, export_apply=True, export_attributes=True, export_animations=False, export_skins=False)
     for name, pick in (('blockout', lambda g: g != '劍'), ('sword', lambda g: g == '劍')):
         for o in bpy.data.objects: o.select_set(o.type == 'MESH' and pick(o.users_collection[0].name))

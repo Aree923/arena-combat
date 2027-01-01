@@ -3,6 +3,7 @@ import { createAlderClips, createBladePath } from '../animation/alderClips.js';
 import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
 import { featherArrow } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
+import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
 import { ETHAN } from './designs/ethan.js';
 import { LISE } from './designs/lise.js';
@@ -16,6 +17,7 @@ import { flameLooseness } from './looseParts.js';
  * hemTip：後裙最長那片的末端，相對於最後一節飄動骨；比預設長時要寫，才不會穿進腿
  * loose：身體上會隨慣性飄動的部位；rival：同一名角色對打時對手的換色（GLSL），沒有時用共用的
  * shot：弓手專用，飛出去的箭的外形與離弦時的高度（公尺）；只影響畫面，判定不變
+ * shoulder：骨架肩寬的增量（公尺），必須和檔案裡的骨架相同；沒有時為 0
  * steps：能邊移動邊出手的角色，出手時雙腳的步伐（見 Footwork.js）；沒有時整個身體照攻擊動作
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
@@ -45,4 +47,11 @@ export const ETHAN_ART = Object.freeze({
   steps: ETHAN_STEPS, createClips: createEthanClips, createBladePath: () => () => undefined,
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART });
+/** 全場最寬：骨架的肩膀每側多 5 公分。大劍雙手握，刀光寬而厚 */
+export const DORN_ART = Object.freeze({
+  bones: [], flow: [], shoulder: DORN_SHOULDER, scale: 1.12, held: true, veil: false, brow: false,
+  ink: Object.freeze({ body: 0x2a1c14, hair: 0x5a3a18 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.31, -0.04), slashTint: [0.72, 0.5, 0.34], slashSlim: [1, 0.92],
+  createClips: createDornClips, createBladePath: createDornBlades,
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, dorn: DORN_ART });
