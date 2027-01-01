@@ -26,7 +26,7 @@ else {
     if (map) map.anisotropy = 4;
     const c = o.material.color; o.material = q.get('wire') ? new THREE.MeshBasicMaterial({ color: 0x30303a, wireframe: true }) : createToonMaterial({ shading: (plainLook || q.get('mask') === 'none') && skin ? 'face' : 'body', rimStrength: skin ? 0 : 0.09, vertexColors: !!tint, map, color: tint || map ? 0xffffff : c, ...(map && !plainLook ? (/身體/.test(o.material.name) ? { mask } : { zones: true }) : {}) });
     g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(skin ? SHADE.skin : /髮|頭皮/.test(o.name) ? SHADE.hair : 0), 1)); if (o.material.userData.flash) o.material.userData.flash.value = flash;
-    if (/薄紗/.test(o.material.name) || /披帶[LR]|^veil/.test(o.name)) { Object.assign(o.material, { transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }); return; } // 薄紗不描邊
+    if (/薄紗/.test(o.material.name) || /披帶[LR]|^veil|^雨披$/.test(o.name)) { Object.assign(o.material, { transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }); return; } // 薄紗不描邊
     if ((face && !/skin|ear/.test(o.name)) || o.name === '頭皮') return;
     const plain = new THREE.BufferGeometry(); plain.setAttribute('position', g.getAttribute('position').clone()); plain.setIndex(g.index.clone()); plain.applyMatrix4(o.matrixWorld);
     const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : q.get('hairink') && /^髮_/.test(o.name) ? 'hair' : 'body'].push(m);
