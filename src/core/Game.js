@@ -169,9 +169,10 @@ export class Game {
     };
   }
 
-  #createSession(fighters = this.#soloFighters()) {
+  #createSession(fighters = this.#soloFighters(), region = null) {
     this.session?.dispose();
     this.trials.end();
+    this.scene.setRegion(region);
     this.session = new BattleSession({ scene: this.scene.scene, input: this.input, camera: this.camera, difficulty: this.difficulty, ...fighters });
     this.accumulator.reset();
     this.#finishTimer = 0;
@@ -310,7 +311,7 @@ export class Game {
     try {
       const { fighters, begin } = await this.trials.prepare(toId(this.choice));
       if (!this.state.is(G.LOADING)) return;
-      this.#createSession({ ...fighters, difficulty: bossProfile(selection.stageId, selection.difficulty) });
+      this.#createSession({ ...fighters, difficulty: bossProfile(selection.stageId, selection.difficulty) }, parseId(selection.stageId).element);
       begin(this.session);
       this.#enterBattle();
       this.ui.hud.showBriefing(this.trials.current.briefing);
