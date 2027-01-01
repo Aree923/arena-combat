@@ -5,6 +5,7 @@ import { AXE_BONES } from '../animation/axeRig.js';
 import { createLeiaBlades, createLeiaClips } from '../animation/leiaClips.js';
 import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
 import { BowShot } from '../effects/BowShot.js';
+import { StormShot } from '../effects/StormShot.js';
 import { GunShot } from '../effects/GunShot.js';
 import { featherArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
@@ -58,7 +59,7 @@ export const LISE_ART = Object.freeze({
 export const ETHAN_ART = Object.freeze({
   bones: [...ETHAN.bones, ...BOW_BONES], flow: ETHAN.flow, scale: 1.05, held: false, veil: false, brow: true,
   ink: Object.freeze({ body: 0x17152c, hair: 0x2c2568 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.29, -0.05), slashTint: null, slashSlim: [1, 1],
-  shot: Object.freeze({ Effect: BowShot, style: 'arrow', shape: featherArrow, height: 1.45 }),
+  shot: Object.freeze({ Effect: StormShot, style: 'arrow', shape: featherArrow, height: 1.45 }),
   steps: ETHAN_STEPS, createClips: createEthanClips, createBladePath: () => () => undefined,
 });
 
