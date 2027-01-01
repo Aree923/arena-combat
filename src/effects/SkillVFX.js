@@ -75,6 +75,7 @@ export class SkillVFX {
   /** @param {(zone:object)=>void} onZone 新的持續區域第一次出現時呼叫（播放持續音效用） */
   constructor(scene, views, hazards, particles, emitter, onZone) {
     Object.assign(this, { views, hazards, particles, emitter, onZone });
+    this.staged = new Set(views.flatMap((v) => [...(v.model.stageOwns ?? [])]));
     this.seen = new WeakSet();
     this.round = new THREE.IcosahedronGeometry(1, 3);
     const owners = Object.keys(ELEMENT_STYLES).filter((e) => views.some((v) => v.character.config.element === e));
@@ -189,6 +190,7 @@ export class SkillVFX {
         this.seen.add(zone);
         this.onZone?.(zone);
       }
+      const staged = this.staged.has(zone.def.id); // 有專屬場景：零星的粒子少一點、小一點
       mesh.material.uniforms.mode.value = MODE[zone.owner.config.element];
       mesh.material.uniforms.size.value = zone.radius;
       if (zone.def.zone.pull) this.#swirl(zone, glow, light, bursts);
@@ -197,7 +199,7 @@ export class SkillVFX {
       mesh.material.uniforms.color.value.set(glow);
       mesh.material.uniforms.light.value.set(light);
       mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2) * (zone.radius > 4 ? 0.72 : 1); // 大範圍的地面淡一些，角色才看得清楚
-      this.emitter.ambient(zone.owner, { x: zone.position.x, y: 0, z: zone.position.z }, zone.radius * 1.6, bursts * (i < 4 ? 1 : 0.34));
+      this.emitter.ambient(zone.owner, { x: zone.position.x, y: 0, z: zone.position.z }, zone.radius * 1.6, bursts * (i < 4 ? 1 : 0.34) * (staged ? 0.5 : 1), { scale: staged ? 0.65 : 1 });
     });
   }
 
@@ -258,7 +260,8 @@ export class SkillVFX {
   #updateStrikes() {
     this.strikes.forEach((mesh, i) => {
       const strike = this.hazards.strikes[i];
-      mesh.visible = !!strike;
+      const stacked = strike && this.staged.has(strike.def.id) && this.hazards.strikes.findIndex((s) => s.owner === strike.owner && s.def.id === strike.def.id) !== i; // 連續落在同一處時只畫最快落下的那一個
+      mesh.visible = !!strike && !stacked;
       if (!strike) return;
       const { uniforms } = mesh.material;
       uniforms.progress.value = 1 - strike.remaining / strike.delay;

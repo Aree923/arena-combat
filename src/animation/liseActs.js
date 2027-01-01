@@ -53,9 +53,16 @@ const CALL = pose(OPEN, { at: [0, 0.07, 0.02], hips: [-0.04, 0, 0], chest: [-0.2
 const VANISH = pose(CROSSED, { at: [0, -0.34, -0.02], hips: [0.5, -0.5, 0], spine: [0.24, -0.1, 0], chest: [0.2, -0.15, 0], look: [0.1, 0] });
 /** 起跳前的蓄力，只壓低一瞬間 */
 const CROUCH = pose(VANISH, { at: [0, -0.2, 0], hips: [0.28, -0.3, 0], spine: [0.14, -0.1, 0] });
-/** 大招 千影亂舞：蓄力 → 躍起旋轉 → 在殘影之間連斬 → 雙匕首交叉收勢 */
-const SOAR = pose(CROSSED, { at: [0, 0.2, 0], hips: [-0.05, 0, 0], spine: [-0.06, 0, 0], chest: [-0.1, 0, 0], look: [0.15, 0], footL: foot(0.06, 0.06, 0, 0.9, 0.36), footR: foot(-0.07, -0.16, 0, 1.2, 0.42) });
-const BOW = pose(CROSSED, { at: [0, -0.14, 0.04], hips: [0.3, 0.1, 0], look: [-0.05, 0], hand: [0.2, -0.3, 0.2], blade: [0.8, -0.3, 0.5], handL: [-0.2, -0.33, 0.25], bladeL: [-0.8, -0.3, 0.5], footL: foot(0.15, 0.36, 0.1), footR: foot(-0.16, -0.34, -0.3, 0.9) });
+/**
+ * 大招 千影亂舞：貼地蓄力 → 躍起旋轉 → 落地左右連斬、再轉一圈把殘影全部甩出去 → 背對敵人收刀站定，讓殘影去斬；
+ * 最後一刀落下的瞬間，雙匕首往兩旁一甩
+ */
+const PROWL = pose(VANISH, { at: [0, -0.4, 0.02], hips: [0.62, -0.5, 0], spine: [0.24, -0.1, 0], chest: [0.12, -0.15, 0], look: [-0.16, 0.05], hand: [-0.34, -0.2, -0.2], blade: [-0.5, 0.35, -0.8], elbow: [-0.5, 0.5, -0.6], handL: [0.06, -0.38, 0.22], bladeL: [0.75, -0.05, 0.6], elbowL: [0.6, 0.2, -0.6], footL: foot(0.18, 0.34, 0.2), footR: foot(-0.2, -0.38, -0.6, 0.9) });
+const SOAR = pose(CROSSED, { at: [0, 0.38, 0], hips: [-0.05, 0, 0], spine: [-0.06, 0, 0], chest: [-0.1, 0, 0], look: [0.2, 0], footL: foot(0.06, 0.06, 0, 1.0, 0.56), footR: foot(-0.07, -0.18, 0, 1.3, 0.62) });
+const PETAL = pose(OPEN, { at: [0, 0.03, 0], hips: [0.06, 0, 0], hand: [-0.4, -0.06, 0.06], blade: [-0.95, 0.1, -0.2], handL: [0.4, -0.06, 0.06], bladeL: [0.95, 0.1, -0.2], footL: foot(0.06, 0.05, 0.2, 0.8), footR: foot(-0.08, -0.08, -0.2, 0.9, 0.05) });
+/** 背對敵人：右手匕首垂在身側，左手匕首橫在胸前，低著頭 */
+const STILL = pose(GUARD, { at: [0, -0.02, 0], hips: [0, 0.25, 0.03], spine: [0.02, 0.05, 0], chest: [0.02, 0.06, 0], look: [0.2, 0.15], hand: [-0.2, -0.38, 0.0], blade: [-0.45, -0.75, 0.4], elbow: [-0.6, -0.1, -0.9], handL: [-0.1, -0.13, 0.26], bladeL: [-0.95, 0.15, 0.1], edgeL: [0, 0.3, -1], elbowL: [0.9, -0.5, 0.1], footL: foot(0.08, 0.1, 0.15), footR: foot(-0.1, -0.1, -0.45, 0.15) });
+const FLICK = pose(STILL, { at: [0, -0.06, 0.02], chest: [-0.1, 0, 0], look: [0.05, 0.05], hand: [-0.4, -0.2, -0.02], blade: [-0.85, -0.35, -0.3], elbow: [-0.3, -0.8, -0.5], handL: [0.4, -0.2, -0.02], bladeL: [0.85, -0.35, -0.3], edgeL: [0, 1, 0.1], elbowL: [0.3, -0.8, -0.5], footL: foot(0.15, 0.16, 0.2), footR: foot(-0.16, -0.16, -0.5, 0.3) });
 const LAND = { footR: foot(-0.12, 0.3, -0.05, 0.1), footL: foot(0.13, -0.28, 0.4, 0.7) };
 const strokes = { extend: 0.96, off: TRAIL, ...LAND };
 
@@ -66,15 +73,17 @@ const SKILLS = {
     const at = (u) => cut(-half + 2 * half * u, 0.45 - 0.6 * u, 1, { ...strokes, lag: 0.6 - 0.5 * u });
     return [[0, GUARD], [w * 0.3, VANISH], [w * 0.4, VANISH], [w, at(0)], [w + v * 0.5, at(0.5)], [w + v, at(1)], [w + v + r * 0.45, at(1.15)], [w + v + r, GUARD]];
   },
-  lise_myriad: ({ windup: w, active: v, recovery: r }) => {
-    const beat = v / 5;
+  lise_myriad: ({ windup: w, active: v, recovery: r, waves, strike }) => {
     const R = (a, e) => cut(a, e, 1, strokes);
     const L = (a, e) => mirror(R(a, e));
-    const turned = (p) => pose(p, { spin: [TAU] });
+    const at = (spin, p) => pose(p, { spin: [spin] });
+    const back = TAU * 2 + Math.PI;
+    const last = w + strike.delay + (waves.count - 1) * waves.interval; // 最後一記落下的時刻
+    const end = w + v + r;
     return [
-      [0, GUARD], [w * 0.3, CROUCH], [w * 0.55, pose(SOAR, { spin: [0.6] })], [w * 0.88, pose(SOAR, { spin: [TAU - 0.5], at: [0, 0.1, 0] })], [w, turned(R(-1, 0.5))],
-      [w + beat * 0.5, turned(R(1.1, -0.3))], [w + beat * 1.1, turned(L(-1, 0.4))], [w + beat * 1.7, turned(L(1.1, -0.2))], [w + beat * 2.4, turned(R(-1, -0.3))], [w + beat * 3, turned(R(1.1, 0.5))], [w + beat * 3.7, turned(COILED)], [w + beat * 4.3, turned(FANGS)],
-      [w + v, turned(FANGS)], [w + v + r * 0.35, turned(BOW)], [w + v + r * 0.55, turned(BOW)], [w + v + r, turned(GUARD)],
+      [0, GUARD], [w * 0.24, PROWL], [w * 0.4, pose(PROWL, { at: [0, -0.43, -0.02] })], [w * 0.62, at(0.8, SOAR)], [w * 0.88, at(TAU - 0.5, pose(SOAR, { at: [0, 0.16, 0] }))], [w, at(TAU, R(-1, 0.5))],
+      [w + 0.07, at(TAU, R(1.1, -0.3))], [w + 0.14, at(TAU, L(-1, 0.4))], [w + 0.21, at(TAU, L(1.1, -0.2))], [w + 0.3, at(TAU + 2.2, pose(PETAL, { roll: 0.5 }))], [w + 0.4, at(TAU + 5.2, PETAL)],
+      [w + 0.54, at(back - 0.15, STILL)], [w + 0.64, at(back, STILL)], [last - 0.07, at(back, STILL)], [last, at(back, FLICK)], [end, at(TAU * 3, GUARD)],
     ];
   },
 };

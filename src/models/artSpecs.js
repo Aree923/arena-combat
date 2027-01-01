@@ -14,6 +14,9 @@ import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
+import { PhantomStage } from '../effects/PhantomStage.js';
+import { StarStage } from '../effects/StarStage.js';
+import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
 import { flameLooseness } from './looseParts.js';
 
@@ -30,12 +33,14 @@ import { flameLooseness } from './looseParts.js';
  * thrown：會丟出去的武器所在的骨骼；飛行時手上那把會收起來，飛出去的那把用同一份模型
  * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
  * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
+ * stage：大招的專屬場景（見 UltimateStage.js）。owns 列出的招式由它演出，共用的徽記、命中圖案與天氣就不再畫；phantom 為殘影的顏色（暗部、輪廓）
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
 export const ALDER_ART = Object.freeze({
   bones: [], flow: [], scale: 1.09, held: true, veil: false, brow: false,
   ink: Object.freeze({ body: 0x2c1218 }), loose: flameLooseness, slashTint: null, slashSlim: [1, 1],
   createClips: createAlderClips, createBladePath,
+  stage: Object.freeze({ Effect: FlameStage, owns: new Set(['blazing_domain', 'domain_eruption', 'domain_finale']) }),
 });
 
 /** 綠換成紫：皮膚、金色與白色的紅都不低於綠，不會被換到 */
@@ -48,6 +53,7 @@ export const LISE_ART = Object.freeze({
   bones: LISE.bones, flow: LISE.flow, scale: 1.03, held: false, veil: true, brow: true,
   ink: Object.freeze({ body: 0x17332f, face: 0x7a3a30, hair: 0x2f7772 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.05), rival: VIOLET, slashTint: [0.3, 0.72, 0.78], slashSlim: [0.45, 0.72],
   createClips: createLiseClips, createBladePath: createLiseBlades,
+  stage: Object.freeze({ Effect: PhantomStage, owns: new Set(['lise_myriad']), phantom: Object.freeze({ color: 0x0f7f68, light: 0xc8ffec }) }),
 });
 
 /** 弓綁在左手骨，弦、箭與弓臂各有骨骼，由動作帶動 */
@@ -70,6 +76,7 @@ export const AMY_ART = Object.freeze({
   ink: Object.freeze({ body: 0x22335c, face: 0x7a3a30, hair: 0x3f74ad }), loose: () => 0, rival: CORAL, slashTint: null, slashSlim: [1, 1],
   shot: Object.freeze({ Effect: GunShot, style: 'bullet', shape: rainDrop, height: 1.36 }),
   steps: AMY_STEPS, createClips: createAmyClips, createBladePath: () => () => undefined,
+  stage: Object.freeze({ Effect: StarStage, owns: new Set(['amy_downpour', 'amy_drop', 'amy_burst']) }),
 });
 
 /** 緋紅換成靛藍：皮膚、鋼與頭髮的紅都沒有高出綠藍這麼多，不會被換到 */

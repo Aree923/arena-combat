@@ -1,4 +1,4 @@
-import { READY } from './alderPoses.js';
+import { READY, TAU } from './alderPoses.js';
 import { reactionKeys } from './alderActs.js';
 import { GUARD, aimed, foot, gunPose, kick, pose } from './amyPoses.js';
 import { gunKeys } from './amyShots.js';
@@ -41,19 +41,29 @@ const sky = (change = {}) => gunPose(GUARD, {
   grip: [-0.2, 1.66, 0.14], aim: [0.02, 1, 0.12], top: [0, 0.12, -1], elbow: [-0.9, -0.2, 0.4], handL: [0.3, 0.0, 0.16], bladeL: [0.2, 0.3, -0.9], edgeL: [0, 1, 0], elbowL: [0.5, -0.9, -0.2],
   footL: foot(0.1, 0.1, 0.25), footR: foot(-0.1, -0.1, -0.35, 0.1), ...change,
 });
+/** 抱著槍蹲下來，膝蓋併攏、腳跟踮起 */
+const HUG = aimed({ both: true, push: 0.2, high: 1.0, tip: -0.15, at: [0, -0.17, -0.02], hips: [0.22, -0.25, 0], spine: [0.16, -0.05, 0], chest: [0.12, -0.05, 0], look: [0.3, 0.1], footL: foot(0.07, 0.1, 0.05, 0.35), footR: foot(-0.08, -0.08, -0.15, 0.55) });
+/** 踮腳轉圈：另一隻手張開，雨披跟著飛起來 */
+const TWIRL = sky({ at: [0, 0.07, 0], hips: [0, 0, 0.03], spine: [-0.03, 0, 0], chest: [-0.06, 0, 0], look: [-0.15, 0], grip: [-0.34, 1.42, 0.16], aim: [-0.35, 0.9, 0.1], handL: [0.4, 0.06, 0.06], bladeL: [0.6, 0.2, -0.7], footL: foot(0.05, 0.03, 0.1, 0.95), footR: foot(-0.06, -0.12, -0.2, 1.1, 0.2) });
+/** 槍舉到最高，右腳往後勾起，只用左腳尖站著 */
+const POINT = sky({ at: [0.03, -0.03, 0], look: [-0.4, 0.05], footL: foot(0.05, 0.02, 0.2, 0.15), footR: foot(-0.08, -0.18, -0.2, 0.9, 0.12) });
+const SHOOT = sky({ at: [0.05, 0.06, 0.01], hips: [-0.06, 0.16, 0.08], spine: [-0.08, 0.05, -0.03], chest: [-0.14, 0.06, -0.04], look: [-0.55, 0.05], grip: [-0.17, 1.75, 0.13], handL: [0.4, 0.02, -0.08], bladeL: [0.5, 0.5, -0.6], footL: foot(0.05, 0.03, 0.2, 0.7), footR: foot(-0.09, -0.32, -0.25, 1.5, 0.34) });
+/** 收尾：槍扛在肩上，攤開手心接住掉下來的雨 */
+const CATCH = gunPose(GUARD, { at: [0.03, -0.02, 0], hips: [-0.03, 0.22, 0.05], spine: [-0.03, 0.04, -0.02], chest: [-0.06, 0.06, -0.03], look: [-0.28, 0.2], both: false, grip: [-0.25, 1.33, 0.14], aim: [-0.1, 0.9, -0.45], top: [0, 0.45, 0.9], elbow: [-0.8, -0.8, 0.1], handL: [0.16, -0.06, 0.34], bladeL: [0.1, 0.25, 0.95], edgeL: [0.9, -0.2, 0.2], elbowL: [0.6, -0.9, -0.1], footL: foot(0.09, 0.06, 0.3), footR: foot(-0.09, 0.14, -0.1, 0.45) });
 const SKILLS = {
   // Q 雨星水域：往前上方拋射一發，落下來鋪成水域
   amy_pool: (def) => gunKeys(def, { full: aimed({ both: false, tip: 0.85, push: 0.36, high: 1.34, line: -0.12, hips: [-0.03, 0.3, 0], spine: [-0.03, 0.06, 0], chest: [-0.05, 0.1, 0], handL: [0.3, -0.12, 0.12], bladeL: [0.3, 0.4, 0.8], elbowL: [0.5, -0.8, -0.4] }), power: 1 }),
   // E 囚星泡：雙手把槍往前送，慢慢吹出一顆大水泡
   amy_bubble: (def) => gunKeys(def, { raise: aimed({ push: 0.26, high: 1.2, at: [0, -0.02, -0.02] }), full: aimed({ push: 0.45, high: 1.22, at: [0, -0.03, 0.04], hips: [0.09, 0, 0], footL: foot(0.1, 0.2, 0.05), footR: foot(-0.11, -0.17, -0.4, 0.3) }), power: 0.5 }),
-  // 大招 星墜暴雨：低頭蓄水 → 槍舉向天 → 開槍，雨落下來
+  // 大招 星墜暴雨：蹲低把槍抱在懷裡蓄水 → 踮腳轉一圈 → 單腳勾起、槍舉向天開槍 → 把槍扛在肩上，伸手接雨
   amy_downpour: (def) => {
     const { windup: w, active: v, recovery: r } = def;
     const end = w + v + r;
-    const low = aimed({ push: 0.25, high: 1.1, tip: -0.35, at: [0, -0.07, 0], hips: [0.08, -0.1, 0], spine: [0.08, 0, 0], chest: [0.06, 0, 0], look: [0.25, 0], footL: foot(0.1, 0.1, 0.2), footR: foot(-0.11, -0.1, -0.35) });
-    const up = sky();
-    const wide = sky({ handL: [0.38, 0.1, 0.06], chest: [-0.13, 0.05, 0], look: [-0.55, 0.05], at: [0, 0, -0.01], footR: foot(-0.1, -0.1, -0.35, 0.2) });
-    return [[0, GUARD], [w * 0.34, low], [w * 0.7, up], [w, wide], [w + 0.04, kick(wide, 0.35)], [w + 0.2, wide], [end - 0.2, up], [end, GUARD]];
+    const turned = (p) => gunPose(p, { spin: [TAU] });
+    return [
+      [0, GUARD], [w * 0.2, HUG], [w * 0.34, gunPose(HUG, { at: [0, -0.2, 0], look: [0.36, 0] })], [w * 0.48, gunPose(TWIRL, { spin: [1.3] })], [w * 0.62, gunPose(TWIRL, { spin: [4.0] })],
+      [w * 0.8, turned(POINT)], [w, turned(SHOOT)], [w + 0.04, turned(kick(SHOOT, 0.5))], [w + 0.17, turned(SHOOT)], [w + v + r * 0.42, turned(CATCH)], [w + v + r * 0.66, turned(CATCH)], [end, turned(GUARD)],
+    ];
   },
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */

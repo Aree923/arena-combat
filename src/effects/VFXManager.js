@@ -37,6 +37,7 @@ export class VFXManager {
     this.exclusive = new CharacterVFX(scene, events, views, hazards, this.particles);
     this.fire = new FireVFX(scene, views, hazards, this.particles, this.emitter);
     this.nature = new NatureVFX(scene, views, hazards, this.particles, this.emitter);
+    this.stages = views.filter((v) => v.model.createStage).map((v) => v.model.createStage(scene, v, hazards, { particles: this.particles, emitter: this.emitter, mark: (...m) => this.#mark(...m) }));
     events.on('hit', (e) => this.#onHit(e));
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
@@ -59,11 +60,17 @@ export class VFXManager {
     this.marks.show(position, { element: owner.config.element, color: glow, light, ...options });
   }
 
+  /** 這一招由專屬的大招場景演出，共用的圖案不再疊上去 */
+  #staged(owner, { id }) {
+    return this.views.find((v) => v.character === owner)?.model.stageOwns?.has(id);
+  }
+
   #onHit({ attacker, target, direction, attack }) {
     const heavy = attack.reaction === 'knockback';
     const { hold } = getElementStyle(attacker.config.element);
     this.views.find((v) => v.character === target)?.flash();
     const p = this.#p.set(target.position.x - direction.x * 0.3, target.position.y + 1.1, target.position.z - direction.z * 0.3);
+    if (this.#staged(attacker, attack)) { if (heavy) this.#dust(target.position, 8, 3); return; } // 專屬場景自己演出命中
     const form = attack.slot && getLook(attacker.config.id)[attack.slot][2]; // 技能命中的輪廓由各招自己決定，普通攻擊維持圓形
     const size = (heavy ? 1.55 : 0.95) * (form ? 1.12 : 1);
     this.#mark(attacker, p, { form: form || 'round', size, life: heavy ? hold : hold * 0.75 });
@@ -83,6 +90,7 @@ export class VFXManager {
 
   /** 落點：雷自天劈落，其餘元素自地面衝起 */
   #onStrike({ owner, position, radius, def }) {
+    if (this.#staged(owner, def)) return;
     const { light, glow } = owner.config.appearance;
     const { element } = owner.config;
     const { hold } = getElementStyle(element);
@@ -191,6 +199,7 @@ export class VFXManager {
     this.nature.update(dt);
     this.particles.update(dt);
     this.slashes.forEach((s, i) => s.update(dt, this.views[i], camera));
+    for (const s of this.stages) s.update(dt, camera);
     this.#updateTrails(camera);
     this.marks.update(dt, camera);
     this.ghosts.update(dt, camera, renderer);
@@ -204,7 +213,7 @@ export class VFXManager {
     this.fire.dispose();
     this.nature.dispose();
     this.particles.dispose();
-    this.slashes.forEach((s) => s.dispose());
+    for (const s of [...this.slashes, ...this.stages]) s.dispose();
     this.marks.dispose();
   }
 }
