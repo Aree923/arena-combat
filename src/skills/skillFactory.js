@@ -19,7 +19,7 @@ export const HIT_KIND = Object.freeze({
  *   early        最後一次之前的覆寫：若提早擊退，恢復保護會讓後面的段數失效
  *                多段大招的總時間短於閃避冷卻，因此一次閃避躲不掉全部
  *   strike       落點（target 目標腳下 / forward 往前推進 / self 沿途落下）、延遲與半徑；skill 指定另一筆命中資料；lead 依目標移動方向預判的比例；follow 落下前追蹤目標的速度；growth 每一波增加的半徑；zone 落下後留下的區域；phantom 由殘影揮出
- *   zone         持續區域；pull 為每秒牽引距離；follow 為追蹤目標的速度（低於跑速，可以甩開）；eruption / finale 為每次跳動與結束時引爆的技能；status 為跳動時附加的狀態
+ *   zone         持續區域；pull 為每秒牽引距離，範圍內走路也會變慢（狀態 dragged；drag: false 關閉）；follow 為追蹤目標的速度（低於跑速，可以甩開）；eruption / finale 為每次跳動與結束時引爆的技能；status 為跳動時附加的狀態
  *                hidden 不顯示地面圖案；cage 為石柱牢籠，只能用閃避離開
  *   blast        命中時在目標身上再引爆的衍生技能
  *   trail        投射物沿路留下的區域：skill 與每隔幾公尺一處（寫在 projectile）

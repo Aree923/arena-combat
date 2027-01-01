@@ -22,6 +22,12 @@ export class StatusEffects {
     return this.#product('speed');
   }
 
+  /** 除了 id 以外，還有沒有別的減速 */
+  slowedBesides(id) {
+    for (const [key, { def }] of this.#active) if (key !== id && def.speed < 1) return true;
+    return false;
+  }
+
   /** 普通攻擊的傷害加成（附刃類增益） */
   get basicDamageScale() {
     return this.#product('basicDamage');

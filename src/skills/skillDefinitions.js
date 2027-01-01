@@ -25,7 +25,7 @@ const WIND = [
   skill('skill2', { id: 'wind_2', name: '御風', pose: 'self', kind: AREA, multiplier: 0.65, windup: 0.26, active: 0.1, recovery: 0.22, radius: 2.8, height: 1.9, reaction: 'knockback', knockback: 12, poise: 15, cooldown: 12, buffs: ['haste'], refreshDodge: true, ai: [0, 3.2] }),
   skill('ultimate', { id: 'wind_3', name: '颶風之眼', pose: 'waves1', kind: STRIKE, multiplier: 2.77, windup: 0.7, active: 0.15, recovery: 0.5, height: 2.2, reaction: 'knockback', knockback: 13, poise: 60, ai: [0, 10],
     strike: { place: 'target', delay: 2.6, radius: 3.6, follow: 3 },
-    zone: { place: 'target', radius: 4.6, duration: 2.6, interval: 0.3, damage: 25, height: 2.2, pull: 4.4, follow: 3 } }),
+    zone: { place: 'target', radius: 4.6, duration: 2.6, interval: 0.3, damage: 25, height: 2.2, pull: 4.6, follow: 3 } }),
 ];
 
 const THUNDER = [
@@ -37,7 +37,7 @@ const THUNDER = [
 
 const WATER = [
   skill('skill1', { id: 'water_1', name: '流彈', pose: 'cast', kind: PROJECTILE, multiplier: 1.21, windup: 0.3, active: 0.1, recovery: 0.36, range: 15, height: 1.7, status: 'soaked', cooldown: 6.5, ai: [2, 10], projectile: wave({ style: 'orb', speed: 13, turnRate: 1.3, halfWidth: 0.7, range: 15 }) }),
-  skill('skill2', { id: 'water_2', name: '漩流', pose: 'cast', kind: SELF, windup: 0.34, active: 0.1, recovery: 0.32, cooldown: 13, buffs: ['regen'], ai: [1, 9], zone: { place: 'target', radius: 3, duration: 3, interval: 0.5, damage: 22, height: 1.9, pull: 2.4, status: 'soaked' } }),
+  skill('skill2', { id: 'water_2', name: '漩流', pose: 'cast', kind: SELF, windup: 0.34, active: 0.1, recovery: 0.32, cooldown: 13, buffs: ['regen'], ai: [1, 9], zone: { place: 'target', radius: 3, duration: 3, interval: 0.5, damage: 22, height: 1.9, pull: 2.8, status: 'soaked' } }),
   skill('ultimate', { id: 'water_3', name: '滄海雙潮', pose: 'waves', kind: PROJECTILE, multiplier: 1.9, windup: 0.85, active: 0.6, recovery: 0.55, height: 2.4, range: 20, reaction: 'knockback', knockback: 14, poise: 45, status: 'soaked', steerActive: true, ai: [1.5, 9],
     waves: { count: 2, interval: 0.5 }, early: { reaction: 'heavy', knockback: 3, poise: 25 }, projectile: wave({ speed: 13, turnRate: 0.7, halfWidth: 3.0 }) }),
 ];
@@ -136,7 +136,7 @@ const ANTHEM = [
   skill('ultimate', { family: 'physical', id: 'leia_anthem', name: '終章・萬軍', summary: '耗盡戰意，吸近後三重衝擊', pose: 'waves1', sound: { cast: 'anthem_finale', impact: 'physical_cast', pitch: 0.6 }, fx: { density: 2 }, kind: STRIKE, multiplier: 1.6, windup: 0.75, active: 0.8, recovery: 0.6, height: 2, reaction: 'knockback', knockback: 14, poise: 60, ai: [0, 6],
     spend: { max: 100, damage: 0.6 }, waves: { count: 3, interval: 0.34 }, early: { multiplier: 1.0, reaction: 'heavy', knockback: 0.5, poise: 25 },
     strike: { place: 'self', delay: 0.42, radius: 5.6, growth: 2 },
-    zone: { radius: 12, duration: 1.2, interval: 9, height: 2, pull: 4.4 } }),
+    zone: { radius: 12, duration: 1.2, interval: 9, height: 2, pull: 4.6 } }),
 ];
 
 export const SKILLS = Object.freeze(

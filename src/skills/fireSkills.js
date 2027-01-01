@@ -82,7 +82,7 @@ const BRUK = [
   fire('skill2', { id: 'bruk_chain', name: '熾鏈', summary: '甩出鎖鏈，把對手拖到面前並烙印', pose: 'cast', sound: sound('inferno_chain', 'physical_impact', 0.7), kind: PROJECTILE, multiplier: 0.8, windup: 0.32, active: 0.08, recovery: 0.4, range: 9.5, height: 1.9, reaction: 'heavy', knockback: -30, poise: 26, cooldown: 10, status: 'brand', ai: [3, 9],
     projectile: wave({ style: 'chain', speed: 24, halfWidth: 0.4, range: 9.5 }) }),
   fire('ultimate', { id: 'bruk_volcano', name: '火山牢獄', summary: '腳下化為火山，吸住對手反覆噴發', pose: 'ground', sound: sound('inferno_gate', 'earth_impact', 0.6), fx: { density: 2.4 }, kind: AREA, multiplier: 0.7, windup: 0.8, active: 0.12, recovery: 0.5, radius: 3.4, height: 1.9, reaction: 'heavy', knockback: 0.5, poise: 25, status: 'brand', ai: [0, 5],
-    zone: { follow: 3, radius: 7.2, duration: 4.4, interval: 0.55, damage: 7, height: 0.9, pull: 3, eruption: 'bruk_erupt', finale: 'bruk_collapse' } }),
+    zone: { follow: 3, radius: 7.2, duration: 4.4, interval: 0.55, damage: 7, height: 0.9, pull: 3.3, eruption: 'bruk_erupt', finale: 'bruk_collapse' } }),
   spark('bruk_erupt', '噴發', 'ultimate', { fx: { pillar: 1 }, delay: 0.5, radius: 1.9, lead: 0.85, height: 2.6, multiplier: 0.28, reaction: 'flinch', knockback: 0.3, poise: 5, energyGain: 0 }),
   spark('bruk_collapse', '崩落', 'ultimate', { fx: { pillar: 1 }, delay: 0.6, radius: 3.4, lead: 0.6, height: 2.6, multiplier: 1.15, reaction: 'knockback', knockback: 12, poise: 50, energyGain: 0 }),
 ];
@@ -120,7 +120,7 @@ const VAYNE = [
   fire('skill2', { id: 'vayne_leap', name: '耀陽躍斬', summary: '躍向對手去路，落地震開', pose: 'slam', sound: sound('crown_leap', 'earth_impact', 1), fx: { falling: true, density: 1.6 }, kind: STRIKE, multiplier: 1.95, windup: 0.3, active: 0.4, recovery: 0.44, height: 1.4, reaction: 'knockback', knockback: 9, poise: 50, dash: 5.2, armor: true, steerActive: true, cooldown: 10.5, status: 'burn', ai: [2.6, 7.5],
     strike: { place: 'target', delay: 0.38, radius: 2.3, lead: 0.8 } }),
   fire('ultimate', { id: 'vayne_core', name: '熾熱核心', summary: '吸人的烈日越燒越旺，最後大爆炎', pose: 'waves1', sound: sound('crown_core', 'fire_cast', 0.5), fx: { zone: 'sun' }, kind: SELF, windup: 0.75, active: 0.12, recovery: 0.5, ai: [0, 9],
-    zone: { place: 'target', follow: 3, radius: 5, duration: 2.8, interval: 0.35, damage: 24, height: 2.2, pull: 4, finale: 'vayne_nova' } }),
+    zone: { place: 'target', follow: 3, radius: 5, duration: 2.8, interval: 0.35, damage: 24, height: 2.2, pull: 3.7, finale: 'vayne_nova' } }),
   spark('vayne_nova', '大爆炎', 'ultimate', { delay: 0.5, radius: 4.2, height: 2.6, lead: 0.5, multiplier: 2.3, reaction: 'knockback', knockback: 14, poise: 60, energyGain: 0 }),
   field('vayne_wheel', '日輪', 'skill1', { attach: true, radius: 2.4, duration: 4, interval: 0.5, damage: 11, height: 1.9 }),
 ];

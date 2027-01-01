@@ -245,12 +245,16 @@ export class CombatSystem {
 
   #updateZone(zone, ticked, characters) {
     this.#eruptZone(zone, ticked, characters);
-    const { damage, height, pull, cage } = zone.def.zone;
+    const { damage, height, pull, cage, drag = true } = zone.def.zone;
     for (const target of characters) {
       if (target === zone.owner || !target.isAlive || target.isInvulnerable) continue;
       if (cage) this.#confine(target, zone);
       if (target.isProtected || !circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
-      if (pull) this.#pull(target, zone.position, pull);
+      if (pull) {
+        this.#pull(target, zone.position, pull);
+        // 被吸住時走路變慢；區域自己會減速，或身上已有別的減速時不疊加
+        if (drag && !zone.def.zone.status && !target.status.slowedBesides('dragged')) target.status.apply('dragged', zone.owner);
+      }
       if (!ticked) continue;
       if (zone.def.zone.status) target.status.apply(zone.def.zone.status, zone.owner);
       if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone', zone.def);

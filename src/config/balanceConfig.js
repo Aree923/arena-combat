@@ -111,6 +111,7 @@ export const STATUS_EFFECTS = Object.freeze({
   frost: Object.freeze({ name: '寒霜', duration: 2.4, speed: 0.6 }),
   frozen: Object.freeze({ name: '凍結', duration: 1.1, speed: 0.1 }),
   mired: Object.freeze({ name: '陷砂', duration: 1.2, speed: 0.68 }),
+  dragged: Object.freeze({ name: '牽引', duration: 0.2, speed: 0.8 }), // 在牽引範圍內每一步刷新，離開後馬上恢復；不和其他減速疊加
   tailwind: Object.freeze({ name: '順風', duration: 3.5, speed: 1.24, buff: true }),
   wind_sync: Object.freeze({ name: '群影', duration: 6, speed: 1.15, basicDamage: 1.18, buff: true }),
   vera_storm: Object.freeze({ name: '風暴強化', duration: 5, speed: 1.12, basicDamage: 1.15, buff: true }),

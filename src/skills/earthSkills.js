@@ -37,7 +37,7 @@ export const EARTH_SKILLS = Object.freeze([
   kit('oli', 'earth', 'pistol', ({ Q, E, U, hit, area, shot }) => [
     Q('旋砂環', '砂晶環繞自身，磨傷靠近的對手', 'self', { fx: { zone: 'orbit' }, cooldown: 12, ai: [0, 4], zone: { attach: true, radius: 2.8, duration: 5, interval: 0.4, damage: 9, height: 1.9, eruption: 'grain' } }),
     E('砂丘滑步', '往後滑開，揚起遮路的砂塵', 'shot', { multiplier: 0.4, windup: 0.12, active: 0.24, recovery: 0.2, dash: -5, reaction: 'light', cooldown: 9.5, ai: [0, 4.6], waves: { count: 3, interval: 0.08 }, projectile: { style: 'bullet', speed: 32, range: 12, halfWidth: 0.2, spread: [-0.08, 0, 0.08] }, zone: { radius: 2.6, duration: 3, interval: 0.5, damage: 8, height: 1.9, status: 'mired' } }),
-    U('金砂風暴', '砂暴緊追對手，怎麼跑都在後面', 'domain', { fx: { zone: 'tornado' }, zone: { place: 'target', follow: 4.7, radius: 3.4, duration: 4.4, interval: 0.32, damage: 12, height: 2.2, pull: 2.6, status: 'mired', eruption: 'cut', finale: 'end' } }),
+    U('金砂風暴', '砂暴緊追對手，怎麼跑都在後面', 'domain', { fx: { zone: 'tornado' }, zone: { place: 'target', follow: 4.7, radius: 3.4, duration: 4.4, interval: 0.32, damage: 12, height: 2.2, pull: 2.8, status: 'mired', eruption: 'cut', finale: 'end' } }),
     hit('grain', '砂礫', 'Q', { delay: 0.2, radius: 1.2, lead: 0.4, multiplier: 0.14, reaction: 'flinch', poise: 4 }),
     hit('cut', '砂刃', 'U', { delay: 0.3, radius: 1.5, lead: 0.7, multiplier: 0.13, reaction: 'flinch', knockback: 0.2, poise: 3 }),
     hit('end', '沙漏終刻', 'U', { fx: { falling: true }, delay: 0.55, radius: 3, lead: 0.65, multiplier: 1.1, reaction: 'knockback', knockback: 9, poise: 40 }),
@@ -87,7 +87,7 @@ export const EARTH_SKILLS = Object.freeze([
   ]),
   /** 65 艾妲：用沙子做精密機械的發明家 */
   kit('ada', 'earth', 'pistol', ({ Q, E, U, hit, shot }) => [
-    Q('砂晶漩渦', '在遠處捲起漩渦，拖慢並牽引', 'field', { cooldown: 10.5, zone: { place: 'target', follow: 1.2, radius: 3, duration: 3.2, interval: 0.4, damage: 10, height: 1.9, pull: 3, status: 'mired' } }),
+    Q('砂晶漩渦', '在遠處捲起漩渦，拖慢並牽引', 'field', { cooldown: 10.5, zone: { place: 'target', follow: 1.2, radius: 3, duration: 3.2, interval: 0.4, damage: 10, height: 1.9, pull: 3.3, status: 'mired' } }),
     E('回砂鏢', '砂鏢去回各打一次', 'shot', { multiplier: 0.7, windup: 0.22, reaction: 'light', knockback: 0.6, poise: 15, cooldown: 7.5, projectile: { style: 'blade', speed: 17, halfWidth: 0.7, range: 10, pierce: true, returns: true } }),
     U('鎏金沙暴', '三層沙暴輪流逼近，最後合而為一', 'tide', { pose: 'cast', multiplier: 0.85, active: 1.2, reaction: 'light', knockback: 0.5, poise: 18, waves: { count: 3, interval: 0.5 }, projectile: { style: 'tornado', speed: 9, turnRate: 2, halfWidth: 1.3, range: 18 }, zone: { ...CHASE, duration: 3.4, interval: 0.5, eruption: 'grit', finale: 'end' } }),
     hit('grit', '流砂', 'U', { delay: 0.35, radius: 1.5, lead: 0.75, multiplier: 0.16, reaction: 'flinch', knockback: 0.2, poise: 4 }),

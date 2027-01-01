@@ -22,7 +22,7 @@ const zone = (element, name, z) => skill('skill1', { family: element, id: `boss_
 /** 餘威：每種元素一種，都有落點預警，離開原地或閃避就能躲開 */
 export const AFTERMATH = Object.freeze({
   fire: { name: '焦土', text: '落點燃燒 3 秒', hits: [strike('fire', '焦土', { delay: 0.9, radius: 2, multiplier: 0.3, zone: zone('fire', '焦土', { radius: 2, duration: 3, damage: 12 }) })] },
-  wind: { name: '迴風', text: '把你往落點拉近再切開', hits: [strike('wind', '迴風', { delay: 1.1, radius: 2.4, multiplier: 0.45 })], pull: zone('wind', '迴風', { radius: 4, duration: 1.1, interval: 9, pull: 2.4, height: 2 }) },
+  wind: { name: '迴風', text: '把你往落點拉近再切開', hits: [strike('wind', '迴風', { delay: 1.1, radius: 2.4, multiplier: 0.45 })], pull: zone('wind', '迴風', { radius: 4, duration: 1.1, interval: 9, pull: 2.4, drag: false, height: 2 }) },
   thunder: { name: '追雷', text: '再追加兩道落雷', hits: [0.8, 1.2].map((delay) => strike('thunder', '追雷', { delay, radius: 1.6, lead: 0.8, multiplier: 0.26, height: 3 })) },
   water: { name: '潮滯', text: '落點留下減速水域', hits: [strike('water', '潮滯', { delay: 0.9, radius: 2.2, multiplier: 0.3, status: 'soaked', zone: zone('water', '潮滯', { radius: 2.4, duration: 3, damage: 6, status: 'soaked' }) })] },
   earth: { name: '地裂', text: '沉重的一擊，大幅削韌', hits: [strike('earth', '地裂', { delay: 1, radius: 2.4, multiplier: 0.42, reaction: 'heavy', poise: 36, height: 0.9 })] },
