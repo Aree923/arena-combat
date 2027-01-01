@@ -11,9 +11,11 @@ import { featherArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
+import { PHIL_STEPS, createPhilClips } from '../animation/philClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
+import { PHIL } from './designs/phil.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
 import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
@@ -110,4 +112,18 @@ export const LEIA_ART = Object.freeze({
   Slash: AnthemSlash, slashBeats: leiaBeats, crestLift: 1.75,
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART });
+/** 緋紅換成藍紫，金色與橙色羽尖保留 */
+const INDIGO = `
+        vec3 rivalColor( vec3 c ) {
+          float red = smoothstep( 0.3, 0.62, ( c.r - c.g * 1.25 - c.b * 0.2 ) / max( c.r, 0.004 ) );
+          return mix( c, vec3( c.g * 0.8 + c.r * 0.22, c.g * 0.7 + c.r * 0.18, c.r * 0.95 ), red );
+        }`;
+/** 弓綁在左手骨（骨骼規格和伊森共用）；前臂的羽翼跟著手臂開合 */
+export const PHIL_ART = Object.freeze({
+  bones: [...PHIL.bones, ...BOW_BONES], flow: PHIL.flow, scale: 1.03, held: false, veil: false, brow: true,
+  ink: Object.freeze({ body: 0x4a1418, face: 0x7a3a30, hair: 0x7a2412 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.06), hemPad: 0.065, rival: INDIGO, slashTint: null, slashSlim: [1, 1],
+  shot: Object.freeze({ Effect: BowShot, style: 'arrow', shape: featherArrow, height: 1.43 }),
+  steps: PHIL_STEPS, createClips: createPhilClips, createBladePath: () => () => undefined,
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART });

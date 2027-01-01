@@ -15,7 +15,7 @@ chain, pieces, cast = AR.chain, AR.pieces, AR.cast
 BOW, TILT, GRIP = {}, math.radians(20), V(.18, .815, 0)  # 和 src/animation/bowBones.js 相同
 LEG = ('大腿', '短褲_褲管', '短褲_骨盆', '長襪'); HIPS = ('日輪扣', '日輪寶石')
 WHOLE = ('鳳尾眼紋', '鳳尾眼心', '束袖金環')  # 每一塊整塊用同一組權重
-SHARE, SKIRT = .46, .78  # 羽衣在肩口跟著上臂、羽裙前面跟著大腿的程度
+SHARE, SKIRT = .46, 1.0  # 羽衣在肩口跟著上臂、羽裙前面跟著大腿的程度
 TAILS = ((.80, .07), (.65, .07))  # 後襬相鄰兩節的交界（高度、半寬）
 def tail(w, k, L, y):
     """後襬：k 為交給飄動骨的比例，L 為左側的比例"""
@@ -28,9 +28,9 @@ def weights(name, P, side):
     if name.startswith('弓_'):
         Q = BOW[name]; k = smooth(.10, .20, np.abs(Q[:, 2])); s = (np.abs(Q[:, 0]) < .004) & (Q[:, 1] > .168) & (np.abs(Q[:, 2]) < .1)  # 弦的中點
         return w.add('nock', s*1.).add('handL', (1-k)*~s).add('limbU', k*(Q[:, 2] > 0)*~s).add('limbD', k*(Q[:, 2] <= 0)*~s)
-    if name.startswith('髮_長髮'): return chain(w, ('head', 'mane1', 'mane2', 'mane3'), y, (1.40, 1.215, 1.03), (.05, .07, .07))
+    if name.startswith('髮_長髮'): return chain(w, ('head', 'mane1', 'mane2', 'mane3'), y, (1.40, 1.215, 1.03), (.055, .07, .07))
     if name == '髮_側面':
-        a, b = up(y, 1.395, .035), up(y, 1.27, .055); w.add('head', a)
+        a, b = up(y, 1.375, .060), up(y, 1.265, .050); w.add('head', a)
         for s, m in (('L', side >= 0), ('R', side < 0)): w.add(f'front{s}1', (1-a)*b*m).add(f'front{s}2', (1-a)*(1-b)*m)
         return w
     if name.startswith(('髮', 'face.', '鳳冠')) or name in ('頭皮', '額頭'): return w.add('head', 1)
@@ -40,9 +40,9 @@ def weights(name, P, side):
     if name in ('領口肌膚', '交領', '交領金邊', '腰封', '腰封紅繩'): return torso(w, y)
     if name in HIPS: return w.add('hips', 1)
     if name.startswith('羽裙'):  # 前面跟著大腿、後面跟著後襬骨；腰部不動
-        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(35, 140, a); hang = 1-smooth(.83, .972, y); T = hang*front*SKIRT; L = smooth(-.10, .10, x)
+        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(35, 140, a); hang = 1-smooth(.83, .972, y); T = hang*front*SKIRT; L = smooth(-.03, .03, LEAF[name])  # 左右比例每片固定，甩開時是一片片分開，不會被拉成一張布
         w.add('hips', 1-T-hang*(1-front)).add('thighL', T*L).add('thighR', T*(1-L)); return tail(w, hang*(1-front), L, y)
-    if name.startswith('鳳尾'): h = 1-up(y, .935, .045); w.add('hips', 1-h); return tail(w, h, np.where(side > .015, 1., np.where(side < -.015, 0., .5)), y)
+    if name.startswith('鳳尾'): h = 1-up(y, .935, .045); w.add('hips', 1-h); return tail(w, h, np.where(LEAF[name] > .015, 1., np.where(LEAF[name] < -.015, 0., .5)), y)
     if name == '手臂': f = up(y, 1.08, .045); s = 1-(1-smooth(SLEEVE[0], SLEEVE[1], ax))*smooth(SLEEVE[2], SLEEVE[3], y); return w.add('chest', 1-s).lr('arm', s*f, x).lr('fore', s*(1-f), x)
     if name == '臂環': return w.lr('arm', 1, x)
     if name in ('束袖', '束袖金環'): f = up(y, 1.08, .045); return w.lr('arm', f, x).lr('fore', 1-f, x)
@@ -56,9 +56,10 @@ def weights(name, P, side):
     if name in ('靴筒', '鞋身', '鞋底'): a = up(y, .100, .038); return w.lr('shin', a, x).lr('foot', 1-a, x)
     if name in ('靴口', '靴羽', '靴焰滴'): return w.lr('shin', 1, x)
     raise KeyError(f'沒有權重規則：{name}')
-ROOT = {}; _sides = AR._sides
+ROOT, LEAF = {}, {}; _sides = AR._sides
 def sides(me, P):
     if me.name in WHOLE: ROOT[me.name] = pieces(me)
+    if me.name.startswith(('羽裙', '鳳尾')): r = pieces(me); LEAF[me.name] = (np.bincount(r, P[:, 0])/np.maximum(np.bincount(r), 1))[r]
     return _sides(me, P)
 def whole(name, P, side):
     if name in WHOLE: r = ROOT[name]; c = np.maximum(np.bincount(r), 1); P = np.stack([np.bincount(r, P[:, i], len(c))/c for i in range(3)], 1)[r]
