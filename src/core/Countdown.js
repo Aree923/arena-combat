@@ -1,6 +1,6 @@
 /** 雙方就位後數幾秒才開打；伺服器（真人對戰）與瀏覽器（練習、試煉）共用同一個數字 */
 export const BATTLE_COUNTDOWN = 3;
-const MAX_STEP = 0.25; // 開戰瞬間畫面可能停頓一下，不能讓它吃掉整個數字
+const MAX_STEP = 0.25; // 開戰瞬間畫面可能停頓一下，不能讓它吃掉整個數字；真人對戰要跟上伺服器，不套用
 
 /**
  * 開戰倒數。只負責計時與通知，不碰戰鬥模擬：倒數期間由 Game 停止推進，
@@ -35,7 +35,7 @@ export class Countdown {
 
   update(dt) {
     if (!this.active || this.#left === null) return;
-    this.#left -= Math.min(dt, MAX_STEP);
+    this.#left -= Math.min(dt, this.#hold ? 1 : MAX_STEP);
     if (this.#left > 1e-6) this.#show(Math.ceil(this.#left - 1e-6));
     else if (!this.#hold) this.finish();
   }
