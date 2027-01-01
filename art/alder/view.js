@@ -16,7 +16,7 @@ else {
   if (q.get('hold')) for (const x of q.get('hold') === '2' ? [-0.18, 0.18] : [-0.18]) { const s = (await load('sword')).scene; s.position.set(x, 0.815, 0); gltf.scene.add(s); } // hold=2：雙手各一把
   const plainLook = q.get('plain'), flash = +(q.get('flash') ?? 0); // plain=1：不用分區，看貼圖原樣
   const mask = plainLook || q.get('mask') === 'none' ? null : await new THREE.TextureLoader().loadAsync(`/art_preview/${q.get('mask') ?? 'alder_mask.png'}`); if (mask) { mask.flipY = false; mask.anisotropy = 4; }
-  const inks = { body: [], face: [] }, INK = q.get('ink') ? parseInt(q.get('ink'), 16) : 0x2c1218;
+  const inks = { body: [], face: [], hair: [] }, INK = q.get('ink') ? parseInt(q.get('ink'), 16) : 0x2c1218;
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -28,10 +28,10 @@ else {
     if (/薄紗/.test(o.material.name) || /披帶[LR]/.test(o.name)) { Object.assign(o.material, { transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }); return; } // 薄紗不描邊
     if ((face && !/skin|ear/.test(o.name)) || o.name === '頭皮') return;
     const plain = new THREE.BufferGeometry(); plain.setAttribute('position', g.getAttribute('position').clone()); plain.setIndex(g.index.clone()); plain.applyMatrix4(o.matrixWorld);
-    const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : 'body'].push(m);
+    const m = mergeVertices(plain, 1e-5); m.computeVertexNormals(); inks[face ? 'face' : q.get('hairink') && /^髮_/.test(o.name) ? 'hair' : 'body'].push(m);
   });
   root.add(gltf.scene);
-  if (!q.get('wire')) for (const [k, list] of Object.entries(inks)) if (list.length) root.add(new THREE.Mesh(mergeGeometries(list), createOutlineMaterial(k === 'face' ? 0x7a3a30 : INK, { scale: 0.0042, min: k === 'face' ? 0.0014 : 0.0021, max: 0.0075 })));
+  if (!q.get('wire')) for (const [k, list] of Object.entries(inks)) if (list.length) root.add(new THREE.Mesh(mergeGeometries(list), createOutlineMaterial(k === 'face' ? 0x7a3a30 : k === 'hair' ? parseInt(q.get('hairink'), 16) : INK, { scale: 0.0042, min: k === 'face' ? 0.0014 : k === 'hair' ? 0.0015 : 0.0021, max: 0.0075 })));
 }
 window.view = (deg, cx, cy, height, up = 0, dist = 0) => {
   const a = deg * Math.PI / 180, h = height / 2, w = h * W / H; let cam;

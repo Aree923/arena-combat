@@ -3,7 +3,7 @@
 import paint as K
 from paint import *
 K.HEAD_SET = {'臉', '頭髮', '身體'}
-K.DENSITY.clear(); K.DENSITY.update(上衣=1.25, 上衣_下緣=.7, 內衣=.6, 胸前嵌片=1.7, 胸前葉紋=1.3, 背縫=.7, 高領=1.1, 領口銀葉=1.2, 領口風晶=1.8, 紗巾=.9, 披帶扣=.9, 腰封=1.15, 腰封綁帶=.5, 腰結=.9, 裙片_外層=1.05, 裙片_內層=.62, 裙片_中脈=.5, 短褲_骨盆=.55, 短褲_褲管=.7, 短褲_滾邊=.5, 大腿=.8, 長靴=1.0, 靴上緣=.7, 膝飾=1.1, 靴_金線=.5, 踝環=.5, 踝翅=.9, 鞋身=.9, 鞋底=.4, 手臂=.85, 臂環=.6, 長手套=.95, 手套上緣=.6, 護片_下=1.0, 護片_上=1.1, 手=.9, 披帶L=.55, 披帶R=.55, 匕首_刀身=1.0, 匕首_護手=.7, 匕首_握把=.7, 匕首_風晶=1.2, 髮飾_銀羽=.9, 髮飾_風晶=1.8, 頭皮=.22, 髮_內層=.6, 髮_下層=.85, 髮_上層=1.1, 髮_側面=1.15, 髮_瀏海=1.45, 髮_鬢髮=.95, 髮_細髮=.7, 頸=1.1, 額頭=1.0)
+K.DENSITY.clear(); K.DENSITY.update(上衣=1.25, 上衣_下緣=.7, 內衣=.6, 胸前嵌片=1.7, 胸前葉紋=1.3, 背縫=.7, 高領=1.1, 領口銀葉=1.2, 領口風晶=1.8, 紗巾=.9, 披帶扣=.9, 腰封=1.15, 腰封綁帶=.5, 腰結=.9, 裙片_外層=1.05, 裙片_內層=.62, 裙片_中脈=.5, 短褲_骨盆=.55, 短褲_褲管=.7, 短褲_滾邊=.5, 大腿=.8, 長靴=1.0, 靴上緣=.7, 膝飾=1.1, 靴_金線=.5, 踝環=.5, 踝翅=.9, 鞋身=.9, 鞋底=.4, 手臂=.85, 臂環=.6, 長手套=.95, 手套上緣=.6, 護片_下=1.0, 護片_上=1.1, 手=.9, 披帶L=.55, 披帶R=.55, 匕首_刀身=1.0, 匕首_護手=.7, 匕首_握把=.7, 匕首_風晶=1.2, 髮飾_銀羽=.9, 髮飾_風晶=1.8, 頭皮=.22, 髮_內層=.6, 髮_下層=.85, 髮_上層=1.0, 髮_側面=1.1, 髮_瀏海=1.45, 髮_鬢髮=.9, 髮_細髮=.7, 頸=1.1, 額頭=1.0)
 TUBES = {'上衣', '內衣', '手臂', '大腿', '長靴', '長手套', '短褲_褲管', '短褲_骨盆', '披帶L', '披帶R', '裙片_外層', '裙片_內層', '紗巾'}  # 圓管或薄布：縱向的網格邊不是稜線
 class Sheet(Atlas):
     def creases(s):
@@ -70,16 +70,17 @@ def face_hair(A, ao, sh, cave, vex, head, q_):
     ir = np.stack([np.interp(t, [0, .22, .48, .74, 1], [k[i] for k in map(hexc, (0xc9ffe9, 0x6fe6c6, 0x1f9d8a, 0x0c4f55, 0x082a38))]) for i in range(3)], -1); c = np.where(q[..., None], ir, c); ray = (.5+.5*np.sin(th*23+2*np.sin(th*7)))*smooth(.35, .6, rr)*(1-smooth(.80, .92, rr)); c = over(c, q*ray*.32*smooth(.75, .3, t), hexc(0xe4fff4)); c = tone(c, q*smooth(.80, .98, rr)*.75, V(.25, .45, .50)); c = over(c, q*smooth(.10, .02, np.abs(rr-.66))*smooth(-.35, -.75, dy)*.85, hexc(0xf4fffa)); c = over(c, q*g(cx+rx*.45, cy+ry*.15, rx*.22, ry*.20)*.35, hexc(0x9fd8ff))
     q = A.is_('face.lash'); c = np.where(q[..., None], lerp(hexc(0x141c22), hexc(0x2a4a4c), smooth(ex+wd*.5, ex+wd*1.3, x)[..., None]), c); q = A.is_('face.brow'); c = np.where(q[..., None], lerp(hexc(0x2f8277), hexc(0x58ada0), smooth(.03, .08, x)[..., None]), c); q = A.is_('face.lip'); c = np.where(q[..., None], hexc(0xc4605e), c)
     # 頭髮：髮根深、髮尾近白（頂點色）＋遮蔽＋順著髮流的髮絲＋斷續光澤
-    occ = smooth(.12, .62, ao); hs = smooth(.35, .65, ndi.gaussian_filter(sh, 1.2)); c = tone(c, hair*(.62*occ+.26*hs), V(.38, .60, .70)); rng = np.random.default_rng(5); fine, light, jag, hw, rowy = [np.zeros_like(x) for _ in range(5)]; outer = A.is_('髮_上層', '髮_瀏海', '髮_側面', '髮_下層', '髮_鬢髮')
+    occ = smooth(.12, .62, ao); hs = smooth(.35, .65, ndi.gaussian_filter(sh, 1.2)); c = tone(c, hair*(.40*occ+.05*hs), V(.46, .68, .76)); rng = np.random.default_rng(5); fine, light, jag, hw, rowy = [np.zeros_like(x) for _ in range(5)]; outer = A.is_('髮_上層', '髮_瀏海', '髮_側面', '髮_下層', '髮_鬢髮')
     for k in np.unique(A.key[hair]):
         w = A.key == k; I = ISLANDS[k]; u = L[w][:, 0]/I['W']; v = L[w][:, 1]/max(I['V'][-1], 1e-6); f, l = np.zeros(len(u)), np.zeros(len(u)); sc = I['W']
-        for _ in range(max(4, int(sc/.010))):
-            u0, a, b = rng.uniform(.04, .84), rng.uniform(0, .40), rng.uniform(.65, 1.05); wdt = rng.uniform(.0007, .0017)/sc; pos = u0+rng.normal(0, .03)*(v-.5); env = smooth(a, a+.15, v)*(1-smooth(b-.2, b, v)); st = (1-smooth(wdt*.5, wdt*.5+.0008/sc, np.abs(u-pos)))*env
+        for _ in range(max(3, int(sc/.024))):
+            u0, a, b = rng.uniform(.04, .84), rng.uniform(0, .40), rng.uniform(.65, 1.05); wdt = rng.uniform(.0010, .0024)/sc; pos = u0+rng.normal(0, .03)*(v-.5); env = smooth(a, a+.15, v)*(1-smooth(b-.2, b, v)); st = (1-smooth(wdt*.5, wdt*.5+.0008/sc, np.abs(u-pos)))*env
             if rng.random() < .58: f = np.maximum(f, st)
             else: l = np.maximum(l, st)
-        fine[w] = f; light[w] = l; n = max(6, int(sc/.0062)); hN = np.interp(u*n, np.arange(n+1), rng.uniform(-1, 1, n+1)); hw[w] = np.interp(u*n, np.arange(n+1), rng.uniform(0, 1, n+1)*np.where(np.arange(n+1) % 2, .45, 1))*np.interp(u*4, np.arange(5), rng.uniform(.25, 1, 5)); jag[w] = hN*.006; rowy[w] = rng.uniform(-.013, .013)+.010*(1-(2*u-1)**2)
-    c = tone(c, hair*fine*.60, V(.42, .66, .72)); c = over(c, hair*light*.40, hexc(0xe6fff8)); c = tone(c, hair*cave*.4, V(.36, .58, .66)); c = over(c, hair*vex*.16, hexc(0xe6fff8))
-    vis = outer*(1-smooth(.22, .48, ao)); dy = y-(.072-.016*(z < 0)+jag+rowy); up, dn = .003+.012*hw, .003+.022*hw; d = np.where(dy > 0, dy/up, -dy/dn); c = over(c, (1-smooth(.75, 1, d))*vis*smooth(.22, .30, hw)*.50, hexc(0xc9fbee)); c = over(c, (1-smooth(.30, .55, d))*vis*smooth(.48, .58, hw)*.75, hexc(0xffffff)); return np.clip(c, 0, 1)
+        fine[w] = f; light[w] = l; n = max(4, int(sc/.013)); hN = np.interp(u*n, np.arange(n+1), rng.uniform(-1, 1, n+1)); hw[w] = np.interp(u*n, np.arange(n+1), rng.uniform(0, 1, n+1)*np.where(np.arange(n+1) % 2, .45, 1))*np.interp(u*4, np.arange(5), rng.uniform(.25, 1, 5)); jag[w] = hN*.006; rowy[w] = rng.uniform(-.006, .006)+.024*(1-(2*u-1)**2)-.010
+    c = tone(c, hair*fine*.34, V(.55, .76, .80)); c = over(c, hair*light*.24, hexc(0xe6fff8)); c = tone(c, hair*cave*.22, V(.36, .58, .66)); c = over(c, hair*vex*.08, hexc(0xe6fff8))
+    # 光澤：一道平滑的弧，上緣柔、下緣往髮尾拉出長短不一的尖；不點白點，才不會變成珠子
+    vis = outer*(1-smooth(.25, .55, ao)); dy = y-(.070-.014*(z < 0)+rowy); wid = .009+.008*hw; tail = .010+.022*hw; d = np.where(dy > 0, dy/wid, -dy/tail); c = over(c, smooth(1, .35, d)*vis*.42, hexc(0xdcfff4)); c = over(c, smooth(.45, .10, d)*vis*.14, hexc(0xffffff)); return np.clip(c, 0, 1)
 
 def run(out, HEAD, LIFT, params, pivot=(0, 1.412, -.012), centre=(0, 1.555, .012)):
     objs = bake_objects(); pv, ct = V(*pivot), V(*centre); head = lambda P: (P-pv-V(0, LIFT, 0))/HEAD+pv-ct; VV, F, n = [], [], 0

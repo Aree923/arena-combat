@@ -17,7 +17,7 @@ if len(sys.argv) > 3:
     import shutil
     for k in ('front', 'q', 'back', 'h_front', 'h_q', 'h_back'): shutil.copy(f'{sys.argv[3]}/{k}.png', f'{src}/prev_{k}.png')
     sheet('莉絲 00 上一版與這一版.jpg', [[('prev_front', '上一版'), ('front', '這一版'), ('prev_q', '上一版'), ('q', '這一版'), ('prev_back', '上一版'), ('back', '這一版')]], 540, 840, '上一版與這一版', '同一鏡頭、同一比例尺')
-    sheet('莉絲 06 髮流修正對照.jpg', [[('prev_h_front', '上一版'), ('prev_h_q', '上一版'), ('prev_h_back', '上一版')], [('h_front', '這一版'), ('h_q', '這一版'), ('h_back', '這一版')]], 620, 620, '髮流修正', '同一鏡頭')
+    sheet('莉絲 06 頭髮修正對照.jpg', [[('prev_h_front', '上一版'), ('prev_h_q', '上一版'), ('prev_h_back', '上一版')], [('h_front', '這一版'), ('h_q', '這一版'), ('h_back', '這一版')]], 620, 620, '頭髮修正', '同一鏡頭')
 T = Image.new('RGB', (2560, 1024), (40, 44, 44))
 for i, k in enumerate(('body', 'head', 'mask')):
     f = os.path.join(os.path.dirname(os.path.abspath(out)), f'lise_{k}.png')
