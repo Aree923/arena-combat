@@ -21,7 +21,9 @@ const LIST = [
   ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')],
   ['hit_light', 1.7, 60, () => ({}), tap('attack')], ['hit_heavy', 2, 130, () => ({}), (f) => (f < 20 ? { heavy: f < 2, heavyHold: true } : {})], ['stunned', 1.7, 120, () => ({}), tap('attack'), { daze: true }], ['defeated', 1.7, 130, () => ({}), tap('attack'), { last: true }],
 ];
-for (const [name, dist, frames, mine, foes = () => ({}), opt = {}] of LIST) {
+const FAR = weapon === 'bow' || weapon === 'pistol' ? { combo: 6, heavy: 7, dash: 9, skill1: 6, skill2: 2.5, ultimate: 6 } : {}; // 遠程武器站遠一點，才看得到飛出去的箭
+for (const [name, near, frames, mine, foes = () => ({}), opt = {}] of LIST) {
+  const dist = FAR[name] ?? near;
   if (only.length && !only.includes(name)) continue;
   const script = (fn) => Array.from({ length: frames + 1 }, (_, f) => fn(f)); // 每一幀的操作先排好
   await p.evaluate(({ me, dist, A, B, opt }) => {

@@ -1,8 +1,9 @@
-// 由遊戲原始碼輸出伊森的骨架（共用 25 根加 6 根飄動骨）與臉。node export_game_data.mjs <輸出.json>
+// 由遊戲原始碼輸出伊森的骨架（共用 25 根、6 根飄動骨、4 根弓骨）與臉。node export_game_data.mjs <輸出.json>
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { createSkeleton } from '../../src/models/skeleton.js';
 import { ETHAN } from '../../src/models/designs/ethan.js';
+import { BOW_BONES } from '../../src/animation/bowBones.js';
 import { generateFace } from '../../src/face/faceGenerator.js';
 import { FACE_CENTER, FACE_PRESETS } from '../../src/face/faceParams.js';
 import { facePalette } from '../../src/face/faceMesh.js';
@@ -13,7 +14,7 @@ export const FACE = { faceWidth: 0.107, jawWidth: 1.07, chinLength: 0.145, eyeWi
 if (process.env.FACE) Object.assign(FACE, JSON.parse(process.env.FACE));
 const { appearance } = createCharacterConfig({ element: 'thunder', weapon: 'bow', gender: 'male' });
 const params = { ...FACE_PRESETS.male, ...appearance.face, ...FACE };
-const { bones, names } = createSkeleton({ shoulder: 0, extra: ETHAN.bones });
+const { bones, names } = createSkeleton({ shoulder: 0, extra: [...ETHAN.bones, ...BOW_BONES] });
 const palette = facePalette(appearance), c = new THREE.Color();
 fs.writeFileSync(process.argv[2], JSON.stringify({
   params,

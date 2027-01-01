@@ -37,6 +37,7 @@ afterEach(() => setArtProvider(null));
 describe.each([
   ['焰心・阿爾', 'alder', { element: 'fire', weapon: 'sword', gender: 'male' }, 1200],
   ['幻風・莉絲', 'lise', { element: 'wind', weapon: 'daggers', gender: 'female' }, 1400],
+  ['雷羽・伊森', 'ethan', { element: 'thunder', weapon: 'bow', gender: 'male' }, 1600],
 ])('正式角色模型：%s', (_, name, pick, weaponLimit) => {
   const spec = ART_SPECS[name];
   const { appearance } = createCharacterConfig(pick);

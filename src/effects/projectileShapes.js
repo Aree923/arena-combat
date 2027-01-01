@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 飛行物與環繞物的外形。以 +z 為前方、長度約為 1，由使用者縮放。 */
 const lathe = (points, segments = 10) => new THREE.LatheGeometry(points.map(([r, z]) => new THREE.Vector2(r, z)), segments).rotateX(Math.PI / 2);
@@ -29,6 +30,19 @@ const ORBS = {
   earth: () => new THREE.DodecahedronGeometry(1, 0),
   physical: () => new THREE.OctahedronGeometry(1.15, 0),
 };
+/** 雷羽・伊森的箭：實際尺寸（公尺），箭尾三枚羽毛，後面拖一道閃電 */
+export function featherArrow() {
+  const wide = (g) => [g, g.clone().rotateZ(Math.PI / 2)]; // 兩片交叉，從哪個角度都看得到
+  const bolt = [[0, 0.5], [0.05, 0.1], [-0.035, 0.12], [0.06, -0.45], [-0.02, -0.4], [0.03, -1.05], [-0.07, -0.55], [0.005, -0.62], [-0.06, -0.1], [0.01, -0.13], [-0.03, 0.3]];
+  const feather = [[0, -0.05], [0.07, -0.2], [0.075, -0.34], [0.02, -0.28], [0, -0.3]];
+  const parts = [
+    lathe([[0, -0.3], [0.013, -0.28], [0.013, 0.34], [0, 0.36]], 6), lathe([[0, 0.28], [0.045, 0.36], [0.03, 0.42], [0, 0.62]], 4), ...wide(lying(bolt, 0.008)),
+    ...[0, 1, 2].map((i) => lying(feather, 0.008).rotateZ((i * Math.PI * 2) / 3 + Math.PI / 2)),
+  ].map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (k !== 'position') flat.deleteAttribute(k); return flat; });
+  const merged = mergeGeometries(parts);
+  merged.computeVertexNormals();
+  return merged;
+}
 /** 環繞物：由角色決定 */
 const ORBITERS = {
   fire_pistol_female: () => new THREE.IcosahedronGeometry(0.17, 1), // 浮游光核：小太陽

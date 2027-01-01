@@ -206,6 +206,7 @@ def face(data):
         if n == 'brow': k.foreach_set('vector', np.tile(linear(0x3b3186), len(h)))
 
 # ── 雷羽弓 ──
+BRACE = .172  # 弦到握把的距離，和 src/animation/bowBones.js 相同
 def bow():
     """原點在握把；弓身沿 Z 展開，-Y 朝前，弦在 +Y .17（和遊戲原本的弓同位置、同大小）"""
     m = Mesh(); R = [(-1, 0), (-.5, .8), (.5, .8), (1, 0), (.5, -.8), (-.5, -.8)]
@@ -218,6 +219,11 @@ def bow():
     m.grid(tube([(0, .178, -.655), (0, .172, 0), (0, .178, .655)], lambda t: (.0028, .0028), (1, 0, 0), CIRCLE(5), 3), wrap=True, ends=(True, True))
     for q in (1, -1): m.grid([[(q*h, -.030+y*k, z*k) for y, z in ((0, .036), (.014, 0), (0, -.036), (-.016, 0))] for k, h in ((1, .012), (.85, .019), (.1, .022))], wrap=True, ends=(False, True))
     m.build('弓_雷光', ['雷光'], '劍', sharp=25); m = Mesh(); zz = np.linspace(-.062, .062, 9); m.grid([ring((0, -.002, z), (0, 1, 0), (1, 0, 0), .0168+(.001 if i % 2 else -.0006), .0150+(.001 if i % 2 else -.0006), n=8) for i, z in enumerate(zz)], wrap=True, ends=(True, True)); m.build('弓_握把', ['皮革'], '劍', sharp=25)
+    # 搭在弦上的雷箭：由弦往 -Y，平常由骨骼縮成看不見，拉弓時才出現
+    m = Mesh(); m.grid(tube([(0, BRACE, 0), (0, -.2, 0), (0, BRACE-.69, 0)], lambda t: (.0042, .0042), (1, 0, 0), CIRCLE(5), 3), wrap=True, ends=(True, True)); m.build('箭_身', ['雷光'], '劍', sharp=25); m = Mesh(); y0 = BRACE-.655
+    m.grid([[(x*k, y0-h, z*k) for x, z in ((.017, 0), (0, .006), (-.017, 0), (0, -.006))] for k, h in ((.25, -.030), (1, .004), (.55, .036), (.04, .078))], wrap=True, ends=(True, True)); m.build('箭_鏃', ['銀'], '劍', sharp=20); m = Mesh()
+    for a in (90, 210, 330): d = V(math.cos(math.radians(a)), 0, math.sin(math.radians(a))); feather(m, [V(0, BRACE-.145, 0)+d*.004, V(0, BRACE-.07, 0)+d*.016, V(0, BRACE-.006, 0)+d*.021], .0165, np.cross(d, V(0, 1, 0)), n=4, thick=.10)
+    m.build('箭_羽', ['羽白'], '劍', sharp=25, tint=True)
 
 def scale_head(k, pivot=(0, 1.412, -.012), fade=1.44):
     """馬尾在髮束以下不縮，才會停在飄動骨的位置"""

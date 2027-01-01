@@ -30,7 +30,7 @@ export class VFXManager {
     this.particles = new ParticlePool(scene);
     this.emitter = new ElementEmitter(this.particles);
     this.marks = new ImpactMarks(scene);
-    this.slashes = views.map((v) => v.model.createSlash?.(scene, v, v.character.config.appearance, (...hit) => this.#onSlam(...hit), ({ position }) => this.#dust(position, 14, 3)) ?? new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
+    this.slashes = views.map((v) => v.model.createSlash?.(scene, v, v.character.config.appearance, (...hit) => this.#onSlam(...hit), ({ position }) => this.#dust(position, 14, 3), { particles: this.particles, emitter: this.emitter, mark: (...m) => this.#mark(...m) }) ?? new SlashArc(scene, v.character.config.appearance.glow, v.character.config.element));
     this.skills = new SkillVFX(scene, views, hazards, this.particles, this.emitter, (zone) => events.emit('zoneShown', { zone }));
     this.signature = new SkillSignature(scene, events, views, this.emitter);
     this.ghosts = new Afterimages(scene, views);

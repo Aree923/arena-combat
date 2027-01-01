@@ -14,8 +14,9 @@ import { HIPS_HEIGHT, createSkeleton } from '../models/skeleton.js';
  * handL/bladeL/edgeL/elbowL：雙手各拿一把時，左手也用位置與方向指定（意義與右手相同），這時不看 left 與 grab
  * footL/footR：[x, z, 外張角, 腳跟抬起角, 離地高度]
  * spin：整個姿勢繞身體中心轉的角度
+ * hold/arrow：弓專用，見 bowRig.js
  */
-export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 4, grab: 1, handL: 3, bladeL: 3, edgeL: 3, elbowL: 3, footL: 5, footR: 5, spin: 1 });
+export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look: 2, hand: 3, blade: 3, edge: 3, elbow: 3, left: 4, grab: 1, handL: 3, bladeL: 3, edgeL: 3, elbowL: 3, footL: 5, footR: 5, spin: 1, hold: 1, arrow: 1 });
 const FPS = 60;
 const ANKLE = 0.09;
 export const ARM = 0.45;
@@ -77,6 +78,15 @@ function armed(s, chest, chestAt, { hand: to, elbow, blade, edge, palm }) {
   if (twist.w < 0) twist.set(0, -twist.y, 0, -twist.w);
   const lower = limbs.lower.clone().multiply(new THREE.Quaternion().slerp(twist, 0.5));
   return { upper: limbs.upper, lower, hand, grip: limbs.end, z: new THREE.Vector3(0, 0, 1).applyQuaternion(hand) };
+}
+
+/** 兩肩在這個姿勢裡的位置（還沒算 spin），用來把「手在空間裡的位置」換成相對於肩膀 */
+export function shouldersOf(p) {
+  const hips = turn(p.hips);
+  const spine = hips.clone().multiply(turn(p.spine));
+  const chest = spine.clone().multiply(turn(p.chest));
+  const at = new THREE.Vector3(p.at[0], HIPS_HEIGHT + p.at[1], p.at[2]).add(rest.spine.offset.clone().applyQuaternion(hips)).add(rest.chest.offset.clone().applyQuaternion(spine));
+  return Object.fromEntries(['L', 'R'].map((s) => [s, rest[`arm${s}`].offset.clone().applyQuaternion(chest).add(at)]));
 }
 
 /** @returns {{position:THREE.Vector3, rotation:Record<string, THREE.Quaternion>, grip:THREE.Vector3, blade:THREE.Vector3}} 每根骨骼的局部旋轉，以及握劍的位置與劍的方向 */

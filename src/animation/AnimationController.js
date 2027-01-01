@@ -51,7 +51,7 @@ export class AnimationController {
     }
     this.current = 'idle';
     this.settle = own.size ? new Settle(Object.values(model.bones)) : null;
-    this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone() }));
+    this.#pose = Object.values(model.bones).map((bone) => ({ bone, quaternion: bone.quaternion.clone(), position: bone.position.clone(), scale: bone.scale.clone() }));
   }
 
   /** @returns {{name:string, time?:number, rate?:number, fade:number}} */
@@ -134,16 +134,18 @@ export class AnimationController {
    * 上一幀加上的轉向與修正會留在骨骼上，並一幀一幀疊加，頭與上半身就會越來越歪。
    */
   #restorePose() {
-    for (const { bone, quaternion, position } of this.#pose) {
+    for (const { bone, quaternion, position, scale } of this.#pose) {
       bone.quaternion.copy(quaternion);
       bone.position.copy(position);
+      bone.scale.copy(scale);
     }
   }
 
   #savePose() {
-    for (const { bone, quaternion, position } of this.#pose) {
+    for (const { bone, quaternion, position, scale } of this.#pose) {
       quaternion.copy(bone.quaternion);
       position.copy(bone.position);
+      scale.copy(bone.scale);
     }
   }
 

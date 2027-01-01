@@ -12,7 +12,7 @@ export class Settle {
   #v = new THREE.Vector3();
 
   constructor(bones) {
-    this.#bones = bones.map((bone) => ({ bone, shown: bone.quaternion.clone(), at: bone.position.clone(), turn: new THREE.Quaternion(), shift: new THREE.Vector3() }));
+    this.#bones = bones.map((bone) => ({ bone, shown: bone.quaternion.clone(), at: bone.position.clone(), size: bone.scale.x, turn: new THREE.Quaternion(), shift: new THREE.Vector3(), grow: 0 }));
   }
 
   /** 在動畫寫入骨骼之後呼叫。@param {number} restart 大於 0 表示剛換動作，值為收掉差距的秒數 */
@@ -22,6 +22,7 @@ export class Settle {
         b.turn.copy(b.shown).multiply(this.#q.copy(b.bone.quaternion).invert());
         if (b.turn.w < 0) b.turn.set(-b.turn.x, -b.turn.y, -b.turn.z, -b.turn.w);
         b.shift.subVectors(b.at, b.bone.position);
+        b.grow = b.size - b.bone.scale.x; // 只有搭在弦上的箭會縮放
       }
       this.#left = this.#total = restart;
     }
@@ -32,9 +33,11 @@ export class Settle {
       if (keep > 0) {
         b.bone.quaternion.premultiply(this.#q.identity().slerp(b.turn, keep));
         b.bone.position.add(this.#v.copy(b.shift).multiplyScalar(keep));
+        if (b.grow) b.bone.scale.addScalar(b.grow * keep);
       }
       b.shown.copy(b.bone.quaternion);
       b.at.copy(b.bone.position);
+      b.size = b.bone.scale.x;
     }
   }
 }
