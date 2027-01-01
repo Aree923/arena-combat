@@ -68,8 +68,27 @@ const float = (pull) => draw({
   cant: 0.55, pull, reach: 0.49, at: [0, 0.07, -0.1], hips: [-0.16, -0.62, 0], spine: [0.06, -0.16, 0], chest: [0.05, -0.2, 0], high: 1.42, tip: -0.12,
   footL: foot(0.09, 0.34, -0.1, -0.15, 0.3), footR: foot(-0.1, 0.02, -0.5, 0.7, 0.2),
 });
-/** 大招 追獵雷雲：弓朝天拉滿，把雷箭射進雲裡 */
-const SKY = { tip: 1.2, pull: 0.3, cant: 0.05, at: [0, -0.03, -0.05], hips: [-0.16, -0.66, 0], spine: [-0.16, -0.16, 0], chest: [-0.16, -0.2, 0], reach: 0.43, high: 1.41, line: -0.1, look: [-0.72, 0], footL: foot(0.07, 0.24, -0.3), footR: foot(-0.1, -0.22, -1.1) };
+/**
+ * 大招 追獵雷雲：踏一步轉一整圈 → 雷翼張開、輕輕浮起 → 在空中朝天拉滿，把雷箭射進雲裡 → 順著後座力飄落，右手往下一揮，喚雷落下
+ */
+const ROUND = Math.PI * 2;
+const WIND = bowPose(GUARD, { ...CARRY, ...FREE, at: [0, -0.14, 0], hips: [0.16, -1.0, 0], spine: [0.08, -0.2, 0], chest: [0.04, -0.24, 0], look: [0.04, 0.5], grip: [-0.1, 0.96, 0.34], aim: [-0.5, -0.5, 0.7], up: [-0.6, 0.6, 0.4], hand: [-0.28, -0.3, -0.06], blade: [-0.4, 0, 0.9], elbow: [-0.6, 0, -0.9], footL: foot(0.1, 0.2, -0.3), footR: foot(-0.12, -0.2, -1.0, 0.3) });
+const TWIRL = bowPose(GUARD, { ...CARRY, ...FREE, at: [0, 0.05, 0], hips: [0, -0.3, 0], spine: [-0.03, 0, 0], chest: [-0.05, 0.05, 0], look: [-0.05, 0.1], grip: [0.5, 1.2, 0.16], aim: [0.75, -0.35, 0.5], up: [-0.2, 0.9, 0.35], hand: [-0.42, -0.1, 0.02], blade: [-0.8, 0.3, 0.4], elbow: [-0.3, -0.8, -0.5], spin: [ROUND * 0.52], footL: foot(0.07, 0.08, 0, 0.5, 0.1), footR: foot(-0.07, -0.1, -0.3, 1.1, 0.2) });
+const SKY = { tip: 1.2, pull: 0.3, cant: 0.05, at: [0, -0.03, -0.05], hips: [-0.16, -0.66, 0], spine: [-0.16, -0.16, 0], chest: [-0.16, -0.2, 0], reach: 0.43, high: 1.41, line: -0.1, look: [-0.72, 0] };
+const HIGH = 0.34; // 浮起多高
+const AIR = { footL: foot(0.08, 0.1, -0.2, 0.75, HIGH + 0.06), footR: foot(-0.11, -0.3, -0.6, 1.35, HIGH + 0.2), spin: [ROUND] };
+const SOAR = draw({ ...SKY, ...AIR, at: [0, HIGH, -0.05], high: 1.41 + HIGH });
+const LIFT = draw({ ...SKY, ...AIR, tip: 0.5, pull: 0.06, at: [0, HIGH * 0.7, -0.03], high: 1.3 + HIGH * 0.7, hips: [-0.04, -0.5, 0], spine: [-0.04, -0.12, 0], chest: [-0.06, -0.14, 0], look: [-0.3, 0], footL: foot(0.08, 0.14, -0.2, 0.6, HIGH * 0.75), footR: foot(-0.1, -0.24, -0.5, 1.2, HIGH) });
+/** 落地：前腳先點地，右手由頭上往前一揮 */
+const CALL = bowPose(GUARD, { ...FREE, at: [0, 0.02, -0.06], hips: [0, -0.3, 0], spine: [-0.06, -0.02, 0], chest: [-0.08, 0.06, 0], look: [-0.1, 0], grip: [0.36, 1.12, 0.12], aim: [0.6, -0.6, 0.5], up: [-0.3, 0.6, 0.72], hand: [-0.2, 0.44, 0.12], blade: [-0.1, 0.9, 0.3], elbow: [-0.9, 0.2, -0.2], spin: [ROUND], footL: foot(0.1, 0.24, 0, 0.35, 0.05), footR: foot(-0.1, -0.2, -0.6, 1.0, 0.14) });
+const COMMAND = bowPose(GUARD, { ...FREE, at: [0, -0.12, 0.03], hips: [0.14, -0.1, 0], spine: [0.06, 0.08, 0], chest: [0.04, 0.16, 0], look: [-0.06, -0.05], grip: [0.4, 1.0, -0.06], aim: [0.6, -0.7, -0.2], up: [0.1, -0.1, 0.98], hand: [-0.04, -0.06, 0.48], blade: [0, -0.1, 1], elbow: [-0.9, -0.4, 0], spin: [ROUND], footL: foot(0.12, 0.32, 0.05), footR: foot(-0.13, -0.28, -0.7, 0.6) });
+function stormKeys(def) {
+  const { windup: w, active: v, recovery: r } = def;
+  const end = w + v + r;
+  const shot = shotKeys(def, { full: SOAR, nock: LIFT, after: { hand: [-0.26, 0.02, -0.26], elbow: [-0.7, 0, -0.7] } });
+  const turned = (p) => pose(p, { spin: [ROUND] });
+  return [[0, GUARD], [w * 0.16, WIND], [w * 0.36, TWIRL], [w * 0.54, LIFT], ...shot.filter(([t]) => t > w * 0.7 && t < w + v), [w + v + r * 0.12, CALL], [w + v + r * 0.36, COMMAND], [w + v + r * 0.58, COMMAND], ...shot.slice(-3).map(([t, p]) => [t, turned(p)])].filter(([t], i, all) => i === 0 || t > all[i - 1][0]);
+}
 /** Q 傳雷箭：踏出一步，弓放平，把弦上的雷壓到最滿 */
 const CHAIN = draw({ cant: -0.45, pull: 0.34, at: [0, -0.06, 0.05], hips: [0.06, -0.74, 0.02], footL: foot(0.07, 0.34, -0.2), footR: foot(-0.1, -0.26, -1, 0.35), high: 1.36 });
 
@@ -80,7 +99,7 @@ const SKILLS = {
     const end = def.windup + def.active + def.recovery;
     return [...keys.filter(([t]) => t <= def.windup + def.active), [end - 0.14, HOP_STOP], [end, GUARD]];
   },
-  ethan_storm: (def) => shotKeys(def, { full: draw(SKY), nock: draw({ ...SKY, tip: 0.5, pull: 0.06, high: 1.3, hips: [-0.04, -0.6, 0], spine: [-0.04, -0.12, 0], chest: [-0.04, -0.16, 0], look: [-0.3, 0] }), after: { hand: [-0.26, 0.02, -0.26], elbow: [-0.7, 0, -0.7] } }),
+  ethan_storm: stormKeys,
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */
 export const ethanSkills = (def) => SKILLS[def.id]?.(def);

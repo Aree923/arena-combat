@@ -118,7 +118,7 @@ export class BladeSlash {
       this.uniforms.head.value = Math.min(1, progress) * 1.02;
       if (progress >= 1) this.after += dt;
       const slam = beat ?? attack;
-      if ((beat || def.swing === SWING.OVERHEAD || def.kind === 'area') && since >= (beat?.span ?? def.active * 0.8) && (this.#slammed !== slam || this.#slamOwner !== attack)) {
+      if (!beat?.lift && (beat || def.swing === SWING.OVERHEAD || def.kind === 'area') && since >= (beat?.span ?? def.active * 0.8) && (this.#slammed !== slam || this.#slamOwner !== attack)) {
         this.#slammed = slam;
         this.#slamOwner = attack;
         this.onSlam(view, attack, beat && { ...beat, round });
