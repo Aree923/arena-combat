@@ -12,7 +12,7 @@ from rig import up, torso, arm_share, HIP, WRIST, MID, SLEEVE, W
 from bl import V, smooth, to_bl
 chain, pieces, cast = AR.chain, AR.pieces, AR.cast
 
-CHEST = ('護頸', '護頸銀邊', '高領', '頸環', '頸環晶', '晶石座', '深海晶石'); HIPS = ('腰帶', '腰帶銀邊', '腰晶座', '腰晶'); WHOLE = ()
+CHEST = ('護頸', '護頸銀邊', '高領', '頸環', '頸環晶', '晶石座', '深海晶石'); HIPS = ('腰帶', '腰帶銀邊', '腰晶座', '腰晶'); WHOLE = ('觸手裙片', '觸手光脈')
 PAULDRON, SHARE = .62, .46  # 肩甲跟著上臂的程度；衣甲在肩口跟著上臂的程度
 SKIRT, TENT = .72, .80      # 傘裙、觸手裙片的前面跟著大腿的程度
 def weights(name, P, side):
@@ -34,8 +34,8 @@ def weights(name, P, side):
     if name in ('護臂', '護臂銀邊', '護臂晶'): return w.lr('fore', 1, x)
     if name == '手': h = 1-up(y, .874, WRIST); return w.lr('hand', h, x).lr('fore', 1-h, x)
     if name.startswith('傘裙') or name in ('觸手裙片', '觸手光脈'):  # 前面跟著大腿、後面跟著後襬骨；腰部不動
-        tent = name.startswith('觸手'); a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(40, 135, a); hang = 1-smooth(.80 if tent else .83, .905 if tent else .960, y); T = hang*front*(TENT if tent else SKIRT); tail = hang*(1-front); L = smooth(-.10, .10, x); t2, t3 = (1-up(y, .78, .07), 1-up(y, .60, .07)) if tent else (0*y, 0*y); w.add('hips', 1-T-tail).add('thighL', T*L).add('thighR', T*(1-L))
-        for q, m in (('L', L), ('R', 1-L)): w.add('tail'+q, tail*(1-t2)*m).add('tail2'+q, tail*t2*(1-t3)*m).add('tail3'+q, tail*t2*t3*m)
+        tent = name.startswith('觸手'); cx, cz = (_c[:, 0], _c[:, 2]) if tent else (x, z); a = np.degrees(np.arctan2(np.abs(cx), cz)); front = 1-smooth(40, 135, a); hang = 1-smooth(.80 if tent else .83, .905 if tent else .960, y); T = hang*front*(TENT if tent else SKIRT); tail = hang*(1-front); L = smooth(-.10, .10, cx); t2, t3 = (1-up(y, .78, .07), 1-up(y, .60, .07)) if tent else (0*y, 0*y); w.add('hips', 1-T-tail).add('thighL', T*L).add('thighR', T*(1-L))
+        for q, m in (('L', L), ('R', 1-L)): w.add('tail'+q, tail*(1-t2)*m).add('tail'+q+'2', tail*t2*(1-t3)*m).add('tail'+q+'3', tail*t2*t3*m)
         return w
     if name in ('大腿', '過膝襪', '襪口', '短褲_骨盆'):
         h, k = up(y, *HIP), up(y, .48, .072); mid = smooth(-MID, MID, x) if name == '短褲_骨盆' else (side >= 0)*1.
@@ -50,8 +50,9 @@ def sides(me, P):
     if me.name in WHOLE: ROOT[me.name] = pieces(me)
     return _sides(me, P)
 def whole(name, P, side):
-    """每條短觸手整條用同一組權重"""
-    if name in WHOLE: r = ROOT[name]; c = np.maximum(np.bincount(r), 1); P = np.stack([np.bincount(r, P[:, i], len(c))/c for i in range(3)], 1)[r]
+    """每條觸手整條跟著同一邊，才不會被左右兩組骨頭拉開"""
+    global _c
+    if name in WHOLE: r = ROOT[name]; c = np.maximum(np.bincount(r), 1); _c = np.stack([np.bincount(r, P[:, i], len(c))/c for i in range(3)], 1)[r]
     return weights(name, P, side)
 R.sides, R.weights = sides, whole
 
