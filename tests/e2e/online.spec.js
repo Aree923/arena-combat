@@ -67,7 +67,9 @@ async function fight(a, b, wanted) {
   const picks = ART ? ['fire_sword_male', 'fire_sword_male'] : wanted;
   for (const [page, pick] of [[a, picks[0]], [b, picks[1]]]) {
     await page.locator('#character').selectOption(pick);
-    await press(page, '準備');
+    // 後準備的人一按下就開始載入戰場，慢的測試機會卡住畫面十秒以上，點擊要等它忙完才回報
+    const ready = page.getByRole('button', { name: '準備', exact: true });
+    await (page.phone ? ready.tap({ timeout: 60_000 }) : ready.click({ timeout: 60_000 }));
   }
   await Promise.all([flow(a, 'BATTLE'), flow(b, 'BATTLE')]);
   await Promise.all([a, b].map((p) => expect.poll(async () => (await view(p)).tick).toBeGreaterThan(30)));
