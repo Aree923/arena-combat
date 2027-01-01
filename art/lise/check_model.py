@@ -4,7 +4,7 @@ from scipy.spatial import cKDTree
 bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); D = json.load(open(sys.argv[2])); dg = bpy.context.evaluated_depsgraph_get(); ok = lambda b: 'PASS' if b else 'FAIL'
 B = bpy.data.objects['莉絲骨架'].data.bones; g = lambda v: np.array([v[0], v[2], -v[1]]); err = max(np.linalg.norm(g(B[b['name']].head_local)-b['at']) for b in D['bones'])*1000; par = all((B[b['name']].parent.name if B[b['name']].parent else None) == b['parent'] for b in D['bones'])
 print(ok(len(B) == 35 and par and err < .01), f'骨架：{len(B)} 根（上限 40），父骨骼相符 {par}，位置最大誤差 {err:.5f} mm')
-FREE = {'上衣', '上衣_下緣', '斜襟', '斜襟銀線', '紗巾', '腰繩', '腰結', '腰封綁帶', '大腿束帶', '大腿風晶', '披帶L', '披帶R'}; SKIP = {'頭髮', '裙', '匕首'}; total = knife = 0; bad = []; A = []; worst = 0
+FREE = {'上衣', '上衣_下緣', '紗巾', '腰繩', '腰結', '腰封綁帶', '披帶L', '披帶R'}; SKIP = {'頭髮', '裙', '匕首'}; total = knife = 0; bad = []; A = []; worst = 0
 for o in bpy.data.objects:
     if o.type != 'MESH': continue
     c = o.users_collection[0].name; e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); n = len(m.loop_triangles); P = np.array([v.co[:] for v in m.vertices]); z = sum(t.area < 1e-12 for t in m.loop_triangles)
