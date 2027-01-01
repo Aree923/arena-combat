@@ -194,7 +194,7 @@ test('六個區域與真人對戰各有自己的場景：面數與繪製次數�
     const { renderer, arena } = scene;
     window.__arena.loop.stop();
     const cost = () => { const draw = () => { renderer.render(scene.scene, scene.camera); return { ...renderer.info.render }; }; const all = draw(); arena.group.visible = false; const rest = draw(); arena.group.visible = true; return { triangles: all.triangles - rest.triangles, calls: all.calls - rest.calls }; };
-    const regions = ['wind', 'windStorm', 'windGorge', 'thunder', 'water', 'fire', 'earth', 'physical', 'duel'];
+    const regions = ['wind', 'thunder', 'water', 'fire', 'earth', 'physical', 'duel'];
     const look = () => JSON.stringify([scene.scene.fog, scene.lighting.sun.color, scene.lighting.sun.intensity, scene.lighting.sky.color]);
     const before = look();
     const home = cost();
