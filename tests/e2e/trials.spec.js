@@ -187,14 +187,14 @@ test('打輸：不解鎖，可以重新挑戰；暫停、返回試煉正常', as
   expect(await temple(page)).toBe(true); // 離開後換回神殿
 });
 
-test('六個區域各有自己的場景：面數與繪製次數都不超過神殿，反覆切換不會累積顯示卡資源', async ({ browser }) => {
+test('六個區域與真人對戰各有自己的場景：面數與繪製次數都不超過神殿，反覆切換不會累積顯示卡資源', async ({ browser }) => {
   const page = await open(browser);
   const result = await page.evaluate(() => {
     const { scene } = window.__arena;
     const { renderer, arena } = scene;
     window.__arena.loop.stop();
     const cost = () => { const draw = () => { renderer.render(scene.scene, scene.camera); return { ...renderer.info.render }; }; const all = draw(); arena.group.visible = false; const rest = draw(); arena.group.visible = true; return { triangles: all.triangles - rest.triangles, calls: all.calls - rest.calls }; };
-    const regions = ['wind', 'thunder', 'water', 'fire', 'earth', 'physical'];
+    const regions = ['wind', 'thunder', 'water', 'fire', 'earth', 'physical', 'duel'];
     const look = () => JSON.stringify([scene.scene.fog, scene.lighting.sun.color, scene.lighting.sun.intensity, scene.lighting.sky.color]);
     const before = look();
     const home = cost();

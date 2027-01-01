@@ -398,7 +398,7 @@ export class Game {
   startOnline(fighters, names, prepare) {
     if (!this.state.change(G.LOADING)) return;
     this.input.requestLock();
-    this.#createSession(fighters);
+    this.#createSession(fighters, 'duel');
     prepare(this.session);
     this.#enterBattle(names);
   }
