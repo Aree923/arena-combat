@@ -21,7 +21,7 @@ const SKY = skyCode({
   back: `if(h>.03){ vec2 q=d.xz/(h+.22); float s=noise(vec2(q.x*.7+q.y*.5+time*.03,(q.y-q.x*.7)*3.4+noise(q*1.3)*1.6)); float t=noise(vec2(q.x*1.6+time*.05,(q.y-q.x*.7)*8.)); col=mix(col,vec3(.97,1.,.95),smoothstep(.56,.74,s*.72+t*.34)*smoothstep(.03,.14,h)*.85); }`,
 });
 
-const floorMap = () => floorTexture('#8f9a80', ({ ctx, rng, edge, disc, ring, line, inlay, slab, crack }) => {
+export const vortexFloor = (grassy = true) => floorTexture('#8f9a80', ({ ctx, rng, edge, disc, ring, line, inlay, slab, crack }) => {
   const stone = ['#c9ccc2', '#bcc0b6', '#d4d6cc', '#b0b5ab'];
   // 渦旋石板：每一圈都朝同一方向旋出去
   const twist = (r) => r * 0.17;
@@ -41,7 +41,7 @@ const floorMap = () => floorTexture('#8f9a80', ({ ctx, rng, edge, disc, ring, li
     r = r1;
   }
   // 石縫長出的草，越外面越多
-  for (let i = 0; i < 620; i++) { const a = rng() * TAU; const r = 3.6 + Math.sqrt(rng()) * (FLOOR_RADIUS - 3.4); if (rng() > (r / FLOOR_RADIUS) ** 2.2) continue; const [x, y] = [Math.cos(a) * r, Math.sin(a) * r]; for (let k = 0; k < 5; k++) line([[x, y], [x + (rng() - 0.2) * 0.3, y + (rng() - 0.5) * 0.3]], 0.05, ['#7f9f52', '#96b560', '#6b8c4b'][k % 3]); }
+  if (grassy) for (let i = 0; i < 620; i++) { const a = rng() * TAU; const r = 3.6 + Math.sqrt(rng()) * (FLOOR_RADIUS - 3.4); if (rng() > (r / FLOOR_RADIUS) ** 2.2) continue; const [x, y] = [Math.cos(a) * r, Math.sin(a) * r]; for (let k = 0; k < 5; k++) line([[x, y], [x + (rng() - 0.2) * 0.3, y + (rng() - 0.5) * 0.3]], 0.05, ['#7f9f52', '#96b560', '#6b8c4b'][k % 3]); }
   // 三道風紋由中央旋出
   for (let k = 0; k < 3; k++) for (const [w, color] of [[0.5, '#7d8070'], [0.38, '#a09c80'], [0.07, '#e9e4c8']]) line(Array.from({ length: 46 }, (_, i) => { const t = i / 45; const r = 2.4 + t * 8.6; const a = (k / 3) * TAU + t * 2.5; return [Math.cos(a) * r, Math.sin(a) * r]; }), w * 0.8, color);
   ring(edge, 0.62, '#2f6f68'); ring(edge, 0.5, '#479487'); inlay(edge - 0.28, 0.07, ['#eee6bd', '#8f8a5a']); inlay(edge + 0.28, 0.07, ['#eee6bd', '#8f8a5a']);
@@ -171,7 +171,7 @@ export function buildWind(manager, glow) {
         col=mix(col,vec3(.92,.84,.42),smoothstep(.66,.70,noise(vPos.xz*.09+7.))*.45); col*=mix(.82,1.06,smoothstep(.80,1.,up));`,
     });
     return [
-      regionFloor(arena, floorMap(), { key: 'floor-wind', sheen: 'vec3(1.0, 0.95, 0.70)', haze: 'vec3(0.74, 0.86, 0.72)' }),
+      regionFloor(arena, vortexFloor(), { key: 'floor-wind', sheen: 'vec3(1.0, 0.95, 0.70)', haze: 'vec3(0.74, 0.86, 0.72)' }),
       ground, ...inkedMeshes(kit, { ink: 0x3b4636 }), ...inkedMeshes(far, { outline: false, surface: { low: 0, high: 9, depth: 0.15 } }),
       sailMesh(sails, time), grass(time, rng), ribbons(strips, time, { lag: 1.3, droop: 0.5 }), leaves.build(time, manager.scene.fog), skyDome(SKY, uniforms),
       motes({ count: 190, time, size: '60.', max: 20, move: 'p=vec3(mod(position.x*48.+time*(3.2+position.z*2.6),48.)-24.,.4+position.y*6.5+sin(time*1.3+position.x*40.)*.5,(position.z-.5)*46.);', look: 'float a=time*3.*(vSeed.x+.4)+vSeed.y*30.; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q; q.y*=2.4+sin(a*.7); c=vec4(mix(vec3(.62,.82,.30),vec3(1.,1.,.90),step(.5,vSeed.y)),smoothstep(.42,.34,length(q))*.9);' }),
