@@ -14,7 +14,8 @@ if (await p.evaluate(() => window.__arena.session.local.config.id) !== Object.va
 // [名稱, 與對手的距離, 幀數, 自己的操作, 對手的操作, 選項]。前 20 幀是站穩的時間，不錄
 const tap = (k, more = {}) => (f) => (f < 2 ? { [k]: true, ...more } : {});
 const LIST = [
-  ['idle', 4, 145, () => ({})], ['walk', 6, 90, () => ({ moveX: -0.35 })], ['run', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 })],
+  ['idle', 4, 145, () => ({})], ['walk', 6, 90, () => ({ moveX: -0.35, faceYaw: -Math.PI / 2 }), undefined, { side: true }], ['run', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 }), undefined, { side: true }],
+  ['walk_front', 6, 90, () => ({ moveX: -0.35, faceYaw: -Math.PI / 2 }), undefined, { front: true }], ['run_front', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 }), undefined, { front: true }],
   ['combo', 1.7, 165, (f) => (f < 118 ? { attack: f % 2 === 0 } : {})], ['heavy', 3, 85, (f) => (f < 14 ? { heavy: f < 2, heavyHold: true } : {})], ['dash', 5, 80, (f) => (f < 2 ? { dodge: true, moveZ: 1 } : f < 30 ? { attack: f % 2 === 0 } : {})],
   ['dodge_front', 8, 45, tap('dodge', { moveZ: 1 })], ['dodge_back', 3, 45, tap('dodge', { moveZ: -1 })], ['dodge_left', 4, 45, tap('dodge', { moveX: 1 })], ['dodge_right', 4, 45, tap('dodge', { moveX: -1 })],
   ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')],
@@ -30,7 +31,7 @@ for (const [name, dist, frames, mine, foes = () => ({}), opt = {}] of LIST) {
     player.position.z = -dist / 2; enemy.position.z = dist / 2; for (const c of [player, enemy]) { sim.physics.syncCharacter(c.id, c.position); c.previousPosition = { ...c.position }; } player.yaw = player.previousYaw = 0; enemy.yaw = enemy.previousYaw = Math.PI;
     const base = { moveX: 0, moveZ: 0, attack: false, heavy: false, heavyHold: false, dodge: false, skill1: false, skill2: false, ultimate: false };
     const F = (window.__film = { f: -20, at: null }); sim.controllers.push({ update() { const go = F.f >= 0; Object.assign(player.command, base, { faceYaw: Math.atan2(enemy.position.x - player.position.x, enemy.position.z - player.position.z) }, go ? A[F.f] ?? {} : {}); Object.assign(enemy.command, base, { faceYaw: Math.PI }, go ? B[F.f] ?? {} : {}); } });
-    window.__next = () => { sim.step(1 / 60); g.session.updateViews(1 / 60, 1); const v = g.session.views[0].position, c = g.scene.camera, t = (F.at ??= v.clone()); t.lerp(v, 0.4); c.fov = 34; c.updateProjectionMatrix(); c.position.set(t.x + 4.9, 1.6, t.z + 2.7); c.lookAt(t.x, 0.92, t.z + 0.45);
+    window.__next = () => { sim.step(1 / 60); g.session.updateViews(1 / 60, 1); const v = g.session.views[0].position, c = g.scene.camera, t = (F.at ??= v.clone()); t.lerp(v, 0.4); c.fov = 34; c.updateProjectionMatrix(); opt.front ? (c.position.set(t.x - 5.2, 1.4, t.z + 0.5), c.lookAt(t.x, 0.92, t.z)) : (c.position.set(t.x + (opt.side ? 0 : 4.9), 1.6, t.z + (opt.side ? 5.4 : 2.7)), c.lookAt(t.x, 0.92, t.z + (opt.side ? 0 : 0.45)));
       g.session.vfx.update(1 / 60, c, g.scene.renderer); g.scene.arena.update(1 / 60); g.scene.lighting.follow(player.position); F.f += 1; if (F.f < 0 && F.f % 5) return null; g.scene.renderer.render(g.scene.scene, c); g.scene.look?.finish(); return F.f > 0 ? [g.session.views[0].animation.current, g.scene.renderer.domElement.toDataURL('image/jpeg', 0.92)] : null; };
   }, { me, dist, A: script(mine), B: script(foes), opt });
   const seen = []; let n = 0;
