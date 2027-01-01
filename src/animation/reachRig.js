@@ -75,6 +75,9 @@ function palmOf(forearm, blade, edge) {
 /** 肩關節相對於胸骨的位置 */
 const armRoot = (s, wide) => rest[`arm${s}`].offset.clone().add(new THREE.Vector3((s === 'L' ? 1 : -1) * (wide?.[0] ?? 0), 0, 0));
 
+/** 寬護臂用：手腕扭轉超過 120 度後，分給前臂的部分逐漸收回，到 180 度剛好為 0，正轉與反轉才接得起來，護臂不會突然翻面 */
+const shareOf = (twist) => { const angle = 2 * Math.acos(Math.min(1, twist.w)); const limit = (2 * Math.PI) / 3; return angle <= limit ? 0.5 : Math.max(0, Math.PI - angle) / angle; };
+
 /** 握著武器的手臂：由手腕位置與刀尖方向反算三節骨骼 */
 function armed(s, chest, chestAt, { hand: to, elbow, blade, edge, palm, wide }) {
   const shoulder = armRoot(s, wide).applyQuaternion(chest).add(chestAt);
@@ -84,7 +87,7 @@ function armed(s, chest, chestAt, { hand: to, elbow, blade, edge, palm, wide }) 
   const local = limbs.lower.clone().invert().multiply(hand);
   const twist = new THREE.Quaternion(0, local.y, 0, local.w).normalize();
   if (twist.w < 0) twist.set(0, -twist.y, 0, -twist.w);
-  const lower = limbs.lower.clone().multiply(new THREE.Quaternion().slerp(twist, 0.5));
+  const lower = limbs.lower.clone().multiply(new THREE.Quaternion().slerp(twist, wide ? shareOf(twist) : 0.5));
   return { upper: limbs.upper, lower, hand, grip: limbs.end, z: new THREE.Vector3(0, 0, 1).applyQuaternion(hand) };
 }
 

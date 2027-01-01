@@ -113,7 +113,7 @@ function run(phase, speed, period) {
   const sway = Math.sin((phase - g.duty * 0.5) * TAU + Math.PI / 2);
   return one({
     at: [sway * 0.018, g.drop - up * g.sink, 0], hips: [g.lean, -s * g.twist - 0.12, s * 0.03], spine: [g.lean * 0.4, s * g.twist * 0.8 - 0.06, 0], chest: [g.lean * 0.2, s * g.twist * 1.1 - 0.12, 0], look: [0.02, 0],
-    hand: [-0.17, -0.36 + up * 0.01, -0.12 + s * 0.05], blade: [-0.42, -0.3 + up * 0.02, -0.86], edge: [0, 1, 0.3], elbow: [-0.7, 0.2, -0.7],
+    hand: [-0.17, -0.36 + up * 0.01, -0.12 + s * 0.05], blade: [-0.42, -0.3 + up * 0.02, -0.86], edge: [0, 1, 0.3], elbow: [-1, 0, 0],
     left: [0.15 - s * 0.75, 0.26, 0.25 + Math.max(0, -s) * 0.25, 1.15 - s * 0.2], footL, footR,
   });
 }

@@ -6,7 +6,7 @@ import { READY, fall, one, ready } from './dornPoses.js';
 
 // ── 閃避「踏岩」：不跳，重重踏一大步，落腳時整個人往下沉 ─────────────────
 const FORWARD = one({
-  at: [0, -0.2, 0.08], hips: [0.46, -0.3, 0], spine: [0.16, -0.1, 0], chest: [0.08, -0.1, 0], look: [0, 0], hand: [-0.2, -0.33, -0.1], blade: [-0.55, -0.16, -0.8], elbow: [-0.6, 0.3, -0.7], left: [0.55, 0.3, 0.5, 1.2],
+  at: [0, -0.2, 0.08], hips: [0.46, -0.3, 0], spine: [0.16, -0.1, 0], chest: [0.08, -0.1, 0], look: [0, 0], hand: [-0.2, -0.33, -0.1], blade: [-0.55, -0.16, -0.8], elbow: [-1, 0.1, 0], left: [0.55, 0.3, 0.5, 1.2],
   footL: foot(0.18, 0.46, 0, -0.15, 0.05), footR: foot(-0.18, -0.44, -0.2, 1.0, 0.04),
 });
 const FORWARD_STOP = one({
@@ -41,7 +41,7 @@ const step = (d, go, stop) => [[0, go], [d * 0.22, go], [d * 0.46, stop], [d * 0
 
 // ── 受擊：很難撼動，輕的只晃一下；重的才會退 ─────────────────
 const JOLT = ready({ at: [0, -0.095, -0.02], spine: [0.0, -0.06, 0.02], chest: [-0.03, -0.06, 0.02], look: [-0.05, 0.1], mid: [-0.04, -0.22, 0.32] });
-const RECOIL = ready({ at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.03, -0.24, 0.34], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
+const RECOIL = ready({ left: [0.8, 0.35, 1.2, 1.1], at: [0, -0.12, -0.07], hips: [-0.06, -0.2, 0], spine: [-0.12, 0.06, 0.04], chest: [-0.14, 0.12, 0.05], look: [-0.2, 0.25], mid: [0.03, -0.24, 0.34], blade: [-0.5, -0.3, 0.8], footL: foot(0.2, 0.18, 0.1), footR: foot(-0.23, -0.34, -0.75, 0.2) });
 const REEL = one({
   at: [0.02, -0.18, -0.12], hips: [0.0, 0.3, 0.06], spine: [0.08, 0.2, 0.07], chest: [0.14, 0.24, 0.07], look: [0.12, 0.75], hand: [-0.34, -0.24, 0.12], blade: [-0.82, -0.22, 0.52], elbow: [-0.3, -1, -0.3], left: [0.5, 0.75, 0.0, 0.95],
   footL: foot(0.24, 0.16, 0.45, 0.1), footR: foot(-0.3, -0.28, -0.6, 0.2),
@@ -78,7 +78,7 @@ export function dornReactions({ duration }) {
     dodge: step(duration, FORWARD, FORWARD_STOP), dodge_back: step(duration, BACK, BACK_STOP), dodge_left: step(duration, LEFT, LEFT_STOP), dodge_right: step(duration, RIGHT, RIGHT_STOP),
     hit_flinch: [[0, READY], [0.045, JOLT], [flinch.duration, READY]],
     hit_light: [[0, JOLT], [0.06, RECOIL], [0.18, RECOIL], [light.duration, READY]],
-    hit_heavy: [[0, RECOIL], [0.18, REEL], [0.27, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
+    hit_heavy: [[0, RECOIL], [0.14, REEL], [0.26, REEL], [0.4, REEL_LOW], [heavy.duration, READY]],
     hit_knockback: [[0, RECOIL], [0.08, LAUNCHED], [0.27, LAUNCHED], [0.42, SKID], [0.6, SKID], [knockback.duration, READY]],
     stunned: [[0, RECOIL], [0.22, DAZED], [0.5, DAZED_SWAY], [0.8, DAZED], [daze - 0.22, DAZED], [daze, READY]], // 0.22～0.8 會被重複播放
     defeated: [[0, RECOIL], [0.45, KNEEL], [0.8, KNEEL], [1.25, FALLEN]],
@@ -93,25 +93,25 @@ const STOMP = one({ ...TRAIL, at: [0.02, -0.32, 0.08], hips: [0.44, 0.16, 0], sp
 const RAISE = one({ ...TRAIL, at: [0, -0.15, 0], hips: [0.02, 0.18, 0], spine: [-0.06, 0.06, 0], chest: [-0.1, 0.12, 0], look: [-0.08, 0], left: [1.75, 0.2, 0.15, 0.45], footL: foot(0.24, 0.4, 0.1), footR: foot(-0.25, -0.3, -0.6, 0.15) });
 
 /** E 負岳突進：把左肩的山轉到正前方，頂著往前撞；劍拖在身後 */
-const SHOULDER = { hand: [-0.16, -0.36, -0.14], blade: [-0.42, -0.14, -0.9], elbow: [-0.7, 0.2, -0.6], left: [0.35, 0.05, 0.9, 1.75] };
+const SHOULDER = { hand: [-0.16, -0.36, -0.14], blade: [-0.42, -0.14, -0.9], elbow: [-1, 0, 0.1], left: [0.35, 0.05, 0.9, 1.75] };
 const LOAD = one({ ...SHOULDER, at: [0, -0.27, -0.12], hips: [0.16, -0.62, -0.06], spine: [0.1, -0.16, -0.05], chest: [0.06, -0.2, -0.05], look: [0.04, 0], footL: foot(0.2, 0.22, -0.1), footR: foot(-0.22, -0.32, -1.0) });
 const RAM = one({ ...SHOULDER, at: [0, -0.24, 0.14], hips: [0.34, -0.66, -0.26], spine: [0.1, -0.16, -0.12], chest: [0.06, -0.2, -0.1], look: [0.02, 0], footL: foot(0.18, 0.44, -0.1), footR: foot(-0.2, -0.5, -0.7, 0.9, 0.02) });
 const RAM2 = pose(RAM, { at: [0, -0.2, 0.14], footL: foot(0.18, -0.3, 0, 0.8, 0.02), footR: foot(-0.19, 0.36, -0.3, 0, 0.05) });
-const BRACE = one({ ...SHOULDER, at: [0, -0.32, 0.02], hips: [0.26, -0.5, -0.06], spine: [0.12, -0.12, -0.03], chest: [0.08, -0.14, 0], look: [0.02, 0], hand: [-0.28, -0.32, 0.0], blade: [-0.9, -0.2, -0.1], left: [0.55, 0.3, 0.5, 1.1], footL: foot(0.22, 0.44, 0.05), footR: foot(-0.25, -0.36, -0.7, 0.4) });
+const BRACE = one({ ...SHOULDER, at: [0, -0.32, 0.02], hips: [0.26, -0.5, -0.06], spine: [0.12, -0.12, -0.03], chest: [0.08, -0.14, 0], look: [0.02, 0], hand: [-0.25, -0.33, -0.06], blade: [-0.78, -0.2, -0.55], elbow: [-1, 0, -0.1], left: [0.55, 0.4, 0.5, 1.1], footL: foot(0.22, 0.44, 0.05), footR: foot(-0.25, -0.36, -0.7, 0.4) });
 
 /** 大招 擎天群岳：把巨劍高高提起，直插進地裡；四根岩柱每拔起一根就再往下壓，最後拔劍引發山崩 */
 const plunge = (high, change) => fall(-86 * RAD, { side: 0.02, lead: [0, 0, 1], elbow: [-0.9, 0.1, 0.2], mid: [0, high, 0.3], ...change });
-const HEFT = plunge(0.24, { at: [0, -0.02, -0.02], hips: [-0.1, 0, 0], spine: [-0.12, 0, 0], chest: [-0.14, 0, 0], look: [-0.1, 0], footL: foot(0.22, 0.14, 0.15, 0.25), footR: foot(-0.22, -0.16, -0.3, 0.25) });
-const DRIVEN = plunge(-0.2, { at: [0, -0.34, 0.02], hips: [0.34, 0, 0], spine: [0.14, 0, 0], chest: [0.1, 0, 0], look: [0.1, 0], mid: [0, -0.2, 0.34], footL: foot(0.26, 0.3, 0.2), footR: foot(-0.26, -0.3, -0.45, 0.4) });
+const HEFT = plunge(0.22, { mid: [0, 0.22, 0.26], at: [0, -0.02, -0.02], hips: [-0.1, 0, 0], spine: [-0.12, 0, 0], chest: [-0.14, 0, 0], look: [-0.1, 0], footL: foot(0.22, 0.14, 0.15, 0.25), footR: foot(-0.22, -0.16, -0.3, 0.25) });
+const DRIVEN = plunge(-0.2, { at: [0, -0.34, 0.02], hips: [0.34, 0, 0], spine: [0.14, 0, 0], chest: [0.1, 0, 0], look: [0.1, 0], mid: [0, -0.2, 0.3], footL: foot(0.26, 0.3, 0.2), footR: foot(-0.26, -0.3, -0.45, 0.4) });
 const press = (k) => pose(DRIVEN, { at: [0, -0.34 - k * 0.05, 0.02], hips: [0.34 + k * 0.09, 0, 0], look: [0.1 - k * 0.1, 0] });
 
 const SKILLS = {
   dorn_pillars: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LIFT], [w, STOMP], [w + v, STOMP], [w + v + r * 0.35, RAISE], [w + v + r * 0.6, RAISE], [w + v + r, READY]],
-  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.1, BRACE], [w + v + r * 0.5, BRACE], [w + v + r, READY]],
+  dorn_charge: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.6, LOAD], [w * 0.88, LOAD], [w + 0.05, RAM], [w + v * 0.5, RAM2], [w + v * 0.95, RAM], [w + v + 0.15, BRACE], [w + v + r * 0.5, BRACE], [w + v + r, READY]],
   dorn_colossus: ({ windup: w, active: v, recovery: r, waves }) => {
     const { count = 4, interval = v / 4 } = waves ?? {};
     const pulses = Array.from({ length: count - 1 }, (_, i) => w + (i + 1) * interval).filter((t) => t < w + v - 0.03);
-    return [[0, READY], [w * 0.5, HEFT], [w * 0.84, HEFT], [w, DRIVEN], ...pulses.flatMap((t) => [[t - 0.07, press(-0.5)], [t + 0.02, press(1)]]), [w + v, press(0.4)], [w + v + r * 0.25, press(0)], [w + v + r, READY]];
+    return [[0, READY], [w * 0.5, HEFT], [w * 0.76, HEFT], [w, DRIVEN], ...pulses.flatMap((t) => [[t - 0.07, press(-0.5)], [t + 0.02, press(1)]]), [w + v, press(0.4)], [w + v + r * 0.25, press(0)], [w + v + r, READY]];
   },
 };
 /** @returns {[number, object][] | undefined} 沒有專屬動作的技能回傳 undefined */
