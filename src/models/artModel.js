@@ -91,6 +91,16 @@ export function prepareArt(gltf, spec = ALDER_ART) {
   const shells = Object.fromEntries(inkable.map((name) => [name, shellOf(geometry[name], name === 'face' && spec.ink.hair ? (i) => !isHair(i) : undefined)]));
   if (spec.ink.hair) shells.hair = shellOf(geometry.face, isHair);
   if (spec.brow) geometry.brow = part(geometry.face, (i) => Math.round(geometry.face.getAttribute('_part').getX(i)) === BROW);
+  if (spec.thrown) { // 飛出去的那把：從身體網格取出武器，改以握柄處為原點
+    const bone = names.indexOf(spec.thrown);
+    const { skinIndex } = geometry.body.attributes;
+    const weapon = part(geometry.body, (i) => skinIndex.getX(i) === bone);
+    const { skeleton, bones } = createSkeleton({ extra: spec.bones });
+    const grip = bones[spec.thrown].getWorldPosition(new THREE.Vector3());
+    skeleton.dispose();
+    weapon.setAttribute('position', weapon.getAttribute('position').clone());
+    geometry.thrown = weapon.translate(-grip.x, -grip.y, -grip.z);
+  }
   geometry.ghost = part(geometry.shadow, () => true); // 分身用：面數少，而且不受陰影網格的顯示範圍影響
   const textures = { body: mesh.body.material.map, mask: mesh.body.material.metalnessMap, head: mesh.face.material.map };
   for (const t of Object.values(textures)) t.anisotropy = 4;
@@ -210,6 +220,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     bones.handR.add(sword);
     weapons.right = sword;
   }
+  if (spec.thrown) weapons.right = new THREE.Mesh(geometry.thrown, body); // 只給飛行的特效複製，不加進場景
   group.scale.setScalar(spec.scale);
   return {
     group, bones, weapons, flow: spec.flow, sway,
@@ -217,8 +228,9 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     ghost: geometry.ghost,
     slashTint: spec.slashTint,
     slashSlim: spec.slashSlim,
-    hemTip: spec.hemTip,
-    hemSpread: spec.hemSpread,
+    hemTip: spec.hemTip, hemPad: spec.hemPad, hemSpread: spec.hemSpread,
+    /** 武器離手時收起手上那一把 */
+    stowWeapon: spec.thrown && ((away) => bones[spec.thrown].scale.setScalar(away ? 1e-4 : 1)),
     steps: spec.steps && { ...spec.steps, scale: spec.scale },
     createClips(character, speed) {
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);

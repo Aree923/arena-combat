@@ -129,7 +129,7 @@ export class CharacterVFX {
     const spin = new THREE.Group();
     spin.add(mesh);
     this.scene.add(spin);
-    return { owner: view.character, spin, mesh, angle: 0 };
+    return { owner: view.character, spin, mesh, angle: 0, stow: view.model.stowWeapon };
   }
 
   update(dt) {
@@ -182,6 +182,8 @@ export class CharacterVFX {
     for (const a of this.axes) {
       const flying = this.hazards.projectiles.find((p) => p.owner === a.owner && p.def.projectile.style === 'axe');
       a.mesh.visible = !!flying;
+      const { attack } = a.owner;
+      a.stow?.(!!flying && (!attack || attack.def.projectile?.style === 'axe')); // 斧頭還沒飛回來就出別的招時，手上要有武器
       if (!flying) continue;
       a.angle += dt * 22;
       a.spin.position.set(flying.position.x, 1.05, flying.position.z);

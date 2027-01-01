@@ -39,6 +39,7 @@ describe.each([
   ['幻風・莉絲', 'lise', { element: 'wind', weapon: 'daggers', gender: 'female' }, 1400],
   ['雷羽・伊森', 'ethan', { element: 'thunder', weapon: 'bow', gender: 'male' }, 1600],
   ['雨星・艾米', 'amy', { element: 'water', weapon: 'pistol', gender: 'female' }, 1200],
+  ['戰歌・蕾雅', 'leia', { element: 'physical', weapon: 'axe', gender: 'female' }, 1300],
 ])('正式角色模型：%s', (_, name, pick, weaponLimit) => {
   const spec = ART_SPECS[name];
   const { appearance } = createCharacterConfig(pick);
@@ -93,7 +94,7 @@ describe.each([
   it('沒有啟用時，一律使用原本的模型', () => {
     expect(artModelFor(appearance)).toBeNull();
     const model = createCharacterModel(appearance, pick.weapon);
-    expect(model.group.scale.x).not.toBe(ART_SCALE);
+    expect(model.slashSlim).toBeUndefined(); // 只有正式模型才有
     model.dispose();
   });
 });
