@@ -16,7 +16,7 @@ const tap = (k, more = {}) => (f) => (f < 2 ? { [k]: true, ...more } : {});
 const LIST = [
   ['idle', 4, 145, () => ({})], ['walk', 6, 90, () => ({ moveX: -0.35, faceYaw: -Math.PI / 2 }), undefined, { side: true }], ['run', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 }), undefined, { side: true }],
   ['walk_front', 6, 90, () => ({ moveX: -0.35, faceYaw: -Math.PI / 2 }), undefined, { front: true }], ['run_front', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 }), undefined, { front: true }],
-  ['combo', 1.7, 165, (f) => (f < 118 ? { attack: f % 2 === 0 } : {})], ['heavy', 3, 85, (f) => (f < 14 ? { heavy: f < 2, heavyHold: true } : {})], ['dash', 5, 80, (f) => (f < 2 ? { dodge: true, moveZ: 1 } : f < 30 ? { attack: f % 2 === 0 } : {})],
+  ['combo', 1.7, 165, (f) => (f < 118 ? { attack: f % 2 === 0 } : {})], ['heavy', 3, 85, (f) => (f < 14 ? { heavy: f < 2, heavyHold: true } : {})], ['dash', 5, 80, (f) => (f < 2 ? { dodge: true, moveZ: 1 } : f < 42 ? { attack: f % 2 === 0 } : {})],
   ['dodge_front', 8, 45, tap('dodge', { moveZ: 1 })], ['dodge_back', 3, 45, tap('dodge', { moveZ: -1 })], ['dodge_left', 4, 45, tap('dodge', { moveX: 1 })], ['dodge_right', 4, 45, tap('dodge', { moveX: -1 })],
   ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')],
   ['hit_light', 1.7, 60, () => ({}), tap('attack')], ['hit_heavy', 2, 130, () => ({}), (f) => (f < 20 ? { heavy: f < 2, heavyHold: true } : {})], ['stunned', 1.7, 120, () => ({}), tap('attack'), { daze: true }], ['defeated', 1.7, 130, () => ({}), tap('attack'), { last: true }],

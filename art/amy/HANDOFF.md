@@ -1,6 +1,6 @@
 # 雨星・艾米（53 號）正式模型交接
 
-2027-01-01：使用者指定「做基礎六位的水槍」。**粗模第三版，等使用者看頭與髮量。外型與比例使用者還沒同意。** 未經使用者同意不得進 `main`。步驟、預算與檢查和前三位相同，見 `../alder/HANDOFF.md`；最接近的參考是 `../lise/`（女性體型）與 `../ethan/`（遠程）。
+2027-01-01：使用者指定「做基礎六位的水槍」。**造型已同意（「可以，直接做到試玩」）；動作、特效做完，等使用者試玩。** 試玩同意之前不得進 `main`。步驟、預算與檢查和前三位相同，見 `../alder/HANDOFF.md`；最接近的參考是 `../lise/`（女性體型）與 `../ethan/`（遠程）。
 
 - 核心：連下雨的位置都算好的開朗女孩。剪影主特徵是透明的傘形雨披（七片傘面、傘骨、垂著水滴），次特徵是低雙馬尾、鐘形蓬裙、寬口厚底雨靴。
 - 配色：白、天藍、深藍，水光只用在水滴與水槽，星黃只點綴（髮夾、領口、腰扣、槍徽）。
@@ -13,7 +13,27 @@
 - 看圖：`node art/alder/shoot.mjs art/amy/shots.json <資料夾> out/amy/blockout.glb && python3 art/amy/sheets.py <資料夾> art/amy/preview`
 - 檢查：`python3 art/amy/check_model.py out/amy/amy.blend out/amy/data.json out/amy/face.glb`；`node art/alder/check_face.mjs out/amy/face.glb out/amy/data.json .925 -.004`
 - 結果：本體 23,538 面（上限 24,000）、手槍 1,036；骨架 31 根（共用 25 加雙馬尾 6）；骨架、對稱、零面積、臉部 9 項 PASS。
-- NOT TESTED：動作變形、穿模、遊戲內畫面、流暢度。
-- 貼圖 `texture.py` 是第一輪試畫，貼圖檢查 7 項 PASS，等外型同意後再細修。裙子內面材質叫「內襯」，加厚前先 `cut()` 切三角形。
-- 已合併伊森的 `Footwork.js`（8b376a8）：綁定後在 `artSpecs.js` 加 `steps`，正面持槍 `side` 接近 0，要特別檢查正左、正右走的兩腿互穿與換方向。
-- 下一步：綁定、動作（手槍輕，站直不微蹲；邊走邊射腳要繼續走，沿用伊森的做法）、水特效。
+- 貼圖：`texture.py`；裙子不吃手臂陰影（`calm`）。裙子內面材質叫「內襯」，加厚前先 `cut()` 切三角形。
+- 綁定與輸出：`python3 art/amy/rig.py …`（用法在檔案開頭），輸出 `public/models/amy.glb`。
+
+## 動作與特效
+
+- 動作：`src/animation/amyClips.js`（站、走、跑、射擊）、`amyShots.js`、`amyPoses.js`、`amyActs.js`（閃避、受擊、技能）；握槍共用 `gunRig.js`，之後做其他槍手可沿用。手槍輕，所以站直。
+- 特效：`src/effects/GunShot.js`；子彈形狀 `rainDrop`。判定、傷害、時間都沒改。
+- 邊走邊射：`AMY_STEPS`。`twist` 1.15、`spread` .14 是為了橫走時兩腿不互穿；`swing` 11 是為了左右急轉時腳不跳開。這三個是 `Footwork.js` 的選填參數，沒填時伊森的行為不變。
+- 檢查：`WHO=water_pistol_female node art/alder/motion_audit.mjs x x out/amy <結果.json>`；`WHO=water_pistol_female node art/alder/peak_audit.mjs <結果.json> 15 新版`（先 build）；`npx vitest run tests/render/footwork.test.js tests/render/amyClips.test.js`
+- 結果：穿模六項 PASS（下襬最深 11.8 公釐、兩腿 3.0、手臂與頭髮 0、鞋底 1.2）；同場最高 162,054 面（上限 200,000）、繪製最多 60 次。
+- 影片：`compare_film.mjs` 拍、`compare_film.py` 合成，成品在專案資料夾「艾米」。
+
+## 私人試玩頁
+
+- 艾米自己的頁面：https://claude.ai/artifact/6Z77nhzGdXxJNtNhz1xr1b （slug 2cf94381-a365-4b54-998e-9b09808d5abe）。不要蓋掉共用的那一頁。
+- 這個分支把 `art/alder/pages/` 的預設角色與標題改成艾米；合併時，共用試玩頁要用哪個預設再決定。
+
+## NOT TESTED
+
+真人試玩、實機流暢度、真人對真人。
+
+## 下一步
+
+使用者試玩同意後，合併當時的 `main`（伊森 0.28.0 之後），重跑測試，定版本號再上線。

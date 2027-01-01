@@ -34,7 +34,7 @@ const WALK = { duty: 0.5, reach: 0.3, roll: 1.2, strike: 0.85, kick: 0.02, fold:
 const RUN_TIME = 0.54;
 const WALK_TIME = 0.54;
 /** 邊走邊開槍時的腳步，見 Footwork.js */
-export const AMY_STEPS = Object.freeze({ gait: WALK, period: WALK_TIME, speed: CLIP_SPEED.walk, side: -0.12, twist: 1.15, spread: 0.14 });
+export const AMY_STEPS = Object.freeze({ gait: WALK, period: WALK_TIME, speed: CLIP_SPEED.walk, side: -0.12, twist: 1.15, spread: 0.14, swing: 11 });
 
 function moves({ attacks, heavy, dash }) {
   const [a, b, c, d, e] = attacks;

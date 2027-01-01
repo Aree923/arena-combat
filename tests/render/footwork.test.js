@@ -94,6 +94,22 @@ describe.each(SHOOTERS)('邊移動邊射擊：%s', (_who, art, choice) => {
     shoot(def, {}, visit); // 停下來繼續射
   });
 
+  it.each([[90, -90], [-90, 90], [0, 180], [45, -135], [90, 180]])('邊射邊從 %i 度改往 %i 度：腳不會突然跳開', (from, to) => {
+    const { character, bones, group, shoot } = actor();
+    const def = character.weapon.attacks[0];
+    const options = { speed: character.stats.moveSpeed * def.moveScale, way: THREE.MathUtils.degToRad(from) };
+    shoot(def, options);
+    let last = null;
+    const jumps = [];
+    shoot(def, options, (t) => {
+      const now = ['footL', 'footR'].map((n) => at(bones[n]).sub(group.position));
+      if (last) now.forEach((p, i) => jumps.push(p.distanceTo(last[i])));
+      last = now;
+      if (t > 0.1) options.way = THREE.MathUtils.degToRad(to);
+    });
+    expect(Math.max(...jumps)).toBeLessThan(0.16);
+  });
+
   it('站著射箭與原本的動作完全相同', () => {
     const [a, b] = [actor(), actor({ steps: false })];
     for (const def of a.character.weapon.attacks) {
