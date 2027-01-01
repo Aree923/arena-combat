@@ -52,9 +52,9 @@ function skeletonShot(p) {
   r.render(over, cam); const lines = r.domElement.toDataURL(); return JSON.stringify({ body, lines, count });
 }
 window.info = () => ({ clips: puppets.new.clips.map((c) => [c, puppets.new.length(c)]), draws: r.info.render });
-window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0, bones = false } = {}) => {
+window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0, bones = false, at = null } = {}) => {
   const p = puppets[kind]; for (const q of Object.values(puppets)) scene.remove(q.model.group); scene.add(p.model.group); p.model.setFlash(flash); p.pose(clip, t); const a = deg * Math.PI / 180;
-  cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); if (bones) return skeletonShot(p); r.render(scene, cam); return r.domElement.toDataURL();
+  cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); if (at) { const c = at.split(',').map((n) => puppets[kind].model.bones[n].getWorldPosition(new THREE.Vector3())).reduce((u, v, i, l) => u.addScaledVector(v, 1 / l.length), new THREE.Vector3()); cam.position.set(Math.sin(a) * Math.cos(up) * dist, Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist).add(c); cam.lookAt(c); } light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); if (bones) return skeletonShot(p); r.render(scene, cam); return r.domElement.toDataURL();
 };
 window.audit = async (...a) => (await import('./audit.js')).audit(...a); window.stretchMap = async (...a) => (await import('./audit.js')).stretchMap(...a); window.stretchEdges = async (...a) => (await import('./audit.js')).stretchEdges(...a); window.counts = async (k) => (await import('./audit.js')).counts(k);
 window.ready = true;

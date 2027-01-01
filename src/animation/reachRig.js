@@ -27,6 +27,7 @@ export const CHANNELS = Object.freeze({ at: 3, hips: 3, spine: 3, chest: 3, look
 const FPS = 60;
 const ANKLE = 0.09;
 export const ARM = 0.45;
+const FIST = 0.045; // 手腕到拳心，和武器掛在手上的位置相同
 const TOE = 0.13; // 腳踝到前腳掌
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -168,9 +169,9 @@ function freeArm(p, chest, chestAt, grip, z, hand) {
     const hilt = grip.clone().addScaledVector(z, -(p.span?.[0] ?? p.gap?.[0] ?? 0.105));
     let G = limb(root, hilt, pole, rest.foreL, rest.handL, false);
     let held = palmAt(G.second);
-    if (p.span) { // 長柄：讓掌心（手腕下方 4.5 公分）正好落在柄上
-      hilt.add(new THREE.Vector3(0, -0.045, 0).applyQuaternion(hand));
-      for (let i = 0; i < 3; i++) { G = limb(root, new THREE.Vector3(0, 0.045, 0).applyQuaternion(held).add(hilt), pole, rest.foreL, rest.handL, false); held = palmAt(G.second); }
+    if (p.span || p.gap) { // 柄穿過拳心，不在手腕上：兩手的前臂方向不同，要用拳心對準柄，左拳才會真的握住
+      hilt.add(new THREE.Vector3(0, -FIST, 0).applyQuaternion(hand));
+      for (let i = 0; i < (p.span ? 3 : 6); i++) { G = limb(root, new THREE.Vector3(0, FIST, 0).applyQuaternion(held).add(hilt), pole, rest.foreL, rest.handL, false); held = palmAt(G.second); }
     }
     upperL.slerp(G.upper, p.grab[0]);
     lowerL.slerp(G.lower, p.grab[0]);

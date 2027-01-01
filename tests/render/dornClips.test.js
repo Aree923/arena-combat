@@ -61,12 +61,33 @@ describe('多恩的專屬動作', () => {
     for (const def of strikes) expect(ribbon(def, path(def.id), [def.windup, def.active]).getAttribute('position').array.every(Number.isFinite), def.id).toBe(true);
   });
 
-  it('待機、走路與每一招普攻，左手都握在劍柄上', () => {
-    for (const name of ['idle', 'walk', ...strikes.map((d) => d.id)]) {
+  it('待機、走路、每一招普攻與大招，左手的拳心都套在劍柄上', () => {
+    const FIST = new THREE.Vector3(0, -0.045, 0); // 劍柄穿過拳心，不是手腕
+    for (const name of ['idle', 'walk', 'dorn_colossus', ...strikes.map((d) => d.id)]) {
       const { at, turn } = player(clips[name]);
       let worst = 0;
-      each(clips[name], (t) => { const hilt = at(t, 'handR').addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(turn(t, 'handR')), -GAP); worst = Math.max(worst, at(t, 'handL').distanceTo(hilt)); });
-      expect(worst, name).toBeLessThan(0.06);
+      each(clips[name], (t) => {
+        const fist = (s) => at(t, `hand${s}`).add(FIST.clone().applyQuaternion(turn(t, `hand${s}`)));
+        const hilt = new THREE.Vector3(0, 0, 1).applyQuaternion(turn(t, 'handR'));
+        const gap = fist('L').sub(fist('R'));
+        const along = gap.dot(hilt);
+        worst = Math.max(worst, gap.addScaledVector(hilt, -along).length());
+        expect(Math.abs(-along - GAP), `${name} 兩手間距 ${t.toFixed(2)}`).toBeLessThan(0.05);
+      });
+      expect(worst, name).toBeLessThan(0.02);
+    }
+  });
+
+  it('大招插劍之後站得穩：身體只往下沉、不彈回來，雙腳與劍都不移動', () => {
+    const { windup, active } = character.skills.list.find((s) => s.id === 'dorn_colossus');
+    const { at } = player(clips.dorn_colossus);
+    let last = Infinity;
+    const feet = ['footL', 'footR'].map((n) => at(windup, n));
+    for (let t = windup; t <= windup + active; t += 1 / 60) {
+      const { y } = at(t, 'hips');
+      expect(y, `臀部 ${t.toFixed(2)}`).toBeLessThan(last + 0.002);
+      last = y;
+      ['footL', 'footR'].forEach((n, i) => expect(at(t, n).distanceTo(feet[i]), `${n} ${t.toFixed(2)}`).toBeLessThan(0.01));
     }
   });
 
@@ -85,6 +106,20 @@ describe('多恩的專屬動作', () => {
         const feet = ['footL', 'footR'].map((n) => at(t, n).y);
         if (clip.name !== 'defeated') expect(Math.min(...feet), `${clip.name} ${t.toFixed(2)}`).toBeGreaterThan(0.075);
         if (strikes.some((d) => d.id === clip.name)) expect(Math.min(...feet), `${clip.name} ${t.toFixed(2)}`).toBeLessThan(0.16);
+      });
+    }
+  });
+
+  it('跑步、向前閃避與突進時，劍始終在身體前面', () => {
+    const path = createDornBlades(character.weapon, SCALE);
+    expect(path('dorn_1')(0).blade.z).toBeGreaterThan(0.8); // 對照：備戰時劍尖朝前
+    for (const name of ['run', 'dodge', 'dorn_charge']) {
+      const { at, turn } = player(clips[name]);
+      const still = player(clips.idle);
+      const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(still.turn(0, 'handR').clone().invert()); // 備戰時朝前的方向，換成手的座標
+      each(clips[name], (t) => {
+        expect(axis.clone().applyQuaternion(turn(t, 'handR')).z, `${name} ${t.toFixed(2)}`).toBeGreaterThan(0.5);
+        expect(at(t, 'handR').z - at(t, 'hips').z, `${name} 手 ${t.toFixed(2)}`).toBeGreaterThan(0);
       });
     }
   });
