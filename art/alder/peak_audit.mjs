@@ -14,7 +14,7 @@ for (const [label, query] of [['原本', '&art=old'], ['新版', '']].filter(([l
     const g = window.__arena, { renderer } = g.scene, me = window.__me; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false;
     let seed = 11; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     if (g.state.is('MENU')) g.state.change('CHARACTER_SELECT');
-    const begin = () => { if (g.state.is('BATTLE')) g.state.change('PAUSED'); g.choice = { ...me }; g.rival = { ...me }; g.startBattle(); const s = g.session.simulation; for (const c of s.characters) c.hp = c.stats.maxHp = 1e8; return s; };
+    const begin = () => { if (g.state.is('BATTLE')) g.state.change('PAUSED'); g.choice = { ...me }; g.rival = { ...me }; g.startBattle(); g.countdown.finish(); const s = g.session.simulation; for (const c of s.characters) c.hp = c.stats.maxHp = 1e8; return s; };
     const paint = g.scene.render.bind(g.scene), GL = renderer.info; GL.autoReset = false; // 含後製的所有繪製都累計
     const run = (n, stride, each) => { let tris = 0, calls = 0; for (let i = 0; i < n; i++) { each?.(i); const draw = i % stride === 0; g.scene.render = draw ? (d, f) => { GL.reset(); paint(d, f); tris = Math.max(tris, GL.render.triangles); calls = Math.max(calls, GL.render.calls); } : () => {}; g.loop.onFrame(1 / 60); } return { 面數: tris, 繪製: calls }; };
     const out = { 招式: {} };

@@ -41,11 +41,13 @@ export class HUD {
     this.status = el('div', { class: 'status', role: 'status' });
     this.menuButton = el('button', { type: 'button', class: 'menu-button', tabIndex: -1, 'aria-label': '選單' }, '選單');
     this.notice = el('div', { class: 'notice', role: 'status' });
+    /** 開戰前的 3、2、1 */
+    this.count = el('div', { class: 'countdown', role: 'status', hidden: true });
     /** 試煉開場的效果提示：幾秒後消失，戰鬥中不佔畫面 */
     this.briefing = el('div', { class: 'briefing', role: 'status', hidden: true });
     this.hint = el('div', { class: 'hint' }, ...[['WASD', '移動'], ['Tab', '鎖定'], ['長按左鍵', '重攻擊'], ['Esc', '暫停']].map(([key, text]) => el('span', {}, el('kbd', {}, key), text)));
     this.safe = el('div', { class: 'hud-safe' });
-    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.vitals.root, this.status, this.menuButton, this.notice, this.briefing, this.hint, touch.root, this.actions.root);
+    this.root = el('div', { class: 'hud', hidden: true }, this.safe, this.marker.root, this.plates.root, this.numbers.root, this.self.root, this.vitals.root, this.status, this.menuButton, this.notice, this.count, this.briefing, this.hint, touch.root, this.actions.root);
     const remeasure = () => (this.#measureTimer = 0);
     window.addEventListener('resize', remeasure);
     new ResizeObserver(remeasure).observe(this.self.root); // 狀態標籤出現時面板會變高
@@ -66,6 +68,7 @@ export class HUD {
     this.marker.reset();
     this.numbers.reset();
     this.connection = '';
+    this.preparing = false;
     this.latency = null;
     this.root.classList.toggle('versus', !!names);
     this.#statusTimer = 0;
@@ -116,6 +119,7 @@ export class HUD {
   /** 目前戰鬥狀態：連線問題 → 勝負 → 短暫事件 → 對手出招 → 戰鬥中 */
   #updateStatus(dt) {
     if (this.connection) return this.#setStatus(this.connection);
+    if (this.preparing) return this.#setStatus('準備開戰');
     const all = [...this.roster.values()];
     const enemies = all.filter((e) => e.faction === 'enemy');
     if (enemies.every((e) => !e.character.isAlive) || all.every((e) => e.faction === 'enemy' || !e.character.isAlive)) return this.#setStatus('勝負已分');
@@ -128,6 +132,14 @@ export class HUD {
   announce(text) {
     this.notice.textContent = text;
     play(this.notice, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none', offset: 0.12 }, { opacity: 1, transform: 'none', offset: 0.7 }, { opacity: 0, transform: 'none' }], { duration: 1100 });
+  }
+
+  /** @param {number} n 0 表示收起 */
+  showCount(n) {
+    this.count.hidden = n === 0;
+    if (n === 0) return;
+    this.count.textContent = n;
+    play(this.count, [{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 1, transform: 'none', offset: 0.18 }, { opacity: 1, transform: 'none', offset: 0.75 }, { opacity: 0.25, transform: 'scale(0.86)' }], { duration: 1000, fill: 'forwards' });
   }
 
   /** 固定元件的位置只偶爾量一次，名牌每幀避開它們 */

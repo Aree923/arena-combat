@@ -117,6 +117,8 @@
 
 /* 提示與傷害數字 */
 .notice { position: absolute; left: 50%; top: calc(52px + var(--safe-t)); translate: -50% 0; font-size: 24px; font-weight: 900; opacity: 0; -webkit-text-stroke: 4px rgb(9 14 24 / 0.86); paint-order: stroke fill; white-space: nowrap; }
+.countdown { position: absolute; left: 50%; top: 47%; translate: -50% -50%; font-size: clamp(72px, 18vh, 150px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke: 10px rgb(9 14 24 / 0.86); paint-order: stroke fill; pointer-events: none; }
+.countdown[hidden] { display: none; }
 .status { display: none; position: absolute; top: calc(16px + var(--safe-t)); left: 50%; translate: -50% 0; padding: 5px 16px; font-size: 13px; text-align: center; background: var(--panel); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
 .hud.versus .status { display: block; }
 /* 放在左上角玩家資訊下方，避開 Boss 的名牌 */
@@ -170,7 +172,7 @@
 .act-tip strong { font-size: 15px; } .act-tip em { font-style: normal; font-size: 12px; color: var(--el); }
 /* 暫停時圖標浮在選單上方，滑鼠可移上去看說明（戰鬥中滑鼠被鎖定，移不過去） */
 [data-state='PAUSED'] .action-bar { z-index: 3; }
-[data-state='PAUSED'] :is(.self, .vitals, .plates, .lock, .hint, .briefing) { visibility: hidden; } /* 暫停時只留技能說明，其餘不要透到選單底下 */
+[data-state='PAUSED'] :is(.self, .vitals, .plates, .lock, .hint, .briefing, .countdown) { visibility: hidden; } /* 暫停時只留技能說明，其餘不要透到選單底下 */
 
 /*
  * —— 電腦版面：集中在畫面中央 ——

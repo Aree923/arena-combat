@@ -43,7 +43,7 @@
     if (g.state.is('MENU')) g.state.change('CHARACTER_SELECT');
     g.choice = { element: 'fire', weapon: 'sword', gender: 'male' };
     g.rival = { ...g.choice };
-    g.startBattle();
+    g.startBattle(); g.countdown.finish();
     const { simulation: sim } = g.session;
     const { AIController, DIFFICULTY } = window.__arenaTools;
     sim.controllers[0] = new AIController({ character: sim.player, target: sim.enemy, profile: DIFFICULTY.normal, hazards: sim.combat.hazards });

@@ -9,6 +9,8 @@ import { normalizeServer, saveServer, serverUrl, wakeServer } from './serverUrl.
 const NAME_KEY = 'arena-name';
 const MATCH_KEY = 'arena-match'; // 對戰中重新整理頁面，自動接回
 const GIVE_UP_AFTER = 3; // 還沒進大廳就連續失敗幾次，先告知玩家
+const WARMUP_FRAMES = 3; // 戰場畫過幾幀後才告訴伺服器「載入完成」
+const WARMUP_LIMIT = 2500; // 毫秒；分頁在背景、沒有畫面時最多等多久
 const UNSTABLE = 0.35; // 沒有資料超過幾秒就顯示網路不穩
 
 const parse = (id) => { const [element, weapon, gender] = id.split('_'); return { element, weapon, gender }; };
@@ -22,6 +24,8 @@ export class OnlineMode {
   #status = 'closed';
   #notice = '';
   #searching = false;
+  #warmup = 0; // 還要畫幾幀才回報載入完成
+  #warmupTimer = 0;
   #resumeSearch = false; // 尋找對手時斷線：重新連上後要自動繼續
 
   /** @param {import('../core/Game.js').Game} game */
@@ -124,6 +128,7 @@ export class OnlineMode {
       if (this.active && !this.game.state.is(G.ONLINE)) this.#backToLobby(this.#notice);
     }
     if (status === 'lost') {
+      this.#holdCountdown();
       this.#resumeSearch ||= this.#searching;
       this.#searching = false;
     }
@@ -164,6 +169,10 @@ export class OnlineMode {
         break;
       case 'foe':
         this.#foe = { status: m.status, until: performance.now() + m.seconds * 1000 };
+        if (m.status !== 'here') this.#holdCountdown();
+        break;
+      case 'countdown':
+        if (this.playback?.tick === 0) this.game.countdown.start(m.seconds, { hold: true });
         break;
       case 'end':
         this.#finish(m);
@@ -206,7 +215,7 @@ export class OnlineMode {
     const { game } = this;
     // 斷線重連且畫面還在：接著播，缺的部分由伺服器補上
     if (this.#matchId === m.match && this.playback && !this.playback.result) {
-      this.client.send({ t: 'loaded' });
+      this.#reportLoaded();
       return;
     }
     const mine = m.side === 'player' ? 0 : 1;
@@ -222,10 +231,24 @@ export class OnlineMode {
       this.sampler = new InputSampler(game.input, (input) => this.client.sendInput(input));
     });
     store('sessionStorage', MATCH_KEY, '1');
+    // 第一次畫出戰場會卡一下；畫過幾幀才回報載入完成，倒數才不會被卡頓吃掉。分頁在背景時沒有下一幀，改由計時器回報
+    this.#warmup = WARMUP_FRAMES;
+    this.#warmupTimer = setTimeout(() => this.#reportLoaded(), WARMUP_LIMIT);
+  }
+
+  #reportLoaded() {
+    clearTimeout(this.#warmupTimer);
+    this.#warmup = 0;
     this.client.send({ t: 'loaded' });
   }
 
+  /** 倒數中有人斷線：收起數字，等伺服器重新開始數 */
+  #holdCountdown() {
+    if (this.playback && this.game.countdown.active) this.game.countdown.wait();
+  }
+
   #finish(result) {
+    this.game.countdown.cancel();
     store('sessionStorage', MATCH_KEY, null);
     this.room = null;
     if (this.playback) this.playback.finish(result);
@@ -237,6 +260,8 @@ export class OnlineMode {
   }
 
   #endBattle() {
+    clearTimeout(this.#warmupTimer);
+    this.#warmup = 0;
     this.playback = null;
     this.sampler = null;
     this.#matchId = null;
@@ -246,6 +271,7 @@ export class OnlineMode {
 
   /** 每幀：送出操作並推進重現。@returns {number} 內插係數 */
   advance(dt, delta, cameraYaw) {
+    if (this.#warmup > 0 && --this.#warmup === 0) this.#reportLoaded();
     if (!this.playback.result) this.sampler.update(delta, cameraYaw);
     // 對戰中用真實經過的時間：畫面很慢的裝置也要跟得上伺服器；結束後才套用慢動作
     return this.playback.advance(this.playback.isOver ? dt : Math.min(delta, 1));
@@ -258,6 +284,7 @@ export class OnlineMode {
     if (this.#status !== 'online') return '連線中斷，重新連線中…';
     if (this.#foe.status === 'loading') return '等待對手載入…';
     if (this.#foe.status === 'lost') return `對手斷線，等待重連 ${Math.max(0, Math.ceil((this.#foe.until - performance.now()) / 1000))} 秒`;
+    if (this.game.countdown.active) return ''; // 倒數中本來就還沒有資料
     if (playback.isCatchingUp) return '同步戰鬥中…';
     return playback.starving > UNSTABLE ? '網路不穩' : '';
   }

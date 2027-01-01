@@ -37,11 +37,46 @@ test('從主選單進入戰鬥，以普攻連段擊敗 AI，看到結算並重�
 
   await page.getByRole('button', { name: '再戰一場' }).click();
   const again = await read(page);
-  expect(again.flow).toBe('BATTLE');
+  expect(again.flow).toBe('COUNTDOWN'); // 每一場都重新倒數
   expect(again.player.hp).toBe(again.player.maxHp);
   expect(again.enemy.hp).toBe(again.enemy.maxHp);
   expect(again.elapsed).toBeLessThan(1);
   expect(again.report.damageDealt).toBe(0);
+});
+
+test('開戰前倒數 3、2、1：期間雙方不動、按鍵不算、暫停會停住；數完才開始計時', async ({ page }) => {
+  await page.evaluate(() => {
+    const { countdown, session } = window.__arena;
+    window.__counts = [];
+    const { onCount, onGo } = countdown;
+    countdown.onCount = (n) => { onCount(n); if (n) window.__counts.push([n, document.querySelector('.countdown').textContent]); };
+    countdown.onGo = () => { onGo(); window.__counts.push('go'); window.__elapsedAtGo = window.__arena.session.simulation.elapsed; };
+    return session.local.config.id;
+  });
+  await page.getByRole('button', { name: '開始對戰' }).click();
+  await expect(page.locator('.countdown')).toBeVisible();
+  const before = await read(page);
+  expect(before.flow).toBe('COUNTDOWN');
+  await page.evaluate(() => { window.__early = 0; const { events, player } = window.__arena.session.simulation; events.on('attackStarted', (e) => e.character === player && (window.__early += 1)); events.on('dodged', (e) => e.character === player && (window.__early += 1)); });
+  await tap(page);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: '暫停' })).toBeVisible();
+  const at = await page.evaluate(() => window.__counts.length);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__counts.length)).toBe(at);
+  await page.getByRole('button', { name: '繼續戰鬥' }).click();
+  const during = await read(page);
+  expect(during.flow).toBe('COUNTDOWN');
+  expect(during.elapsed).toBe(0);
+  expect(during.player).toEqual(before.player);
+  expect(during.enemy).toEqual(before.enemy);
+  await expect.poll(async () => (await read(page)).flow, { timeout: 60_000, intervals: [60] }).toBe('BATTLE');
+  expect(await page.evaluate(() => window.__counts)).toEqual([[3, '3'], [2, '2'], [1, '1'], 'go']);
+  expect(await page.evaluate(() => window.__elapsedAtGo)).toBe(0);
+  await expect(page.locator('.countdown')).toBeHidden();
+  await expect.poll(async () => (await read(page)).elapsed).toBeGreaterThan(0.3);
+  expect(await page.evaluate(() => window.__early)).toBe(0);
 });
 
 test('AI 會主動接近並擊敗不動的玩家', async ({ page }) => {
@@ -341,6 +376,7 @@ test('著色器在開戰前就編譯好：閃避、普攻、Q、E、大招都不
       const [element, weapon, gender] = who.split('_');
       g.choice = { element, weapon, gender };
       g.startBattle();
+      g.countdown.finish(); // 這裡直接逐幀推進，不等倒數
       const { simulation: sim } = g.session;
       sim.controllers.length = 0;
       const { player, enemy } = sim;
