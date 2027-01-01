@@ -152,8 +152,8 @@ const build = (position, uv, index) => {
 /** 連續多刀的橫斬（多段突刺不算） */
 const sweeps = (def) => Boolean(def.multiHit) && def.swing !== SWING.THRUST;
 
-/** 劍身掃過的帶狀面；外緣的水平距離就是判定距離 */
-function ribbon(def, at, [from, span], { thick = 1, reach: fixed } = {}) {
+/** 劍身掃過的帶狀面；外緣的水平距離就是判定距離（範圍攻擊沒有 range，用半徑） */
+export function ribbon(def, at, [from, span], { thick = 1, reach: fixed } = {}) {
   const [position, uv, index] = [[], [], []];
   const edge = [];
   const range = def.range ?? def.radius ?? def.strike.radius; // 震地的範圍攻擊只有半徑

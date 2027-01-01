@@ -22,9 +22,12 @@ function headTop({ group, weapons }) {
   return top;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 /** 角色的畫面表現。只讀取 Character，不修改任何戰鬥資料。 */
 export class CharacterView {
   #flash = 0;
+  #onCue = null;
   #axis = new THREE.Vector3();
   #tilt = new THREE.Quaternion();
 
@@ -38,6 +41,13 @@ export class CharacterView {
     /** 內插後的畫面位置，供鏡頭與 UI 使用 */
     this.position = new THREE.Vector3();
     scene.add(this.model.group);
+    this.update(0, 1);
+  }
+
+  /** 播登場演出。@param {(power:number)=>void} onCue 落地或出招的瞬間 */
+  enter(onCue) {
+    this.#onCue = onCue;
+    this.animation.enter();
     this.update(0, 1);
   }
 
@@ -55,6 +65,12 @@ export class CharacterView {
     this.#flash *= 1 - damp(24, dt);
     model.setFlash(this.#flash * 0.85);
     this.animation.update(dt);
+    const offset = this.animation.entranceOffset;
+    if (offset) {
+      const cue = this.animation.takeCue();
+      if (cue) this.#onCue(cue);
+      model.group.position.add(this.#axis.set(...offset).applyAxisAngle(UP, character.yaw)); // 鏡頭看的是站立點，所以不跟著移動
+    }
     this.clearance.update(character.isAlive);
   }
 

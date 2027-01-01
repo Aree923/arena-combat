@@ -12,12 +12,13 @@ async function fightUntilResult(page) {
         await tap(page);
       }
       return s.flow;
-    }, { timeout: 270_000, intervals: [60] })
+    }, { timeout: 480_000, intervals: [60] })
     .toMatch(/VICTORY|DEFEAT/);
   await page.keyboard.up('KeyW');
 }
 
 test('從主選單進入戰鬥，以普攻連段擊敗 AI，看到結算並重新開始', async ({ page }) => {
+  test.setTimeout(600_000); // 打完整場：一般 3 分鐘，慢的測試機超過 4.5 分鐘
   await page.getByRole('radio', { name: '簡單' }).check(); // 腳本只會連打，選擇必勝的難度讓結果穩定
   await start(page);
   await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');

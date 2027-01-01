@@ -49,7 +49,7 @@ function keyFrames(keys) {
   };
 }
 
-const keyed = (name, keys) => bake(name, keys.at(-1)[0], keyFrames(keys));
+export const keyed = (name, keys) => bake(name, keys.at(-1)[0], keyFrames(keys));
 
 function breathing(t) {
   const b = Math.sin((t / 2.4) * TAU);

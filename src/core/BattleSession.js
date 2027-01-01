@@ -59,6 +59,11 @@ export class BattleSession {
     this.lockOn.acquireNearest();
   }
 
+  /** 展示角色時的登場演出；只有畫面，不推進模擬 */
+  introduce() {
+    this.views[0].enter((power) => this.vfx.arrive(this.local, power));
+  }
+
   viewOf(character) {
     return this.roster.find((e) => e.character === character)?.view ?? null;
   }

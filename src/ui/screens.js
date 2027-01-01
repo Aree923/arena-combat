@@ -20,6 +20,7 @@ export function createMainMenu({ onSelect, onOnline, onRooms, onTrials, onCollec
       el('nav', { class: 'menu-list', 'aria-label': '主選單' }, button('PVE 試煉', onTrials, true), button('真人 1V1', onOnline), button('AI 練習', onSelect), button('私人房間', onRooms), button('角色收藏', onCollection), button('玩家資料', onProfile), button('遊戲設定', onSettings), toggle, fullscreenButton(fullscreen, onInstallHelp)),
       keys,
     ),
+    el('p', { class: 'version' }, `版本 ${__APP_VERSION__}`),
   );
   return {
     root,
