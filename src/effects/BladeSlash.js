@@ -136,8 +136,8 @@ const build = (position, uv, index) => {
 /** 連續多刀的橫斬（多段突刺不算） */
 const sweeps = (def) => Boolean(def.multiHit) && def.swing !== SWING.THRUST;
 
-/** 劍身掃過的帶狀面；外緣的水平距離就是判定距離 */
-function ribbon(def, at, [from, span]) {
+/** 劍身掃過的帶狀面；外緣的水平距離就是判定距離（範圍攻擊沒有 range，用半徑） */
+export function ribbon(def, at, [from, span]) {
   const [position, uv, index] = [[], [], []];
   const edge = [];
   for (let i = 0; i <= STEPS; i++) {
@@ -145,7 +145,7 @@ function ribbon(def, at, [from, span]) {
     const flat = Math.hypot(blade.x, blade.z);
     // 由握把沿劍身延伸到水平距離等於 range；劍接近垂直時以劍長為準
     const along = grip.x * blade.x + grip.z * blade.z;
-    const reach = flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - def.range ** 2)))) / (flat * flat) : 1.5;
+    const reach = flat > 0.45 ? (-along + Math.sqrt(Math.max(0, along * along - flat * flat * (grip.x ** 2 + grip.z ** 2 - (def.range ?? def.radius) ** 2)))) / (flat * flat) : 1.5;
     for (const [k, r] of [[0, 0.35], [1, Math.min(2.2, Math.max(1.2, reach))]]) {
       position.push(grip.x + blade.x * r, Math.max(0.05, grip.y + blade.y * r), grip.z + blade.z * r);
       uv.push(i / STEPS, k);
