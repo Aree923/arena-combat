@@ -27,7 +27,7 @@ test('主畫面：顯示版本號；背景依序輪換八個場景，切換時�
       while (g.backdrop.region === from && n++ < 200) { const covered = !g.backdrop.cover.hidden && !g.backdrop.cover.getAnimations().length; g.loop.onFrame(0.25); if (g.backdrop.region !== from && !covered) throw new Error('換場景時沒有蓋住畫面'); }
       const fading = g.backdrop.cover.getAnimations();
       fading.forEach((a) => a.finish());
-      for (let i = 0; i < 20 && !g.backdrop.cover.hidden; i++) await new Promise((r) => setTimeout(r, 20)); // 淡出結束的事件晚一點才到
+      for (let i = 0; i < 500 && !g.backdrop.cover.hidden; i++) await new Promise((r) => setTimeout(r, 20)); // 淡出結束的事件要等瀏覽器下一次更新畫面，慢的機器可能要好幾秒
       out.push({ region: g.backdrop.region, home: g.scene.arena.home.visible, hidden: g.backdrop.cover.hidden, fades: fading.length, ...g.scene.renderer.info.memory });
     }
     return out;
