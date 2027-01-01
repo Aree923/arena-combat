@@ -7,18 +7,18 @@ import { buildGarden, buildIslands } from './nature.js';
 import { buildBanners, buildStructures } from './structures.js';
 
 const PLATFORM_RADIUS = 21;
-const FLOOR_RADIUS = 16.4;
+export const FLOOR_RADIUS = 16.4;
 const TAU = Math.PI * 2;
 
-const NOISE = `
+export const NOISE = `
   float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ float v=0.,a=.5; for(int i=0;i<3;i++){ v+=a*noise(p); p=p*2.03+17.; a*=.5; } return v*1.14; }`;
 
-const SUN = 'vec3(.62,.30,-.72)';
-const CLOUD_BASE = '-.06';
-const CLOUD_TOP = '.34';
+export const SUN = 'vec3(.62,.30,-.72)';
+export const CLOUD_BASE = '-.06';
+export const CLOUD_TOP = '.34';
 
 /**
  * 地平線積雲：圓雲團由遠到近堆疊，每一團各自有受光面與背光面。
@@ -95,6 +95,8 @@ function addSway(material, time) {
 export class Arena {
   constructor(scene, renderer) {
     this.group = new THREE.Group();
+    this.home = new THREE.Group(); // 雲上神殿本身；試煉各區的場景會整組取代它
+    this.group.add(this.home);
     this.time = { value: 0 };
     this.#addFloor();
     this.#addBarrier();
@@ -114,7 +116,7 @@ export class Arena {
     floor.name = 'floor';
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
-    this.group.add(floor);
+    this.home.add(floor);
   }
 
   /** 半透明界線：角色靠近時才亮起，明確提示不可離開的位置 */
@@ -124,6 +126,8 @@ export class Arena {
       time: this.time,
       player: { value: new THREE.Vector3() },
       enemy: { value: new THREE.Vector3() },
+      glowLow: { value: new THREE.Vector3(1, 0.62, 0.36) },
+      glowHigh: { value: new THREE.Vector3(1, 0.86, 0.62) },
     };
     const material = new THREE.ShaderMaterial({
       uniforms: this.barrier,
@@ -133,7 +137,7 @@ export class Arena {
       blending: THREE.AdditiveBlending,
       vertexShader: `varying vec3 vPos; varying vec2 vUv;
         void main(){ vUv=uv; vPos=position+vec3(0.,1.25,0.); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform float time; uniform vec3 player; uniform vec3 enemy; varying vec3 vPos; varying vec2 vUv;
+      fragmentShader: `uniform float time; uniform vec3 player; uniform vec3 enemy; uniform vec3 glowLow; uniform vec3 glowHigh; varying vec3 vPos; varying vec2 vUv;
         float near(vec3 p){ return smoothstep(3.6,.4,distance(p.xz,vPos.xz)); }
         void main(){
           float n=max(near(player),near(enemy)*.7);
@@ -142,7 +146,7 @@ export class Arena {
           float line=smoothstep(.44,.5,max(d.x,d.y));
           float base=smoothstep(.10,0.,vUv.y)*.35;
           float a=base+n*(line*.8+.12)*(1.-vUv.y);
-          gl_FragColor=vec4(mix(vec3(1.,.62,.36),vec3(1.,.86,.62),line)*a,a);
+          gl_FragColor=vec4(mix(glowLow,glowHigh,line)*a,a);
         }`,
     });
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.5, 96, 1, true), material);
@@ -166,12 +170,12 @@ export class Arena {
     const mesh = new THREE.Mesh(body, material);
     mesh.name = name;
     mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
+    this.home.add(mesh);
     if (!outline || side === THREE.DoubleSide) return;
     const line = new THREE.Mesh(shell, createOutlineMaterial(ink, INK.scene));
     line.name = `${name}-line`;
     line.matrixAutoUpdate = false;
-    this.group.add(line);
+    this.home.add(line);
   }
 
   /** 火盆的火焰：兩層硬邊火舌，擺動在 GPU 計算 */
@@ -201,7 +205,7 @@ export class Arena {
     positions.forEach((p, i) => flames.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p)));
     flames.name = 'flames';
     flames.frustumCulled = false;
-    this.group.add(flames);
+    this.home.add(flames);
   }
 
   /** 天空：平塗漸層、烘好的積雲與高空薄雲。最後才畫，被地面與建築擋住的像素不必計算 */
@@ -238,7 +242,7 @@ export class Arena {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 24), material);
     dome.name = 'sky';
     dome.renderOrder = 2;
-    this.group.add(dome);
+    this.home.add(dome);
   }
 
   /** 雲海與浮島，提供空間深度 */
@@ -264,7 +268,7 @@ export class Arena {
     sea.position.y = -13;
     sea.name = 'sea';
     sea.renderOrder = 1;
-    this.group.add(sea);
+    this.home.add(sea);
 
     // 平台與浮島腳下的雲團
     const rng = createRng(5);
@@ -290,7 +294,7 @@ export class Arena {
     }
     puffs.name = 'puffs';
     puffs.frustumCulled = false;
-    this.group.add(puffs);
+    this.home.add(puffs);
 
     // 瀑布：往下流動的硬邊水紋，末端散入雲中
     const water = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 1, 6).translate(0, -0.5, 0), new THREE.ShaderMaterial({
@@ -308,7 +312,7 @@ export class Arena {
     }), falls.length);
     falls.forEach((f, i) => water.setMatrixAt(i, f));
     water.frustumCulled = false;
-    this.group.add(water);
+    this.home.add(water);
   }
 
   /** 飄落花瓣：完全在 GPU 計算，無 CPU 成本 */
@@ -339,7 +343,7 @@ export class Arena {
     });
     const petals = new THREE.Points(geometry, material);
     petals.frustumCulled = false;
-    this.group.add(petals);
+    this.home.add(petals);
   }
 
   update(dt) {

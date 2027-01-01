@@ -4,14 +4,14 @@ import { createRng } from '../core/math.js';
 const TAU = Math.PI * 2;
 
 /** 程序化石造競技場地面。worldRadius 為貼圖邊緣對應的半徑。 */
-export function createFloorTexture(worldRadius, arenaRadius, size = 2048) {
+export function createFloorTexture(worldRadius, arenaRadius, theme = HOME, size = 2048) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   const rng = createRng(7);
   const c = size / 2;
   const u = c / worldRadius; // 每公尺像素
-  ctx.fillStyle = '#8d7c7a'; // 磚縫
+  ctx.fillStyle = theme.seam; // 磚縫
   ctx.fillRect(0, 0, size, size);
   ctx.translate(c, c);
 
@@ -22,8 +22,7 @@ export function createFloorTexture(worldRadius, arenaRadius, size = 2048) {
     ctx.closePath();
   };
   // 同心石磚：每塊平塗，內緣受光、外緣與側邊落影，色調只有四階
-  const inner = ['#d8c6b4', '#d1beac', '#dccbba', '#cab6a6'];
-  const outer = ['#b39d95', '#aa948d', '#b9a49b', '#a18b86'];
+  const { inner, outer } = theme;
   const rings = [2.7, 4.35, 6.1, 8.15, 8.75, 10.6, 12.5, arenaRadius + 0.62, 15.1, worldRadius + 0.2];
   for (let i = 0; i < rings.length - 1; i++) {
     const [r0, r1] = [rings[i], rings[i + 1]];
@@ -48,8 +47,8 @@ export function createFloorTexture(worldRadius, arenaRadius, size = 2048) {
       if (rng() < 0.16) crack(ctx, rng, u, r0, r1, a0 + gap, a1 - gap);
     }
   }
-  drawInlay(ctx, u, sector, arenaRadius);
-  drawWear(ctx, rng, u, worldRadius);
+  theme.inlay(ctx, u, sector, arenaRadius);
+  drawWear(ctx, rng, u, worldRadius, theme.litter);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -138,8 +137,11 @@ function drawInlay(ctx, u, sector, arenaRadius) {
   ctx.fillStyle = GOLD[1]; ctx.beginPath(); ctx.arc(-0.06 * u, -0.06 * u, 0.2 * u, 0, TAU); ctx.fill();
 }
 
+/** 雲上神殿的地面 */
+const HOME = { seam: '#8d7c7a', inner: ['#d8c6b4', '#d1beac', '#dccbba', '#cab6a6'], outer: ['#b39d95', '#aa948d', '#b9a49b', '#a18b86'], litter: ['#d9604a', '#eb9cae', '#f0896a'], inlay: drawInlay };
+
 /** 外圈落葉與中央的輕微磨損 */
-function drawWear(ctx, rng, u, worldRadius) {
+function drawWear(ctx, rng, u, worldRadius, litter) {
   for (let i = 0; i < 150; i++) {
     const a = rng() * TAU;
     const r = Math.sqrt(rng()) * worldRadius * 0.98;
@@ -154,7 +156,7 @@ function drawWear(ctx, rng, u, worldRadius) {
     ctx.save();
     ctx.translate(Math.cos(a) * r * u, Math.sin(a) * r * u);
     ctx.rotate(rng() * TAU);
-    ctx.fillStyle = ['#d9604a', '#eb9cae', '#f0896a'][Math.floor(rng() * 3)];
+    ctx.fillStyle = litter[Math.floor(rng() * litter.length)];
     ctx.beginPath(); ctx.ellipse(0, 0, 0.075 * u, 0.04 * u, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }

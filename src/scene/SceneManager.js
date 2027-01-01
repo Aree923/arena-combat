@@ -55,6 +55,11 @@ export class SceneManager {
     this.scaler.settle(2);
   }
 
+  /** 試煉各區的場景；null 為雲上神殿。只換畫面，場地與碰撞不變。舊畫面（?art=old）沒有分區 */
+  setRegion(id = null) {
+    this.look?.setRegion(id);
+  }
+
   /** @param {number} delta 真實影格時間 */
   render(delta, focus) {
     // 先調整大小再繪製：改變大小會清空畫布，順序反過來會閃一幀空白

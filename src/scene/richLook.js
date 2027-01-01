@@ -6,6 +6,7 @@ import { LeafCards } from './leafCards.js';
 import { setSceneLook } from './lookRegistry.js';
 import { buildGarden, buildIslands } from './nature.js';
 import { PostGlow } from './PostGlow.js';
+import { RegionScenes } from './regions/RegionScenes.js';
 
 /**
  * 新畫面（試用中）：光線對比、柔和的雲、葉叢、石材質感、腳下陰影、光暈與調色。
@@ -49,7 +50,7 @@ function worldSpace(shader) {
 }
 
 /** 石、木、金屬：手繪感的深淺變化，越靠近地面越沉 */
-const paintSurface = (material, { low = -0.2, high = 3.2, depth = 0.3 } = {}) => patch(material, `surface${low}${high}`, (shader) => {
+export const paintSurface = (material, { low = -0.2, high = 3.2, depth = 0.3 } = {}) => patch(material, `surface${low}${high}`, (shader) => {
   worldSpace(shader);
   shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     float rlBrush = rlNoise(vSpot * vec3(1.7, 3.4, 1.7)) * 0.6 + rlNoise(vSpot * vec3(6.0, 13.0, 6.0)) * 0.4;
@@ -60,8 +61,8 @@ const paintSurface = (material, { low = -0.2, high = 3.2, depth = 0.3 } = {}) =>
 });
 
 /** 地面：石板的細紋、飄過的雲影、逆光時的反光，以及角色腳下的接觸陰影 */
-function paintFloor(material, { time, barrier }) {
-  patch(material, 'floor', (shader) => {
+export function paintFloor(material, { time, barrier }, { sheen = 'vec3(1.0, 0.66, 0.40)', haze = 'vec3(0.93, 0.56, 0.50)', extra = '', key = 'floor' } = {}) {
+  patch(material, key, (shader) => {
     worldSpace(shader);
     Object.assign(shader.uniforms, { rlTime: time, rlPlayer: barrier.player, rlEnemy: barrier.enemy });
     shader.fragmentShader = shader.fragmentShader
@@ -78,8 +79,9 @@ function paintFloor(material, { time, barrier }) {
       .replace('#include <opaque_fragment>', `vec3 rlEye = normalize(cameraPosition - vSpot);
         vec3 rlSun = normalize(vec3(0.62, 0.30, -0.72));
         float rlSheen = pow(max(dot(normalize(rlEye + rlSun), vec3(0.0, 1.0, 0.0)), 0.0), 26.0) * (0.35 + 0.9 * rlGrain);
-        outgoingLight += vec3(1.0, 0.66, 0.40) * rlSheen * 0.42 * (1.0 - rlShade * 0.6);
-        outgoingLight = mix(outgoingLight, vec3(0.93, 0.56, 0.50), pow(1.0 - rlEye.y, 7.0) * 0.38);
+        outgoingLight += ${sheen} * rlSheen * 0.42 * (1.0 - rlShade * 0.6);
+        outgoingLight = mix(outgoingLight, ${haze}, pow(1.0 - rlEye.y, 7.0) * 0.38);
+        ${extra}
         #include <opaque_fragment>`);
     if (!shader.fragmentShader.includes('rlSheen') || !shader.fragmentShader.includes('rlGrain')) throw new Error('Rich look: floor shader changed');
   });
@@ -137,10 +139,10 @@ function dress(manager) {
   const { body, shell } = buildGarden(leaves.add).build();
   const far = createToonMaterial({ shading: 'scene', rimStrength: 0 });
   paintSurface(far, { low: -14, high: 14, depth: 0.42 });
-  arena.group.add(new THREE.Mesh(buildIslands(leaves.addFar).kit.build().body, far));
+  arena.home.add(new THREE.Mesh(buildIslands(leaves.addFar).kit.build().body, far));
   const trunk = createToonMaterial({ shading: 'scene', rimStrength: 0 });
   paintSurface(trunk);
-  arena.group.add(new THREE.Mesh(body, trunk), new THREE.Mesh(shell, createOutlineMaterial(0x4a2a38, INK.scene)), leaves.build(arena.time, scene.fog));
+  arena.home.add(new THREE.Mesh(body, trunk), new THREE.Mesh(shell, createOutlineMaterial(0x4a2a38, INK.scene)), leaves.build(arena.time, scene.fog));
 
   // 天空與雲海
   const sky = find('sky').material;
@@ -156,7 +158,8 @@ function dress(manager) {
 
   const glow = new PostGlow(renderer);
   const keep = keepPrograms(renderer);
-  return { glow, finish: () => { keep(); if (manager.quality !== 'smooth') glow.render(); } };
+  const regions = new RegionScenes(manager, glow);
+  return { glow, setRegion: (id) => regions.show(id), finish: () => { keep(); if (manager.quality !== 'smooth') glow.render(); } };
 }
 
 export const enableRichLook = () => setSceneLook(dress);
