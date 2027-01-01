@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { CHARACTER_DATABASE } from '../src/characters/characterDatabase.js';
+import { BATTLE_COUNTDOWN } from '../src/core/Countdown.js';
 import { CODE_ALPHABET, CODE_LENGTH, INPUT_BYTES, INPUT_MESSAGE, PROTOCOL_VERSION, SIDES, cleanName, readInput } from '../src/net/protocol.js';
 import { BASE_CHARACTERS } from '../src/pve/stages.js';
 import { Match } from './Match.js';
@@ -11,6 +12,7 @@ export const DEFAULT_RULES = Object.freeze({
   reconnectBudget: 90, // 同一人整場累計最多等多久，避免反覆斷線拖延
   roomGraceSeconds: 20, // 還沒開打時斷線，保留座位多久
   loadSeconds: 40, // 開戰後等雙方載入多久
+  countdownSeconds: BATTLE_COUNTDOWN, // 雙方都載入後數幾秒才開打
   sessionSeconds: 300, // 離線多久後忘記這個人
   heartbeatSeconds: 5,
   messagesPerSecond: 130,
@@ -49,7 +51,7 @@ class Session {
   }
 }
 
-/** 兩人房。選角 → 雙方準備 → 對戰 → 結果；沒有回合、沒有倒數、沒有累積擊殺。 */
+/** 兩人房。選角 → 雙方準備 → 對戰 → 結果；開戰前倒數三秒；沒有回合、沒有累積擊殺。 */
 class Room {
   constructor(lobby, code, isPrivate) {
     Object.assign(this, { lobby, code, isPrivate, phase: PHASE.SELECT, match: null });
@@ -134,6 +136,11 @@ class Room {
       const status = !foe.session.connected ? 'lost' : foe.loaded ? 'here' : 'loading';
       s.session.send({ t: 'foe', status, seconds: status === 'lost' ? Math.ceil(this.#patience(foe)) : 0 });
     });
+    // 倒數中有人斷線，回來後重新數；已經開打的就直接繼續
+    if (this.match.running && this.match.tick === 0 && this.lobby.rules.countdownSeconds > 0) {
+      this.match.countdown = this.lobby.rules.countdownSeconds;
+      for (const { session } of this.seats) session.send({ t: 'countdown', seconds: this.match.countdown });
+    }
   }
 
   #patience(seat) {

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { startServer } from '../../server/index.js';
+import { DEFAULT_RULES } from '../../server/Lobby.js';
 import { Match } from '../../server/Match.js';
 import { simulationHash } from '../../server/simHash.js';
 import { BattleSimulation } from '../../src/combat/BattleSimulation.js';
@@ -20,7 +21,8 @@ let server;
 const open = [];
 beforeAll(initPhysics);
 afterEach(async () => { open.splice(0).forEach((c) => c.socket.terminate()); await server?.close(); server = null; });
-const boot = async (rules) => (server = await startServer({ port: 0, host: '127.0.0.1', rules, log: () => {} }));
+/** 預設不倒數，測試才不必每場多等三秒；倒數本身另外測 */
+const boot = async (rules) => (server = await startServer({ port: 0, host: '127.0.0.1', rules: { countdownSeconds: 0, ...rules }, log: () => {} }));
 
 async function client(name, { token, hash = HASH } = {}) {
   const socket = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
@@ -153,6 +155,53 @@ it('網頁與狀態：HEAD 與 GET 都正常，不能讀到 dist 以外的檔案
   expect(await (await at('/health')).json()).toMatchObject({ ok: true, version: HASH });
   for (const path of ['/../package.json', '/%2e%2e/package.json', '/..%2fserver/index.js', '/assets/', '/%']) expect((await at(path)).status).toBeGreaterThanOrEqual(400);
   expect((await at('/health', 'HEAD')).status).toBe(200);
+});
+
+describe('開戰倒數', () => {
+  it('正式規則是三秒', () => expect(DEFAULT_RULES.countdownSeconds).toBe(3));
+
+  it('雙方都載入才開始數；數完才走第一步；倒數時的按鍵不算', async () => {
+    await boot({ countdownSeconds: 0.5 });
+    const [a, b] = [await client('甲'), await client('乙')];
+    await duel(a, b);
+    a.send({ t: 'loaded' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.last('countdown')).toBeUndefined();
+    b.send({ t: 'loaded' });
+    await Promise.all([a, b].map((c) => c.wait(() => c.last('countdown'))));
+    expect(a.last('countdown')).toEqual({ t: 'countdown', seconds: 0.5 });
+    a.input(press('attack', 'dodge'));
+    await new Promise((r) => setTimeout(r, 250));
+    expect([a.ticks.length, b.ticks.length]).toEqual([0, 0]);
+    await a.wait(() => a.ticks.length > 5);
+    expect(a.ticks[0].tick).toBe(0);
+    for (const t of a.ticks) expect([...t.inputs[0].pressed]).toEqual([]);
+  });
+
+  it('倒數中斷線：停住，回來後重新數；已經開打後重新連線就不再倒數', async () => {
+    await boot({ countdownSeconds: 0.4 });
+    const [a, b] = [await client('甲'), await client('乙')];
+    await duel(a, b);
+    [a, b].forEach((c) => c.send({ t: 'loaded' }));
+    await a.wait(() => a.last('countdown'));
+    b.socket.terminate();
+    await a.wait(() => a.last('foe')?.status === 'lost');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(a.ticks.length).toBe(0);
+    const back = await client('乙', { token: b.token });
+    await back.wait(() => back.last('start'));
+    back.send({ t: 'loaded' });
+    await back.wait(() => back.last('countdown'));
+    expect(a.log.filter((m) => m.t === 'countdown')).toHaveLength(2);
+    await back.wait(() => back.ticks.length > 5);
+    back.socket.terminate();
+    await a.wait(() => a.last('foe')?.status === 'lost');
+    const again = await client('乙', { token: b.token });
+    await again.wait(() => again.last('start'));
+    again.send({ t: 'loaded' });
+    await again.wait(() => again.ticks.length > 5);
+    expect(again.last('countdown')).toBeUndefined();
+  });
 });
 
 describe('對戰', () => {

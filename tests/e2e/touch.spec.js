@@ -10,7 +10,7 @@ watchPage(test);
 
 const start = async (page) => {
   await page.getByRole('button', { name: '開始對戰' }).tap();
-  await expect.poll(async () => (await read(page)).flow).toBe('BATTLE');
+  await expect.poll(async () => (await read(page)).flow, { timeout: 60_000, intervals: [60] }).toBe('BATTLE');
 };
 /** 停用 AI，只量操作本身 */
 const quiet = (page) => page.evaluate(() => { const s = window.__arena.session.simulation; s.controllers.splice(1); s.enemy.hp = s.player.hp = 1e6; });

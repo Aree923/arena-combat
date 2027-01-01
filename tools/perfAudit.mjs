@@ -45,7 +45,7 @@ await page.evaluate(() => {
       g.choice = player;
       g.rival = enemy;
       g.difficulty = 'normal';
-      g.startBattle();
+      g.startBattle(); g.countdown.finish();
       const s = g.session.simulation;
       if (controllers === 'none') s.controllers.length = 0;
       else s.controllers[0] = new (AI())({ character: s.player, target: s.enemy, profile: g.session.difficulty, hazards: s.combat.hazards });

@@ -124,6 +124,7 @@ export class OnlineMode {
       if (this.active && !this.game.state.is(G.ONLINE)) this.#backToLobby(this.#notice);
     }
     if (status === 'lost') {
+      this.#holdCountdown();
       this.#resumeSearch ||= this.#searching;
       this.#searching = false;
     }
@@ -164,6 +165,10 @@ export class OnlineMode {
         break;
       case 'foe':
         this.#foe = { status: m.status, until: performance.now() + m.seconds * 1000 };
+        if (m.status !== 'here') this.#holdCountdown();
+        break;
+      case 'countdown':
+        if (this.playback?.tick === 0) this.game.countdown.start(m.seconds, { hold: true });
         break;
       case 'end':
         this.#finish(m);
@@ -225,7 +230,13 @@ export class OnlineMode {
     this.client.send({ t: 'loaded' });
   }
 
+  /** 倒數中有人斷線：收起數字，等伺服器重新開始數 */
+  #holdCountdown() {
+    if (this.playback && this.game.countdown.active) this.game.countdown.wait();
+  }
+
   #finish(result) {
+    this.game.countdown.cancel();
     store('sessionStorage', MATCH_KEY, null);
     this.room = null;
     if (this.playback) this.playback.finish(result);
@@ -258,6 +269,7 @@ export class OnlineMode {
     if (this.#status !== 'online') return '連線中斷，重新連線中…';
     if (this.#foe.status === 'loading') return '等待對手載入…';
     if (this.#foe.status === 'lost') return `對手斷線，等待重連 ${Math.max(0, Math.ceil((this.#foe.until - performance.now()) / 1000))} 秒`;
+    if (this.game.countdown.active) return ''; // 倒數中本來就還沒有資料
     if (playback.isCatchingUp) return '同步戰鬥中…';
     return playback.starving > UNSTABLE ? '網路不穩' : '';
   }

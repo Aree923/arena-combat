@@ -18,6 +18,7 @@ import { progressOf } from '../ui/CollectionScreen.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { UIManager } from '../ui/UIManager.js';
 import { BattleSession } from './BattleSession.js';
+import { BATTLE_COUNTDOWN, Countdown } from './Countdown.js';
 import { Fullscreen } from './Fullscreen.js';
 import { FixedStepAccumulator, GameLoop } from './GameLoop.js';
 import { GAME_STATE as G, GameState } from './GameState.js';
@@ -117,6 +118,16 @@ export class Game {
       onMenu: () => this.#onPauseRequest(),
     }, this.touch);
     this.#watchInputMethod(ui);
+    this.countdown = new Countdown({
+      onCount: (n) => {
+        this.ui.hud.showCount(n);
+        if (n > 0) this.audio.play('count_tick');
+      },
+      onGo: () => {
+        this.ui.hud.announce('開戰');
+        this.audio.play('battle_start');
+      },
+    });
     this.online = new OnlineMode(this);
     // 所有按鈕共用點擊音；同時藉由使用者手勢解鎖音效
     ui.addEventListener('click', (e) => {
@@ -132,6 +143,7 @@ export class Game {
       if (previous === G.CHARACTER_SELECT) this.choice = { ...this.#usable };
       this.input.setEnabled(next === G.BATTLE);
       if (next !== G.BATTLE) this.touch.reset();
+      if (next !== G.BATTLE && next !== G.PAUSED) this.countdown.cancel();
       if (next !== G.BATTLE && next !== G.LOADING) this.input.releaseLock();
       this.ui.show(next);
     });
@@ -420,8 +432,8 @@ export class Game {
     this.camera.snap(local.position, foe.position);
     this.scene.prepare();
     this.state.change(G.BATTLE);
-    this.ui.hud.announce('開戰');
-    this.audio.play('battle_start');
+    if (this.online.playback) this.countdown.wait(); // 雙方都載入後，由伺服器通知開始數
+    else this.countdown.start(BATTLE_COUNTDOWN);
   }
 
   /** 離開真人對戰後，大廳背景換回自己的角色，不留著剛結束的戰場 */
@@ -459,8 +471,14 @@ export class Game {
     const dt = paused ? 0 : Math.min(delta, 0.1) * this.#timeScale(delta);
 
     if (!paused) {
+      if (this.countdown.active) {
+        this.input.dropPresses(); // 倒數時按的攻擊不算，也不會留到開戰後才出手；按住的方向鍵照常有效
+        this.countdown.update(delta);
+      }
       const alpha = this.online.playback
         ? this.online.advance(dt, delta, this.camera.yaw)
+        : this.countdown.active
+        ? 1
         : this.accumulator.advance(dt, (step) => (this.trials.current?.simulation === session.simulation ? this.trials.current.step(this.input, this.camera.yaw) : session.simulation.step(step)));
       this.#playEntrance(dt);
       session.updateViews(dt, alpha);
@@ -472,10 +490,12 @@ export class Game {
     }
     if (state.is(G.BATTLE)) {
       if (this.online.playback) {
+        if (this.online.playback.tick > 0) this.countdown.finish();
         this.ui.hud.connection = this.online.trouble;
         this.ui.hud.latency = this.online.client.latency;
       }
       this.scene.camera.updateMatrixWorld(); // HUD 投影需使用本幀的鏡頭，否則準星會慢一幀
+      this.ui.hud.preparing = this.countdown.active;
       this.ui.hud.update(dt, { ...session, camera: this.scene.camera });
     }
     this.scene.render(delta, session.views[0].position);

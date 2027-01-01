@@ -114,6 +114,11 @@ export class InputController {
     return this.#heldActions.has(action);
   }
 
+  /** 丟掉還沒處理的按鍵；按住中的方向不受影響 */
+  dropPresses() {
+    this.#pressed.clear();
+  }
+
   consume(action) {
     return this.#pressed.delete(action);
   }

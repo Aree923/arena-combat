@@ -30,6 +30,8 @@ export class Match {
     this.history = [];
     this.running = false;
     this.ended = false;
+    /** 開戰倒數剩幾秒；數完才走第一步 */
+    this.countdown = 0;
   }
 
   /** 按鍵累積到下一步才消耗，兩步之間連續收到多份也不會漏掉 */
@@ -46,6 +48,11 @@ export class Match {
 
   advance(seconds) {
     if (!this.running || this.ended) return;
+    if (this.countdown > 0) {
+      this.countdown -= seconds;
+      for (const input of this.inputs) input.pressed = new Set(); // 倒數時按的不算
+      return;
+    }
     this.#pending = Math.min(this.#pending + seconds, TIME.step * MAX_CATCH_UP);
     while (this.#pending >= TIME.step && !this.ended) {
       this.#pending -= TIME.step;

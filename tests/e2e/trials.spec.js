@@ -28,7 +28,7 @@ async function open(browser, kind = PC) {
 const button = (page, name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
 const press = (page, name) => (page.phone ? button(page, name).tap() : button(page, name).click());
 const pick = (page, selector) => { const l = page.locator(selector).filter({ visible: true }); return page.phone ? l.tap() : l.click(); };
-const flow = (page) => page.evaluate(() => window.__arena.state.current);
+const flow = (page) => page.evaluate(() => { const { state, countdown } = window.__arena; return countdown.active && state.is('BATTLE') ? 'COUNTDOWN' : state.current; });
 const profile = (page) => page.evaluate(() => window.__arena.account.profile);
 
 /** 自動操作：輸入來源換成程式，並停止繪圖讓遊戲以真實速度進行；戰鬥、上傳與裁定都走正式流程 */
