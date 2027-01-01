@@ -38,7 +38,7 @@ export class SkillSignature {
     const name = this.#look(attacker, attack.slot)[2];
     this.moves.hit(name, attacker, target, direction);
     const finisher = attack.slot === 'ultimate' && attack.reaction === 'knockback';
-    if (name === 'stamp' || finisher) this.crests.brand(attacker, target, finisher ? 1.25 : 0.85);
+    if (name === 'stamp' || finisher) this.crests.brand(attacker, target, finisher ? 1.25 : 0.85, finisher ? this.views.find((v) => v.character === attacker)?.model.crestLift : 0);
   }
 
   update(dt, camera) {
