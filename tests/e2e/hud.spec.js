@@ -81,7 +81,7 @@ test('玩家 HP 在下方中央：左上角不再顯示 HP，延遲扣血會先�
   await expect(page.locator('.self .meter')).toHaveCount(0);
   const bars = () => page.evaluate(() => { const x = (s) => new DOMMatrix(getComputedStyle(document.querySelector(`.vitals .meter.hp ${s}`)).transform).a; return { fill: x('.fill'), ghost: x('.ghost'), text: document.querySelector('.vitals-hp').textContent }; });
   const max = await page.evaluate(() => window.__arena.session.simulation.player.stats.maxHp);
-  expect((await bars()).text).toBe(`${max} / ${max}`);
+  await expect.poll(async () => (await bars()).text).toBe(`${max} / ${max}`); // 數字在開戰後的第一幀才寫上，慢的測試機可能還沒畫到
   // 由模擬扣血（和燃燒傷害同一個入口）。直接檢查動畫在各時刻的長度，不依賴測試機的幀率
   const drop = await page.evaluate((lost) => new Promise((done) => {
     window.__arena.session.simulation.player.receiveTick(lost);
