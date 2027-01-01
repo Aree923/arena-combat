@@ -12,6 +12,7 @@ COLORS.update(皮膚=0xffe4d4, 頭髮=0xec7038, 緋紅=0xc9342c, 深紅=0x8e2026
 A.SWATCH[:] = [linear(h) for h in (0xa83a20, 0xd9562a, 0xf0803c, 0xffc274)]
 L.EYE.update(top=0x8f3c0a, mid=0xf09c2c, low=0xffe690, rim=0x5a2608, pupil=0x4c1e06, glow=0xfff4cc)
 HEAD, LIFT, VOL = .915, -.004, .50
+OPEN = '--no-bangs' in sys.argv  # 無瀏海版：中分露額頭
 WING = [(0, 0xfff6e6), (.30, 0xffe0a0), (.58, 0xff9a42), (.82, 0xdc3e2e), (1, 0x9c2028)]   # 羽袖：根部米白，尖端緋紅
 ROBE = [(0, 0xa82a28), (.35, 0xcc372d), (.68, 0xee6a34), (.88, 0xffb850), (1, 0xffe49a)]   # 羽裙：往下燒成金色
 LINEN = [(0, 0xf3dcc4), (.5, 0xfcf1e2), (1, 0xffe2b4)]
@@ -102,19 +103,39 @@ def legs():
     borrow(L.boots, '鞋身', '鞋底'); remat('鞋身', '靴子'); remat('鞋底', '鞋底')
     m = Mesh(); drop(m, on_leg(0, .292, .008), (0, -.05, 1), .0165); m.build('靴焰滴', ['橙焰'], '腿', mirror=True, sharp=25)
 
-# ── 頭髮：平齊瀏海、及腰大波浪 ──
-def hair():
-    A.VOL = VOL; HUB = A.HUB; done = lambda m, name, ball=(HUB+V(0, .02, 0), .5): m.build(name, ['頭髮'], '頭髮', core=(lambda p: HUB) if name == '頭皮' else None, ball=ball, sharp=0, tint=True)
-    m = Mesh(); N = 24; az = np.linspace(0, 360, N, endpoint=False)
-    def low(i): d = abs((az[i]+180) % 360-180); return lerp(66, -26, float(smooth(46, 112, d)))-12*max(0, -math.cos(math.radians(d)))**.5
-    m.grid([[H(a, max(e, low(i)), 1.035) for i, a in enumerate(az)] for e in (90, 74, 58, 38, 14, -12, -46)], wrap=True); m.tint(A.shade([.10])[0]); done(m, '頭皮')
+# ── 頭髮：平齊瀏海（或中分露額頭）、及腰大波浪 ──
+def comb(*a, **k):
+    """往後梳的髮束：整束色階平均，髮尾才接得上後面的長髮"""
+    keep = A.shade; A.shade = lambda t, dark=0.: keep(.44+.22*np.asarray(t, float), dark)
+    try: A.sweep(*a, **k)
+    finally: A.shade = keep
+def parted(done):
+    """無瀏海：中分，由髮際往兩側、往後梳成柔和的弧線，經過耳朵上緣收進長髮"""
+    m = Mesh()
+    for s in (1, -1):
+        for a, e, ta, te in ((2, 47, 112, 12), (18, 45, 116, 0), (33, 40, 114, -10), (46, 31, 112, -18), (57, 18, 110, -26)): comb(m, (a*s, e), (ta*s, te, 1.20), .032, R=(1.03, 1.18), bend=.05*s, n=6, thick=.30, belly=.40, base=.42, sharp=2.0, dark=.34)
+    done(m, '髮_梳底'); m = Mesh()
+    for s in (1, -1):
+        for k, (a, e, ta, te, w, dk) in enumerate(((3, 51, 106, 20, .035, .10), (20, 48, 113, 6, .037, .0), (35, 42, 116, -8, .037, .12), (48, 31, 114, -17, .035, .0), (60, 15, 106, -23, .031, .08))): comb(m, (a*s, e), ((ta+16)*s, te-4, 1.06), w*1.08, R=(1.05, 1.36+.05*(k % 2)), bend=.09*s, n=10, thick=.42, belly=.42, base=.34, sharp=2.4, dark=dk)
+        for k, (e, ta, te) in enumerate(((64, 104, 27), (74, 112, 37))): comb(m, (3*s, e), ((ta+10)*s, te-6, 1.08), .042, R=(1.16, 1.38+.03*(k % 2)), bend=.05*s, n=9, thick=.38, belly=.45, base=.40, sharp=2.4, dark=(.05, .0)[k % 2])
+    comb(m, (0, 47), (0, 89, 1.06), .020, R=(1.02, 1.07), n=7, thick=.30, belly=.4, base=.35, sharp=3, dark=.42); done(m, '髮_後梳', (A.HUB+V(0, .01, 0), .12))
+def bangs(done):
     top = lambda a: (a*.72, 85-abs(a)*.08); m = Mesh()
     for a, e in ((-50, 4), (-34, 5), (-19, 5), (-4, 5), (11, 5), (26, 5), (40, 5), (54, 3)): bang(m, a, e, .028, top(a), r=1.16, R=1.27, dark=.34, thick=.34, n=6, k0=1.18)
     done(m, '髮_瀏海底'); m = Mesh()  # 平齊：九束等高、圓鈍內收，下緣一道緩弧
     for k, (a, e, w) in enumerate(((-64, -9, .032), (-48, -4, .032), (-32, -2, .032), (-16, -1, .031), (0, -1, .031), (16, -1, .031), (32, -2, .032), (48, -4, .032), (64, -9, .032))): bang(m, a, e, w, top(a), r=1.225+.018*(k % 2), R=1.335+.026*(k % 2), bend=.0015*a, curl=.0015*a, thick=.54, sharp=4.6, belly=.68, n=12, dark=(.06, .0)[k % 2])
-    done(m, '髮_瀏海', (HUB+V(0, .01, 0), .12)); m = Mesh()
+    done(m, '髮_瀏海', (A.HUB+V(0, .01, 0), .12))
+def hair():
+    A.VOL = VOL; HUB = A.HUB; done = lambda m, name, ball=(HUB+V(0, .02, 0), .5): m.build(name, ['頭髮'], '頭髮', core=(lambda p: HUB) if name == '頭皮' else None, ball=ball, sharp=0, tint=True)
+    m = Mesh(); N = 24; az = np.linspace(0, 360, N, endpoint=False)
+    def low(i): d = abs((az[i]+180) % 360-180); return lerp(47 if OPEN else 66, -26, float(smooth(30 if OPEN else 46, 100 if OPEN else 112, d)))-12*max(0, -math.cos(math.radians(d)))**.5
+    m.grid([[H(a, max(e, low(i)), 1.035) for i, a in enumerate(az)] for e in (90, 74, 58, 38, 14, -12, -46)], wrap=True); m.tint(A.shade([.10])[0]); done(m, '頭皮')
+    if OPEN: parted(done)
+    else: bangs(done)
+    m = Mesh()
     for s in (1, -1):
-        bang(m, 73*s, -25, .032, (54*s, 82), r=1.27, R=1.375, bend=.07*s, n=11, sharp=2.4, belly=.60, dark=.05); bang(m, 90*s, -40, .038, (76*s, 82), r=1.22, R=1.315, bend=.04*s, n=11, sharp=2.4, belly=.55, dark=.12)
+        if not OPEN: bang(m, 73*s, -25, .032, (54*s, 82), r=1.27, R=1.375, bend=.07*s, n=11, sharp=2.4, belly=.60, dark=.05)
+        bang(m, 90*s, -40, .038, (76*s, 82), r=1.22, R=1.315, bend=.04*s, n=11, sharp=2.4, belly=.55, dark=.12)
         # 胸前兩束波浪鬢髮，順著飄動骨
         wisp(m, fall((68*s, 66), (76*s, -32), 1.36, R=1.435, k0=1.30, wind=0, bend=.05*s)+[V(.120*s, 1.400, .060), V(.100*s, 1.330, .092), V(.112*s, 1.255, .108), V(.090*s, 1.180, .112), V(.098*s, 1.110, .104)], .0270, n=20, thick=.46, belly=.5, base=.2, sharp=1.9, dark=-.02)
         wisp(m, fall((74*s, 62), (84*s, -34), 1.30, R=1.38, k0=1.25, wind=0)+[V(.128*s, 1.395, .030), V(.118*s, 1.320, .062), V(.126*s, 1.240, .074)], .0190, n=14, thick=.46, belly=.5, base=.2, sharp=1.9, dark=.18)
@@ -131,7 +152,9 @@ def hair():
     done(m, '髮_長髮', None)
 def crown():
     """鳳冠：瀏海上方的細金環，額前一枚焰形主飾，兩側各三枚往後上方展開的金羽，耳側垂珠"""
-    def P(a, y=0): e = lerp(40, 27, abs(a)/96); return H(a, e+y, 1.80 if abs(a) < 70 else 1.76)
+    def P(a, y=0):
+        if OPEN: return H(a, lerp(35, 25, abs(a)/96)+y, lerp(1.24, 1.74, float(smooth(8, 62, abs(a)))))  # 沒有瀏海：貼著額頭，位置低一點
+        e = lerp(40, 27, abs(a)/96); return H(a, e+y, 1.80 if abs(a) < 70 else 1.76)
     m = Mesh(); C = [P(a) for a in np.linspace(-96, 96, 13)]; m.grid(tube(C, lambda t: (.0068, .0042), lambda c: c-C0, [(-1, -.5), (-.7, .9), (.7, .9), (1, -.5)], 20), wrap=True, ends=(True, True)); c = P(0); u = norm(c-C0)
     K = [(0, .050), (.010, .024), (.026, .030), (.019, .004), (.012, -.014), (0, -.024), (-.012, -.014), (-.019, .004), (-.026, .030), (-.010, .024)]; v = norm(V(0, 1, 0)-u*u[1]); m.grid([[c+V(x*k, 0, 0)+v*y*k+u*h for x, y in K] for k, h in ((1, -.006), (1, .004), (.7, .0085))], wrap=True, ends=(False, True)); m.build('鳳冠', ['金'], '髮飾', sharp=28)
     m = Mesh(); drop(m, c+v*.002+u*.006, u, .0105, up=v, flat=.7); m.build('鳳冠焰心', ['橙焰'], '髮飾', sharp=25); m = Mesh(); GOLD = [(0, 0xd89a3a), (.45, 0xf6cd6a), (.8, 0xffa048), (1, 0xe2482e)]
