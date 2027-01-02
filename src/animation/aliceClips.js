@@ -113,13 +113,15 @@ export function createAliceBlades(weapon, scale, skills = []) {
 /** @returns {import('three').AnimationClip[]} 與原本片段同名，用來取代它們 */
 export function createAliceClips({ weapon, skills, dodge }, { run: fast, walk: slow, scale }) {
   const whole = (def) => def.windup + def.active + def.recovery;
+  const ult = skills.list.find((def) => def.rush);
+  const rest = ult ? ult.active + ult.recovery : 0.62; // 最後一刺之後還有多久
   return [
     bakeReach('idle', IDLE_TIME, idle),
     bakeReach('walk', WALK_TIME, (t) => walk(t / WALK_TIME, slow / scale)),
     bakeReach('run', RUN_TIME, (t) => run(t / RUN_TIME, fast / scale)),
     ...Object.entries(aliceReactions(dodge)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
     ...skills.list.filter(aliceSkills).map((def) => bakeReach(def.id, whole(def), choreograph(aliceSkills(def), { lead: 0.5 }))),
-    ...Object.entries(aliceStabs(0.62)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
+    ...Object.entries(aliceStabs(rest)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
     ...moves(weapon).map(([def, sample]) => bakeReach(def.id, whole(def), sample)),
   ];
 }
