@@ -116,7 +116,7 @@ export class CombatSystem {
   #hurtClone({ attacker, target: clone, def, origin, direction: fallback }) {
     if (!clone.isAlive) return;
     const direction = this.#direction(attacker, clone, origin, fallback);
-    const damage = Math.min(clone.hp, CLONE.hitCap, computeDamage({ attack: attacker.stats.attack, multiplier: def.multiplier * attacker.bonus.damage * this.#modified(attacker, clone.owner, def) }));
+    const damage = Math.min(clone.hp, CLONE.hp / CLONE.hits); // 算次數，不看威力
     clone.receiveHit({ damage, direction, knockback: def.knockback, reaction: def.reaction });
     this.events.emit('cloneHurt', { attacker, clone, damage, direction, attack: def });
   }
@@ -374,8 +374,9 @@ export class CombatSystem {
       if (clone.owner === zone.owner || !clone.isAlive || !circleHits(zone.position, zone.radius, height, clone.position, clone.body)) continue;
       if (pull) this.#pull(clone, zone.position, pull);
       if (!ticked || !damage) continue;
-      clone.receiveTick(damage);
-      this.events.emit('cloneHurt', { attacker: zone.owner, clone, damage, direction: { x: 0, z: 0 }, attack: zone.def });
+      const lost = Math.min(clone.hp, CLONE.hp / CLONE.hits);
+      clone.receiveTick(lost);
+      this.events.emit('cloneHurt', { attacker: zone.owner, clone, damage: lost, direction: { x: 0, z: 0 }, attack: zone.def });
     }
   }
 
