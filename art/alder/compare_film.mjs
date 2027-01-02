@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bi
 const p = await b.newPage({ viewport: GAME ? { width: 1280, height: 720 } : { width: 800, height: 720 } }); p.on('pageerror', (e) => console.log('Error', e.message));
 if (mode === 'old') await p.route('**/models/*.glb*', (r) => r.fulfill({ status: 404, body: '' }));
 await p.goto(`http://127.0.0.1:${port}/?debug`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 90000 }); await p.waitForTimeout(1500);
-await p.evaluate(() => { const g = window.__arena; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
+await p.evaluate(() => { const g = window.__arena; g.account.owns = () => true; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
 await p.evaluate((me) => { for (const [k, v] of Object.entries(me)) document.querySelector(`input[name="${k}"][value="${v}"]`).click(); }, me); // 用選角畫面選，遊戲才會真的換人
 if (await p.evaluate(() => window.__arena.session.local.config.id) !== Object.values(me).join('_')) throw new Error('沒有選到指定的角色');
 // [名稱, 與對手的距離, 幀數, 自己的操作, 對手的操作, 選項]。前 20 幀是站穩的時間，不錄
@@ -20,7 +20,7 @@ const LIST = [
   ['walk_front', 6, 90, () => ({ moveX: -0.35, faceYaw: -Math.PI / 2 }), undefined, { front: true }], ['run_front', 6, 90, () => ({ moveX: -1, faceYaw: -Math.PI / 2 }), undefined, { front: true }],
   ['combo', 1.7, 165, (f) => (f < 118 ? { attack: f % 2 === 0 } : {})], ['heavy', 3, 85, (f) => (f < 14 ? { heavy: f < 2, heavyHold: true } : {})], ['dash', 5, 80, (f) => (f < 2 ? { dodge: true, moveZ: 1 } : f < 42 ? { attack: f % 2 === 0 } : {})],
   ['dodge_front', 8, 45, tap('dodge', { moveZ: 1 })], ['dodge_back', 3, 45, tap('dodge', { moveZ: -1 })], ['dodge_left', 4, 45, tap('dodge', { moveX: 1 })], ['dodge_right', 4, 45, tap('dodge', { moveX: -1 })],
-  ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')], ['finale', { sword: 2.8, pistol: 4.2, bow: 4.2, daggers: 3 }[weapon] ?? 2.8, { axe: 175, daggers: 220 }[weapon] ?? 430, tap('ultimate'), undefined, weapon === 'axe' ? { wide: true } : { both: true }],
+  ['skill1', 2.4, 110, tap('skill1')], ['skill2', 4, weapon === 'greatsword' ? 110 : 75, tap('skill2')], ['ultimate', 2.8, 175, tap('ultimate')], ['finale', { sword: 2.8, pistol: 4.2, bow: 4.2, daggers: 3 }[weapon] ?? 2.8, { axe: 175, daggers: 220 }[weapon] ?? 430, tap('ultimate'), undefined, weapon === 'axe' ? { wide: true } : { both: true }],
   ['storm', 4, 390, tap('ultimate'), undefined, { both: true }], // 持續時間長的大招
   ['hit_light', 1.7, 60, () => ({}), tap('attack')], ['hit_heavy', 2, 130, () => ({}), (f) => (f < 20 ? { heavy: f < 2, heavyHold: true } : {})], ['stunned', 1.7, 120, () => ({}), tap('attack'), { daze: true }], ['defeated', 1.7, 130, () => ({}), tap('attack'), { last: true }],
 ];

@@ -1,5 +1,7 @@
+import * as THREE from 'three';
 import { foot } from './alderPoses.js';
 import * as G from './dornPoses.js';
+import { solve } from './reachRig.js';
 
 /**
  * 深淵・娜塔各組動作共用的姿勢與工具。握大劍的算法和多恩共用（dornPoses.js），姿勢是她自己的：
@@ -22,3 +24,24 @@ export const trail = ({ a = DRAG, e = -0.47, ...change } = {}) => G.one({
 /** 備戰：重心放在右腳、左手叉腰 */
 export const AKIMBO = [-0.42, 0.78, 1.15, 1.5];
 export const READY = Object.freeze(trail({ left: AKIMBO }));
+
+const GIRTH = [0.215, 0.185]; // 裙甲上緣的半寬與半深
+/** 劍從身體一側換到另一側時，柄尾會掃過腰：碰到就把手往外帶，多少隨深度連續變化 */
+export function clearHilt(p) {
+  let q = p;
+  for (let round = 0; round < 4; round++) {
+    const { grip, blade, waist } = solve({ ...q, spin: [0] });
+    const back = waist.turn.clone().invert(), push = new THREE.Vector3();
+    for (const z of [-0.12, -0.19, -0.26, -0.33]) {
+      const v = grip.clone().addScaledVector(blade, z).sub(waist.at).applyQuaternion(back);
+      if (v.y < -0.16 || v.y > 0.42) continue;
+      const e = Math.hypot(v.x / GIRTH[0], v.z / GIRTH[1]);
+      if (e >= 1) continue;
+      const out = new THREE.Vector3(v.x, 0, v.z).multiplyScalar(1 / Math.max(e, 0.3) - 1).applyQuaternion(waist.turn);
+      if (out.lengthSq() > push.lengthSq()) push.copy(out);
+    }
+    if (push.lengthSq() < 1e-8) break;
+    q = { ...q, hand: q.hand.map((n, i) => n + push.getComponent(i) * 0.8) };
+  }
+  return q;
+}

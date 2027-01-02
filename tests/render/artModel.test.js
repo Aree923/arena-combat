@@ -40,6 +40,7 @@ describe.each([
   ['雷羽・伊森', 'ethan', { element: 'thunder', weapon: 'bow', gender: 'male' }, 1600],
   ['雨星・艾米', 'amy', { element: 'water', weapon: 'pistol', gender: 'female' }, 1200],
   ['戰歌・蕾雅', 'leia', { element: 'physical', weapon: 'axe', gender: 'female' }, 1300],
+  ['深淵・娜塔', 'nata', { element: 'water', weapon: 'greatsword', gender: 'female' }, 1600],
 ])('正式角色模型：%s', (_, name, pick, weaponLimit) => {
   const spec = ART_SPECS[name];
   const { appearance } = createCharacterConfig(pick);

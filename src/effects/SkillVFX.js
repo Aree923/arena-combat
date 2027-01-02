@@ -193,7 +193,7 @@ export class SkillVFX {
       const staged = this.staged.has(zone.def.id); // 有專屬場景：零星的粒子少一點、小一點
       mesh.material.uniforms.mode.value = MODE[zone.owner.config.element];
       mesh.material.uniforms.size.value = zone.radius;
-      if (zone.def.zone.pull) this.#swirl(zone, glow, light, bursts);
+      if (zone.def.zone.pull && !staged) this.#swirl(zone, glow, light, bursts);
       mesh.position.set(zone.position.x, 0.025, zone.position.z);
       mesh.scale.setScalar(zone.radius);
       mesh.material.uniforms.color.value.set(glow);

@@ -6,6 +6,7 @@ import { READY as DORN_READY, clearWaist, fall, one, ready } from './dornPoses.j
 import { GUARD as ETHAN_GUARD, bowPose, draw, loose } from './ethanPoses.js';
 import { CARRY, READY as LEIA_READY, axePose, chop as heave } from './leiaPoses.js';
 import { CROSSED, GUARD as LISE_GUARD, OPEN, foot, pose } from './lisePoses.js';
+import { READY as NATA_READY, trail } from './nataPoses.js';
 import * as P from './poses.js';
 import { bakeReach, choreograph } from './reachRig.js';
 
@@ -107,7 +108,16 @@ const leia = () => ({
   ],
 });
 
-const OWN = { alder, lise, ethan, amy, dorn, leia };
+// ── 深淵・娜塔：像在水裡一樣慢慢沉下來，劍先碰地；站定後打個呵欠，把劍拖回身後 ─────────────
+const SINKING = (k) => trail({ at: [0, 0.02, 0], hips: [-0.12 + k * 0.06, -0.3, 0.06], spine: [-0.06, 0, 0], chest: [-0.06, 0, 0], look: [0.14, 0.05], hand: [-0.36, -0.2, 0.04], a: -1.7, e: -0.6, elbow: [-0.6, -0.6, -0.5], left: [0.5, 1.1 - k * 0.2, 0, 0.35], footL: foot(0.09, 0.14, 0.05, 0.6, 0.26 - k * 0.1), footR: foot(-0.1, -0.12, -0.3, 1, 0.16 - k * 0.1) });
+const SETTLE = trail({ at: [0, -0.17, 0], hips: [0.14, -0.35, 0.03], look: [0.12, 0.05], a: -1.9, e: -0.34, hand: [-0.32, -0.3, 0], left: [0.3, 0.6, 0.1, 0.5] });
+const SLEEPY = trail({ at: [-0.02, -0.02, -0.01], hips: [-0.03, -0.45, 0.06], spine: [-0.06, -0.05, -0.03], chest: [-0.08, -0.05, -0.02], look: [-0.1, -0.1], a: -2.4, e: -0.44, left: [1.15, 0.05, 0.75, 2.15] });
+const nata = () => ({
+  bake: bakeReach, even: true, path: [[0, [0, 1.7, -0.5]], [0.62, GROUND]], cues: [[0.6, 1]],
+  keys: [[0, SINKING(0)], [0.34, SINKING(1)], [0.54, SINKING(1)], [0.68, SETTLE], [0.84, SETTLE], [1.12, SLEEPY], [1.55, SLEEPY], [1.95, NATA_READY]],
+});
+
+const OWN = { alder, lise, ethan, amy, dorn, leia, nata };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {

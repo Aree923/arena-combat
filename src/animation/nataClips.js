@@ -1,7 +1,7 @@
 import { RAD, TAU, foot, pose } from './alderPoses.js';
 import { stride } from './gait.js';
 import { nataReactions, nataSkills } from './nataActs.js';
-import { AKIMBO, READY, clearWaist, fall, sweep, trail } from './nataPoses.js';
+import { AKIMBO, READY, clearHilt, clearWaist, fall, sweep, trail } from './nataPoses.js';
 import { bakeReach, choreograph as blend, solve } from './reachRig.js';
 
 /**
@@ -9,7 +9,7 @@ import { bakeReach, choreograph as blend, solve } from './reachRig.js';
  * 她不使力，力氣都是劍的：一甩出去，身體就被劍拉著走，連段的每一下都接著上一下的慣性。
  * 只換畫面，前搖、有效、後搖全部讀自攻擊定義。
  */
-const choreograph = (keys) => { const sample = blend(keys); return (t) => clearWaist(sample(t)); };
+const choreograph = (keys) => { const sample = blend(keys); return (t) => clearHilt(clearWaist(sample(t))); };
 const turned = (spin, p) => pose(p, { spin: [spin] });
 
 /** 判定區間內劍掃過整個扇形。way：1 由右向左、-1 由左向右 */
@@ -23,7 +23,7 @@ const over = ({ arc }, way, k, { low, feet, ...style }) => sweep(way * (arc / 2 
 const CARRY = sweep(0.3, -0.36, 1, { lag: 0.05, lean: 0.1, drop: -0.1, high: -0.22, far: 0.36, lead: [0, -1, 0.2], footL: foot(0.14, 0.06, 0.2, 0.1, 0.02), footR: foot(-0.15, -0.02, -0.4, 0.1, 0.02) });
 /** 左手放開，右手把劍從身體前方提過去 */
 const ACROSS = trail({ a: -0.62, e: -0.34, hand: [-0.3, -0.12, 0.3], elbow: [-1, -0.2, 0], at: [0, -0.08, 0], hips: [0.06, -0.1, 0.02], left: [0.7, 0.3, 0.2, 0.7], footL: foot(0.13, 0.1, 0.15), footR: foot(-0.15, -0.06, -0.5, 0.06, 0.01) });
-const ASIDE = trail({ a: -1.45, e: -0.42, hand: [-0.43, -0.12, 0.04], at: [-0.01, -0.07, 0], hips: [0.05, -0.2, 0.03], left: [0.5, 0.3, 0.2, 0.6] });
+const ASIDE = trail({ a: -1.45, e: -0.42, hand: [-0.43, -0.12, 0.04], at: [-0.01, -0.07, 0], hips: [0.05, -0.2, 0.03], left: [-0.1, 0.6, 0.8, 1.15] });
 
 /** 第一段：拖在後面的劍直接甩出來，由右往左 */
 const CUT1 = { rise: -0.06, low: 0.02, drop: -0.15, lean: 0.16, feet: { footR: foot(-0.15, 0.32, -0.1), footL: foot(0.16, -0.26, 0.5, 0.4) } };
@@ -54,7 +54,7 @@ const MIDFALL = fall(38 * RAD, { at: [0, -0.15, 0.08], hips: [0.24, 0.05, 0], sp
 const SMASH = fall(-22 * RAD, { at: [0, -0.31, 0.12], hips: [0.48, 0.1, 0], spine: [0.2, 0.05, 0], chest: [0.12, 0.05, 0], look: [0.08, 0], mid: [0, -0.3, 0.28], footL: foot(0.17, 0.42, 0.08), footR: foot(-0.18, -0.36, -0.5, 0.6) });
 const LEAN = fall(-21 * RAD, { at: [0, -0.24, 0.08], hips: [0.34, 0.06, 0], spine: [0.16, 0.03, 0], chest: [0.1, 0.03, 0], look: [0.04, 0], mid: [0, -0.31, 0.28], footL: foot(0.16, 0.38, 0.08), footR: foot(-0.17, -0.32, -0.5, 0.45) });
 function smashTail({ windup: w, active: v, recovery: r }, spin = 0) {
-  return [[w + v * 0.22, MIDFALL], [w + v * 0.72, SMASH], [w + v + r * 0.2, SMASH], [w + v + r * 0.42, LEAN], [w + v + r * 0.64, ACROSS], [w + v + r * 0.82, ASIDE], [w + v + r, READY]].map(([t, p]) => [t, turned(spin, p)]);
+  return [[w + v * 0.22, MIDFALL], [w + v * 0.72, SMASH], [w + v + r * 0.2, SMASH], [w + v + r * 0.4, LEAN], [w + v + r * 0.6, ACROSS], [w + v + r * 0.78, ASIDE], [w + v + r, READY]].map(([t, p]) => [t, turned(spin, p)]);
 }
 /** 第三段：停不下來，乾脆順著轉一圈，把劍從背後甩到頭頂再砸下 */
 function spun(def) {
