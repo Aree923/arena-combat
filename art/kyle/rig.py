@@ -1,6 +1,6 @@
 """凱爾的綁定與匯出。通用的部分沿用 art/alder/rig.py 與 art/amy/rig.py，這裡只寫他的權重規則。
 用法：先跑 kyle.py，再 python3 art/kyle/rig.py out/kyle（讀 kyle.blend，輸出 rigged.blend 與 kyle.glb）
-網格：body（含單手劍，直接綁在右手骨）、face、shadow（陰影用的簡化網格）"""
+網格：body（含單手劍，反手握，直接綁在右手骨）、face、shadow（陰影用的簡化網格）"""
 import os, sys
 _d = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(_d, '../alder'))
 import importlib.util
@@ -59,7 +59,7 @@ def export(out, shadow=6000):
         c = o.users_collection[0].name; o.data.name = o.name
         if o.name.endswith('.001'): bpy.data.objects.remove(o); continue
         if c == '劍':
-            for v in o.data.vertices: v.co = [v.co[i]+d[i] for i in range(3)]
+            for v in o.data.vertices: v.co = [-v.co[0]+d[0], -v.co[1]+d[1], v.co[2]+d[2]]  # 反手握：繞垂直軸轉半圈，刀身從小指那側出去（Blender 的 -Y 是前方）
         sets['face' if c in ('臉', '頭髮', '身體') else 'body'].append(o); R.rig(o, arm)
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/rigged.blend', compress=True)
     J = {k: R.join(v, k, arm) for k, v in sets.items()}; cp = []

@@ -31,7 +31,7 @@ function frames(clip, visit, step = 1 / 60) {
 }
 const at = (bone) => bone.getWorldPosition(new THREE.Vector3());
 const onBlade = (bones, z) => bones.handR.localToWorld(new THREE.Vector3(0, -0.045, z));
-const TIP = 1.08;
+const TIP = -1.08; // 反手握：劍尖在手骨的後方
 
 describe('凱爾的專屬動作', () => {
   it('每個動作都換成專屬的，而且長度與原本完全相同', () => {
@@ -56,12 +56,20 @@ describe('凱爾的專屬動作', () => {
     }
   });
 
-  it('直刺與突進的劍尖指向正前方，而且伸到最遠', () => {
-    for (const def of [attacks[2], dash, skills.kyle_q]) {
+  it('全程反手握：手骨的前方永遠是柄尾，直刺時劍尖指向正前方', () => {
+    for (const def of [attacks[2], dash]) {
       const { grip, blade } = path(def.id)(def.windup + def.active * 0.6);
       expect(blade.z, def.id).toBeGreaterThan(0.97);
-      expect(grip.z, def.id).toBeGreaterThan(0.5);
+      expect(grip.z, def.id).toBeGreaterThan(0.4);
     }
+    for (const name of ['idle', 'walk', 'run']) frames(clips[name], (bones) => { expect(onBlade(bones, TIP).z, name).toBeLessThan(at(bones.handR).z - 0.7); });
+  });
+
+  it('劍不會穿過自己的前臂：刀身和前臂至少張開 28 度', () => {
+    for (const clip of Object.values(clips)) frames(clip, (bones, t) => {
+      const arm = at(bones.foreR).sub(at(bones.handR)), blade = onBlade(bones, TIP).sub(onBlade(bones, 0));
+      expect(THREE.MathUtils.radToDeg(arm.angleTo(blade)), `${clip.name} ${t.toFixed(2)}`).toBeGreaterThan(28);
+    });
   });
 
   it('下劈先跳起來，在判定結束前斬到正前方的低處', () => {

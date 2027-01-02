@@ -11,7 +11,7 @@ const STEPS = 72;
 const CUTS = 5; // 輪流用的嵐斬
 const LAST = CUTS; // 最後一刀
 const RIFTS = 4; // 技能「嵐牙突進」沿路留下的風隙
-const TIP = new THREE.Vector3(0, -0.045, 1.02); // 劍尖，手骨座標
+const TIP = new THREE.Vector3(0, -0.045, -1.02); // 劍尖，手骨座標；他反手握劍，所以在後方
 const Z = new THREE.Vector3(0, 0, 1);
 /** 每一記嵐斬的傾斜角，一左一右交錯 */
 const TILTS = [0.5, Math.PI - 0.45, 1.15, Math.PI - 0.1, 0.15, Math.PI - 1.0, 0.8];
