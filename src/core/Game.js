@@ -143,10 +143,11 @@ export class Game {
     this.online = new OnlineMode(this);
     // 所有按鈕共用點擊音；同時藉由使用者手勢解鎖音效
     ui.addEventListener('click', (e) => {
-      if (!e.target.closest('button, label')) return;
+      const pressed = e.target.closest('button, label');
+      if (!pressed) return;
       this.audio.unlock();
       this.music.start();
-      this.audio.play('ui_click');
+      this.audio.play(pressed.matches('.primary') ? 'ui_confirm' : /^(返回|離開|取消)/.test(pressed.textContent) ? 'ui_back' : 'ui_click');
       if (this.input.touch && !e.target.closest('.fullscreen-toggle')) this.fullscreen.enterAutomatically();
     }, { capture: true });
     this.account.onChange(() => this.#onAccount());
