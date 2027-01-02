@@ -71,6 +71,20 @@ describe('大招的專屬場景', () => {
     expect(last).toBe(0);
   });
 
+  it('elsa：看得到冰的時候就是打不到她的時候；冰擋下攻擊會有反應，破冰後冰就不見', () => {
+    let wrong = 0, seen = 0, rays = 0;
+    play('elsa', 'water_bow_female', 9, { each: (stage, i) => {
+      const { isEncased } = sim.player;
+      seen += isEncased;
+      if (i > 5 && stage.ice.visible !== isEncased) wrong += 1;
+      if (i === 30) { expect(stage.rays.visible).toBe(false); sim.events.emit('shielded', { attacker: sim.enemy, target: sim.player }); }
+      if (i === 31) rays = stage.rays.visible;
+    } });
+    expect(seen).toBeGreaterThan(150);
+    expect(wrong).toBeLessThanOrEqual(2); // 破冰的前後一兩幀
+    expect(rays).toBe(true);
+  });
+
   it.each(CAST)('%s：場景接手的招式都真的存在，面數與繪製次數很少', (name, id, distance) => {
     for (const skill of ART_SPECS[name].stage.owns) expect(SKILLS[skill]).toBeDefined();
     let faces = 0, draws = 0;

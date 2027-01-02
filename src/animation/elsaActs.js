@@ -111,8 +111,8 @@ export const KNEEL = bowPose(GUARD, { ...FREE, at: [0, -0.45, 0.02], hips: [0.22
  * 大招 萬鏡箭雨：按下的瞬間冰從腳底往上把她整個封住（無敵），背後六塊水晶石飛去對手身後立成鏡陣，
  * 光從冰的尖端射出去自己折；每折中一下冰就多一道裂痕，最後一擊之後破冰，往四周炸開
  */
-/** 冰封的起訖（秒）與破冰的範圍（公尺）：讀自技能定義，動作與特效共用 */
-export const encased = ({ windup: w, active: v, recovery: r, encase = {} }) => ({ to: w + v + r - 0.45, radius: 4, warn: 0.6, ...encase });
+/** 第幾秒破冰：冰封從按下的瞬間到有效時間結束（見 Character.isEncased），動作與特效共用 */
+export const encased = ({ windup, active }) => windup + active;
 const GATHER = bowPose(GUARD, { ...FREE, at: [0, -0.1, 0], hips: [0.12, -0.1, 0], spine: [0.1, 0, 0], chest: [0.1, 0, 0], look: [0.3, 0], grip: [0.2, 1.02, 0.28], aim: [0.55, -0.2, 0.8], up: [0.3, 0.93, 0.05], hand: [0.02, -0.2, 0.26], blade: [0.6, 0.6, 0.3], edge: [0, 0.3, -1], elbow: [-0.8, -0.5, 0.1], elbowL: [0.8, -0.5, 0.1], footL: foot(0.05, 0.05, 0.05), footR: foot(-0.06, -0.06, -0.3, 0.3) });
 /** 冰裡：抱著弓，腳尖朝下浮著，低頭閉目，完全不動 */
 const FROZEN = bowPose(GUARD, { ...FREE, at: [0, 0.13, 0], hips: [0.02, 0, 0], spine: [0.03, 0, 0], chest: [0.02, 0, 0], look: [0.3, 0], grip: [0.09, 1.25, 0.24], aim: [0.75, 0.1, 0.65], up: [0.28, 0.95, -0.1], hand: [0.12, -0.14, 0.24], blade: [0.75, 0.6, 0.15], edge: [0, 0.2, -1], elbow: [-0.7, -0.75, 0.1], elbowL: [0.7, -0.75, 0.1], footL: foot(0.035, 0.0, 0, 1.25, 0.2), footR: foot(-0.035, -0.05, 0, 1.3, 0.22) });
@@ -120,7 +120,7 @@ const FROZEN = bowPose(GUARD, { ...FREE, at: [0, 0.13, 0], hips: [0.02, 0, 0], s
 const SHATTER = bowPose(GUARD, { ...FREE, at: [0, 0.03, 0], hips: [-0.06, -0.15, 0], spine: [-0.08, 0, 0], chest: [-0.14, 0, 0], look: [-0.08, 0], grip: [0.56, 1.34, 0.12], aim: [0.9, 0.05, 0.4], up: [0.25, 0.96, -0.1], hand: [-0.44, 0.08, 0.08], blade: [-0.8, 0.55, 0.2], edge: [0, 0.2, 1], elbow: [-0.3, -0.5, -0.7], elbowL: [0.3, -0.5, -0.7], footL: foot(0.07, 0.12, 0.1, 0.5), footR: foot(-0.08, -0.14, -0.4, 0.7, 0.02) });
 function arrayKeys(def) {
   const end = def.windup + def.active + def.recovery;
-  const to = Math.min(encased(def).to, end - 0.1);
+  const to = Math.min(encased(def), end - 0.1);
   const left = end - to;
   return [[0, GUARD], [0.09, GATHER], [0.24, FROZEN], [to - 0.1, FROZEN], [to, pose(FROZEN, { at: [0, 0.1, 0], look: [0.36, 0] })], [to + Math.min(0.07, left * 0.3), SHATTER], [to + left * 0.55, pose(SHATTER, { at: [0, 0, 0] })], [end, GUARD]];
 }
@@ -129,7 +129,7 @@ export const HANDOVER = 0.8; // 起手的幾成時，六塊水晶石離開她
 function arrayStones(def) {
   const { windup: w } = def;
   const end = w + def.active + def.recovery;
-  const to = Math.min(encased(def).to, end - 0.1);
+  const to = Math.min(encased(def), end - 0.1);
   const tiny = (list) => list.map(([x, y, z, roll]) => [x, y, z, roll, 0.001]);
   const ring = hexagon([0, 1.5, -0.12], 0.78, 1.2);
   const wide = formation((s, row, i, [x, y, z]) => [x * 1.9, y + row * 0.25, z - 0.25, s * row * -0.5]);

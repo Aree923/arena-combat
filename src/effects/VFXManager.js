@@ -50,6 +50,7 @@ export class VFXManager {
     events.on('escaped', ({ character }) => this.#ring(this.#p.copy(character.position).setY(1), 0xffffff, { size: 1.3, life: 0.3 }));
     events.on('blinked', (e) => this.#onBlinked(e));
     events.on('rushed', (e) => { for (const stage of this.stages) if (stage.owner === e.character) stage.onRush?.(e); });
+    events.on('shielded', (e) => { for (const stage of this.stages) if (stage.owner === e.target) stage.onShield?.(e); });
     events.on('inkBurst', (e) => { for (const stage of this.stages) if (stage.owner === e.character) stage.onInkBurst?.(e); });
     events.on('cloneBurst', (e) => { for (const stage of this.stages) if (stage.owner === e.owner) stage.onBurst?.(e); });
     events.on('dodged', ({ character }) => this.#dust(character.position, 8, 1.6));

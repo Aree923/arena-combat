@@ -79,7 +79,7 @@ describe('艾莎的專屬動作', () => {
 
   it('大招：馬上進到冰裡而且完全不動，從頭到尾不拉弓；破冰時兩臂張開，水晶石結束時回到原位', () => {
     const def = character.skills.list.find((d) => d.id === 'elsa_u');
-    const { to } = encased(def);
+    const to = encased(def);
     const at = play(clips.elsa_u);
     const still = { hand: pos(at(0.3).handL), head: pos(at(0.3).head) };
     for (let t = 0.3; t < to - 0.12; t += 0.1) { const b = at(t); expect(pos(b.handL).distanceTo(still.hand), `${t}`).toBeLessThan(0.005); expect(pos(b.head).distanceTo(still.head), `${t}`).toBeLessThan(0.005); }

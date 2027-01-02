@@ -135,6 +135,7 @@ export class MirrorStage extends UltimateStage {
   #crack = 0;
   #broke = -1; // 破冰後過了幾秒；-1 還沒破
   #radius = 4;
+  #blast = null; // 破冰的落點：出現時開始預告，落下時冰就炸開
   #home = new THREE.Vector3();
   #loosed = true;
   #p = new THREE.Vector3();
@@ -145,7 +146,7 @@ export class MirrorStage extends UltimateStage {
   #turn = new THREE.Quaternion();
 
   constructor(scene, view, hazards, tools) {
-    super(scene, view, hazards, tools, { ultimate: 'elsa_u', beat: 'elsa_u' });
+    super(scene, view, hazards, tools, { ultimate: 'elsa_u', beat: 'elsa_u', finale: 'elsa_break' });
     const colors = () => ({ color: tint(BLUE), light: tint(ICE), deep: tint(DEEP) });
     const states = (geometry, count) => { const s = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage); geometry.setAttribute('state', s); return s; };
     const crystal = crystalGeometry(), sliver = shardGeometry(), ray = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
@@ -170,6 +171,7 @@ export class MirrorStage extends UltimateStage {
     this.#loosed = false;
     this.#ice = this.#crack = this.#iceHeat = 0;
     this.#broke = -1;
+    this.#blast = null;
     this.#shots.clear();
     this.#heat.fill(0);
     this.pool.material.uniforms.broken.value = 0;
@@ -179,6 +181,7 @@ export class MirrorStage extends UltimateStage {
   get #total() { return this.owner.skills.list.find((s) => s.id === this.ids.ultimate).waves.count; }
 
   onFall(strike, index) {
+    if (strike.def.shatters) { this.#blast = strike; this.#radius = strike.radius; return; } // 破冰的預告
     const { x, z } = strike.position;
     if (!this.#locked) { // 第一箭出手：六塊水晶石飛去對手身後
       this.#locked = true;
@@ -199,6 +202,7 @@ export class MirrorStage extends UltimateStage {
   }
 
   onLand(strike, index) {
+    if (strike.def.shatters) { this.#blast = null; if (this.#broke < 0) this.#break(); return; }
     const { x, z } = strike.position;
     if (strike === this.#last) { this.#bloom(x, z); return; }
     const shot = this.#shots.get(strike);
@@ -211,6 +215,29 @@ export class MirrorStage extends UltimateStage {
     this.mark(this.owner, this.#p.set(x, 0.07, z), { flat: true, form: 'round', size: 1.2 * grow, life: 0.28, color: BLUE, light: ICE });
     this.#burst(x, 0.15, z, 2 + (index >> 2), 2.4 * grow, 0.34 * grow);
     for (let i = 0; i < 7; i++) this.particles.spawn({ position: this.#p.set(x, 0.3, z), velocity: this.#v.set((Math.random() - 0.5) * 7, 1.5 + Math.random() * 4 * grow, (Math.random() - 0.5) * 7), color: i % 2 ? BLUE : ICE, life: 0.28, size: 0.07, drag: 3, stretch: 1.2 });
+  }
+
+  /** 冰擋下一擊：面向對手的那一側亮起一片六角形，冰多一道裂痕，碎冰往外彈 */
+  onShield({ attacker }) {
+    if (this.#broke >= 0) return;
+    this.#iceHeat = Math.max(this.#iceHeat, 0.55);
+    this.#crack = Math.min(0.8, this.#crack + 0.12);
+    const dir = this.#s.set(attacker.position.x - this.#home.x, 0, attacker.position.z - this.#home.z).normalize();
+    const at = (k, r, out) => { const a = (k / 6) * Math.PI * 2; return out.set(this.#home.x + dir.x * 0.82 + dir.z * Math.sin(a) * r, 1.2 + Math.cos(a) * r, this.#home.z + dir.z * 0.82 - dir.x * Math.sin(a) * r); };
+    for (let k = 0; k < 6; k++) { this.#beam(at(k, 0.62, this.#p), at(k + 1, 0.62, this.#v), 0.3, 0.05); if (k % 2) this.#beam(at(k, 0.62, this.#p), at(k + 3, 0.62, this.#v), 0.18, 0.03); }
+    at(0, 0, this.#p);
+    this.#burst(this.#p.x, this.#p.y, this.#p.z, 4, 2.4, 0.26);
+    const { x, y, z } = this.#p;
+    for (let i = 0; i < 12; i++) this.particles.spawn({ position: this.#p.set(x, y, z), velocity: this.#v.set(dir.x * 5 + (Math.random() - 0.5) * 7, (Math.random() - 0.3) * 6, dir.z * 5 + (Math.random() - 0.5) * 7), color: i % 2 ? BLUE : ICE, life: 0.26, size: 0.08, drag: 3, stretch: 1.3 });
+  }
+
+  /** 破冰打中：冰刺在對手身上炸成一團碎冰 */
+  onHit(attack, point) {
+    if (attack.id !== 'elsa_break') return;
+    const { x, y, z } = point;
+    this.#burst(x, y, z, 8, 4, 0.4);
+    this.mark(this.owner, this.#p.set(x, y, z), { element: 'none', size: 1.3, life: 0.22, color: BLUE, light: ICE });
+    for (let i = 0; i < 14; i++) this.particles.spawn({ position: this.#p.set(x, y, z), velocity: this.#v.set((Math.random() - 0.5) * 11, (Math.random() - 0.2) * 7, (Math.random() - 0.5) * 11), color: i % 2 ? BLUE : ICE, life: 0.3, size: 0.09, drag: 3, stretch: 1.4 });
   }
 
   /** 每折中一下，冰就多一道裂痕，掉下一點碎冰 */
@@ -262,15 +289,15 @@ export class MirrorStage extends UltimateStage {
     this.#ring = Math.min(1, this.#ring + dt * 2.6);
     for (let i = 0; i < COUNT; i++) this.#heat[i] = Math.max(0, this.#heat[i] - dt * 4);
     const t = attack ? attack.elapsed / attack.def.windup : 9;
+    let aim = null;
+    for (const strike of falling.keys()) if (!strike.def.shatters) aim = strike;
     if (this.#mode === 'none' && attack && !this.#locked && t >= HANDOVER) { this.#mode = 'lift'; this.#clock = 0; }
-    if ((this.#mode === 'lift' && !attack) || (this.#mode === 'array' && !attack && !falling.size) || !owner.isAlive) { if (this.#mode !== 'none' && this.#mode !== 'bloom') this.#mode = 'fade'; }
+    if ((this.#mode === 'lift' && !attack) || (this.#mode === 'array' && !attack && !aim) || !owner.isAlive) { if (this.#mode !== 'none' && this.#mode !== 'bloom') this.#mode = 'fade'; }
     if (!owner.isAlive && this.#mode === 'bloom') this.#clock = Math.max(this.#clock, HOLD);
     if (this.#mode !== 'bloom') {
       const near = this.#locked ? this.#center : owner.position;
       this.#away.set(near.x - camera.position.x, 0, near.z - camera.position.z).normalize();
     }
-    let aim = null;
-    for (const strike of falling.keys()) aim = strike;
     if (aim && this.#mode === 'array') { // 鏡陣跟著對手滑動
       this.#p.set(aim.position.x, 0, aim.position.z).sub(this.#center);
       this.#center.addScaledVector(this.#p, Math.min(1, dt * 5));
@@ -452,21 +479,20 @@ export class MirrorStage extends UltimateStage {
     const { ice, frost, owner } = this;
     const live = attack && owner.isAlive;
     if (live) {
-      const { to, radius, warn } = encased(attack.def);
+      const to = encased(attack.def);
       const t = attack.elapsed;
-      this.#radius = radius;
+      const radius = this.#radius;
       this.#home.set(owner.position.x, 0, owner.position.z);
       if (this.#broke < 0) {
         this.#ice = ease((t - 0.03) / 0.2);
         const last = clamp01((t - to + 0.22) / 0.22);
         this.#crack = Math.max(this.#crack, last);
         this.#iceHeat = Math.max(this.#iceHeat, 1 - clamp01((t - 0.12) / 0.2), last ** 3);
-        const near = clamp01((t - to + warn) / warn); // 預告開始前，冰霜只在她腳邊
+        const near = this.#blast ? 1 - this.#blast.remaining / this.#blast.delay : 0; // 預告開始前，冰霜只在她腳邊
         frost.material.uniforms.charge.value = 1.15 / radius * ease(t / 0.3) + (1 - 1.15 / radius) * near ** 1.4;
         frost.material.uniforms.warn.value = ease(near * 5);
-        if (t >= to) this.#break();
       }
-    } else if (this.#broke < 0 && this.#ice > 0) this.#ice = 0; // 中途倒下：冰直接散掉
+    } else if (this.#broke < 0) this.#ice = 0; // 中途倒下：冰直接散掉
     if (this.#broke >= 0) this.#broke += dt;
     this.#iceHeat = Math.max(0, this.#iceHeat - dt * 3.5);
     ice.visible = this.#broke < 0 && this.#ice > 0;
