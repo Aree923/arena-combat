@@ -77,6 +77,7 @@ export class CombatSystem {
         const prey = strike.def.certain && characters.find((c) => c !== strike.owner && c.isAlive);
         if (prey) Object.assign(strike.position, { x: prey.position.x, z: prey.position.z }); // 必中：落點就是對手現在的位置
         this.events.emit('strikeLanded', { strike });
+        if (strike.def.shatters) this.events.emit('iceBroken', { character: strike.owner, position: { ...strike.position }, radius: strike.radius });
         if (strike.def.strokes) this.events.emit('inkBurst', { character: strike.owner, position: { ...strike.position }, radius: strike.radius, strokes: strike.def.strokes });
         if (strike.def.strike.zone) this.hazards.spawnZone(strike.owner, typeof strike.def.strike.zone === 'string' ? SKILLS[strike.def.strike.zone] : strike.def.strike.zone, strike.position);
         for (const target of characters) {
@@ -109,7 +110,7 @@ export class CombatSystem {
       if (!attack.isHitting) continue;
       attack.advanceRound();
       const def = attack.currentHit;
-      if (foe.isAlive && !foe.isProtected && !foe.isInvulnerable && !attack.hitIds.has(foe.id) && this.#reaches(clone, foe)) {
+      if (foe.isAlive && !attack.hitIds.has(foe.id) && !foe.isProtected && !foe.isInvulnerable && this.#reaches(clone, foe) && !this.#shielded(owner, foe, attack)) {
         attack.hitIds.add(foe.id);
         hits.push({ attacker: owner, clone, target: foe, def, origin: clone.position });
       }
@@ -163,6 +164,7 @@ export class CombatSystem {
   #release(attacker, action, characters) {
     const { def } = action;
     if (def.rush) this.#scatter(attacker, action, characters);
+    if (def.encase) this.#crack(attacker, action);
     const { count, interval } = def.waves ?? { count: 1, interval: 0 };
     if (action.releases >= count || action.elapsed < def.windup + action.releases * interval - 1e-9) return;
     const index = action.releases;
@@ -292,6 +294,7 @@ export class CombatSystem {
   /** @param {{def:object, hitIds:Set, evadedIds:Set}} record 攻擊或投射物，用來避免重複結算 */
   #connects(attacker, target, record) {
     if (target === attacker || !target.isAlive || record.hitIds.has(target.id)) return false;
+    if (this.#shielded(attacker, target, record)) return false;
     if (record.def.certain || target.bound > 0) return true;
     if (target.isProtected) return false;
     if (record.def.dodgeable && target.isInvulnerable) {
@@ -306,6 +309,30 @@ export class CombatSystem {
       return false;
     }
     return true;
+  }
+
+  /** 冰封中的目標擋下一切，連必中也一樣。不算閃避，所以不給反擊與能量；投射物撞上冰就碎掉 */
+  #shielded(attacker, target, record) {
+    if (!target.isEncased) return false;
+    if (record.direction && !record.def.projectile.pierce && !record.def.projectile.returns) record.caught = true;
+    if (!record.evadedIds.has(target.id)) {
+      record.evadedIds.add(target.id);
+      this.events.emit('shielded', { attacker, target });
+    }
+    return true;
+  }
+
+  /** 冰封：起手的那一步結冰；提早放出破冰的預告，讓它剛好在冰封結束時炸開 */
+  #crack(attacker, action) {
+    const { encase, windup, active } = action.def;
+    if (!action.encased) {
+      action.encased = true;
+      this.events.emit('encased', { character: attacker, seconds: windup + active });
+    }
+    const blast = SKILLS[encase];
+    if (action.cracked || action.elapsed < windup + active - blast.strike.delay) return;
+    action.cracked = true;
+    this.hazards.spawnStrike(attacker, blast, attacker.position);
   }
 
   #direction(attacker, target, origin, fallback) {
@@ -403,7 +430,7 @@ export class CombatSystem {
     this.#eruptZone(zone, ticked, characters);
     const { damage, height, pull, cage } = zone.def.zone;
     for (const target of characters) {
-      if (target === zone.owner || !target.isAlive || target.isInvulnerable) continue;
+      if (target === zone.owner || !target.isAlive || target.isInvulnerable || target.isEncased) continue;
       if (cage) this.#confine(target, zone);
       if (target.isProtected || !circleHits(zone.position, zone.radius, height, target.position, target.body)) continue;
       if (pull) this.#pull(target, zone.position, pull);
@@ -444,6 +471,7 @@ export class CombatSystem {
   }
 
   #statusTick(target, amount, source, id) {
+    if (amount >= 0 && target.isEncased) return; // 冰封中，身上的燃燒之類也傷不到
     if (amount >= 0) this.#damageOverTime(target, amount, source, id);
     else {
       const healed = target.heal(-amount);

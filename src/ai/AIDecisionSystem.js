@@ -53,6 +53,7 @@ export class AIDecisionSystem {
   pickSkill(distance) {
     const { skills } = this.character;
     const holdUltimate = this.profile.savesUltimate && !this.#targetIsVulnerable;
+    if (this.target.isEncased) return null; // 冰封中打不進去，技能留著
     const usable = (slot) => skills.isReady(slot) && this.#inRange(slot, distance);
     if (!holdUltimate && usable('ultimate') && this.#hasStacked()) return 'ultimate';
     const options = ['skill1', 'skill2'].filter((slot) => usable(slot) && (this.#isFar(slot, distance) || this.#worthSpending(slot)));
@@ -119,6 +120,7 @@ export class AIDecisionSystem {
   /** 連段打中後要不要接技能 */
   comboSkill(distance) {
     const { skills } = this.character;
+    if (this.target.isEncased) return null;
     if (this.profile.comboUltimate && skills.isReady('ultimate') && this.#inRange('ultimate', distance) && this.#hasStacked()) return 'ultimate';
     if (!this.chance(this.profile.comboSkillChance)) return null;
     const options = ['skill1', 'skill2'].filter((slot) => {

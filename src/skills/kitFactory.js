@@ -49,10 +49,11 @@ const freezeProjectile = (weapon, { style, range = 20, ...o }) => (style === 'ar
 export function kit(id, family, weapon, build) {
   const own = (key) => (key ? `${id}_${key}` : key);
   const link = (o) => {
-    const { blast, strike, zone, projectile } = o;
+    const { blast, encase, strike, zone, projectile } = o;
     return {
       ...o,
       ...(blast && { blast: own(blast) }),
+      ...(encase && { encase: own(encase) }),
       ...(strike && { strike: { ...strike, ...(strike.skill && { skill: own(strike.skill) }), ...(strike.zone && { zone: own(strike.zone) }) } }),
       ...(zone && { zone: { ...zone, ...(zone.eruption && { eruption: own(zone.eruption) }), ...(zone.finale && { finale: own(zone.finale) }) } }),
       ...(projectile && { projectile: freezeProjectile(weapon, { ...projectile, ...(projectile.trail && { trail: { ...projectile.trail, skill: own(projectile.trail.skill) } }) }) }),

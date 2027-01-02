@@ -23,6 +23,9 @@ export class AttackAction {
     /** 連刺大招：繞行方向，以及對手是否已被定住 */
     this.turn = 0;
     this.caught = false;
+    /** 冰封大招：是否已結冰、是否已放出破冰的預告 */
+    this.encased = false;
+    this.cracked = false;
     /** 已放出的波數（投射物、打擊） */
     this.releases = 0;
     /** 多段命中目前的段次 */

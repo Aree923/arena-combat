@@ -69,7 +69,8 @@ export const WATER_SKILLS = Object.freeze([
   kit('elsa', 'water', 'bow', ({ Q, E, U, hit, shot }) => [
     Q('折光五矢', '五箭往外散開，再折回對手身上', 'shot', { multiplier: 0.32, windup: 0.32, active: 0.1, reaction: 'light', poise: 9, energyGain: 4, cooldown: 7.5, status: 'soaked', waves: { count: 5, interval: 0.02 }, projectile: { style: 'arrow', speed: 24, turnRate: 2.6, range: 19, halfWidth: 0.2, spread: [-0.8, -0.4, 0, 0.4, 0.8] } }),
     E('水鏡牆', '在對手周圍立起水鏡，輪流反射射擊', 'field', { cooldown: 12, zone: { place: 'target', follow: 2.4, radius: 4, duration: 3.6, interval: 0.45, damage: 3, height: 1.9, eruption: 'beam' } }),
-    U('萬鏡箭雨', '鏡陣展開，箭從四面八方射入', 'rain', { multiplier: 1.05, active: 1.7, fx: FALL, status: 'soaked', waves: { count: 13, interval: 0.125 }, early: { multiplier: 0.22, reaction: 'flinch', knockback: 0.2, poise: 4 }, strike: { place: 'target', delay: 0.45, radius: 1.6, growth: 0.1, lead: 0.85 } }),
+    U('萬鏡箭雨', '把自己冰封，鏡陣從四面八方射箭，最後破冰炸開', 'rain', { encase: 'break', multiplier: 0.12, active: 2.1, fx: FALL, status: 'soaked', reaction: 'flinch', knockback: 0.2, poise: 4, waves: { count: 13, interval: 0.125 }, strike: { place: 'target', delay: 0.45, radius: 1.6, growth: 0.1, lead: 0.85 } }),
+    hit('break', '破冰', 'U', { shatters: true, delay: 0.6, radius: 4, multiplier: 1.2, reaction: 'knockback', knockback: 12, poise: 45, status: 'soaked' }),
     hit('beam', '鏡光', 'E', { delay: 0.26, radius: 1.3, lead: 0.5, multiplier: 0.22, reaction: 'flinch', poise: 5 }),
     shot('split', '折射箭', 'Q', { multiplier: 0.24, projectile: { style: 'arrow', speed: 32, range: 20, halfWidth: 0.16, turnRate: 0.8 } }),
   ]),

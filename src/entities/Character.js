@@ -107,6 +107,12 @@ export class Character {
     return this.state.is(C.DODGING) && t >= this.dodge.invulnerableFrom && t <= this.dodge.invulnerableTo;
   }
 
+  /** 大招把自己冰封的期間：什麼都傷不到，直到破冰（見技能的 encase） */
+  get isEncased() {
+    const { attack } = this;
+    return !!attack?.def.encase && attack.phase !== ATTACK_PHASE.RECOVERY && attack.phase !== ATTACK_PHASE.DONE;
+  }
+
   get forward() {
     return { x: sin(this.yaw), z: cos(this.yaw) };
   }
