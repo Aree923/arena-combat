@@ -10,6 +10,7 @@ const STABS = 11; // 大招最多幾刺
 const LAST = STABS; // 收尾的那一大筆
 const TRAIL = STABS + 1; // 銀流步在地上拖出的一筆
 const COUNT = STABS + 2;
+const BLOTS = 12; // 分身爆開：每個分身一朵立起來的墨花、一片地上的墨漬
 const TIP = new THREE.Vector3(0, -0.045, 1.02); // 劍尖，手骨座標
 const UP = new THREE.Vector3(0, 1, 0);
 const clamp01 = (u) => Math.min(1, Math.max(0, u));
@@ -23,6 +24,13 @@ const BRUSH = `float x=vUv.x, y=vUv.y*2.-1.; if(x>vState.x-vState.x*noise(vec2(v
   float rim=smoothstep(.8,.9,d)*(1.-smoothstep(.0,.6,x)); vec3 c=mix(color,wash,clamp(hair*.35*x+vState.y*.5+rim*.4,0.,1.));
   gl_FragColor=vec4(c,(1.-vState.y*.55)*fade);`;
 
+/** 墨水炸開：中間是一團濃墨，往外噴出長短不一的墨柱與墨點。state：整數部分是亂數種子、小數部分是張開多少；乾掉多少 */
+const BLOT = `float sd=floor(vState.x), grow=fract(vState.x)/.98; vec2 p=vUv*2.-1.; float r=length(p)/max(grow,.05); vec2 d=p/max(length(p),.001);
+  float jet=noise(d*5.5+sd*7.3), fine=noise(d*17.+sd*3.1); float edge=.34+.62*smoothstep(.45,.95,jet)+.12*fine;
+  vec2 g=floor(p*8.+sd), f=fract(p*8.+sd)-.5; float spot=step(length(f),.36*hash(g+sd))*step(edge,r)*step(r,.97)*step(.62,hash(g+sd+5.));
+  if(step(r,edge)+spot<.5) discard; float n=noise(p*9.+sd); if(n<vState.y*1.1) discard;
+  float rim=smoothstep(edge-.12,edge-.02,r)*(1.-spot); gl_FragColor=vec4(mix(color,wash,clamp((1.-rim)*n*.55*vState.y*2.,0.,1.)),mix(.95,.72,vState.y)*fade);`;
+
 /**
  * 艾莉絲「萬筆歸一」：單膝跪地把劍尖當成筆去蘸墨，墨在腳下暈開；接著每一刺都在空中留下一筆，由四面八方穿過對手。
  * 最後一刺時所有筆畫收攏成同一筆，橫過整個畫面，旁邊蓋上她的朱印，然後全部乾掉、剝落。
@@ -31,6 +39,7 @@ const BRUSH = `float x=vUv.x, y=vUv.y*2.-1.; if(x>vState.x-vState.x*noise(vec2(v
 export class InkStage extends UltimateStage {
   #m = new THREE.Matrix4();
   #q = new THREE.Quaternion();
+  #spin = new THREE.Quaternion();
   #x = new THREE.Vector3();
   #y = new THREE.Vector3();
   #z = new THREE.Vector3();
@@ -45,6 +54,7 @@ export class InkStage extends UltimateStage {
   #spun = null;
   #owed = 0;
   #trail = null;
+  #blots = [];
   #from = new THREE.Vector3(); // 這一刺從哪裡出發
 
   constructor(scene, view, hazards, tools) {
@@ -63,6 +73,12 @@ export class InkStage extends UltimateStage {
     this.ring = this.add(new THREE.PlaneGeometry(2, 2), stageMaterial(`vec2 p=vUv*2.-1.; float r=length(p); float u=fract(atan(p.x,-p.y)/6.28318+1.02); if(u>reveal) discard;
       float w=mix(.13,.04,u)*smoothstep(0.,.03,u); float d=abs(r-.80-.03*sin(u*6.))/max(w*(1.+(noise(vec2(u*40.,r*3.))-.5)*.3),.001); if(d>1.) discard;
       float hair=noise(vec2(u*12.,r*60.)); if(hair<smoothstep(.35,1.,u)*.5+dry*1.1) discard; gl_FragColor=vec4(mix(color,wash,hair*u*.6),.92*fade);`, { color: tint(INK), wash: tint(WASH), reveal: { value: 0 }, dry: { value: 0 } }), { order: 3 });
+    // 群墨引爆：分身化成的墨花與墨漬
+    const blot = new THREE.PlaneGeometry(2, 2);
+    this.blotState = new THREE.InstancedBufferAttribute(new Float32Array(BLOTS * 4), 2).setUsage(THREE.DynamicDrawUsage);
+    blot.setAttribute('state', this.blotState);
+    this.blots = this.add(blot, stageMaterial(BLOT, { color: tint(INK), wash: tint(WASH) }, { state: true }), { order: 3, count: BLOTS * 2 });
+    this.blots.material.uniforms.fade.value = 1;
     // 朱印
     this.seal = this.add(new THREE.PlaneGeometry(1, 1), stageMaterial(`vec2 p=vUv*2.-1.; vec2 q=abs(p); float box=max(q.x,q.y); float n=noise(vUv*19.); if(box>.94-.06*n) discard; if(n<dry*1.1) discard;
       float cut=step(.74,box)*step(box,.8); cut=max(cut,step(abs(p.y-.38),.055)*step(q.x,.58)); cut=max(cut,step(abs(q.x-.26),.055)*step(.2,p.y)*step(p.y,.58)); // 草字頭
@@ -101,6 +117,38 @@ export class InkStage extends UltimateStage {
     this.#strokes[LAST] = { at: this.#center.clone().setY(1.35), age: 0 };
   }
 
+  /** 一個分身炸成墨水：radius 是造成傷害的半徑，地上的墨漬剛好這麼大 */
+  onBurst({ position, radius = 1.6 }) {
+    if (this.#blots.length >= BLOTS) this.#blots.shift();
+    this.#blots.push({ at: new THREE.Vector3(position.x, 0, position.z), radius, age: 0, seed: 1 + Math.floor(Math.random() * 40), turn: Math.random() * 6.28 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 6.28 + Math.random() * 0.4, s = radius * (2 + Math.random() * 2.2);
+      this.particles.spawn({ position: this.#p.set(position.x, 0.5 + Math.random() * 1.1, position.z), velocity: this.#v.set(Math.sin(a) * s, 2 + Math.random() * 3.5, Math.cos(a) * s), shape: SHAPE.DROP, color: i % 5 ? INK : WASH, life: 0.4 + Math.random() * 0.25, size: 0.09 + Math.random() * 0.14, gravity: 13, drag: 1.2 });
+    }
+  }
+
+  #drawBlots(dt, camera) {
+    for (const b of this.#blots) b.age += dt;
+    if (!this.owner.isAlive) for (const b of this.#blots) b.age += dt * 2;
+    this.#blots = this.#blots.filter((b) => b.age < 1.05);
+    this.blots.visible = this.#blots.length > 0;
+    if (!this.blots.visible) return;
+    for (let i = 0; i < BLOTS; i++) {
+      const b = this.#blots[i];
+      for (const up of [0, 1]) {
+        const k = i * 2 + up, t = b ? b.age : 9, end = up ? 0.34 : 1.05;
+        if (t >= end) { this.blots.setMatrixAt(k, this.#m.makeScale(0, 0, 0)); continue; }
+        const grow = 1 - (1 - clamp01(t / (up ? 0.14 : 0.2))) ** 3;
+        const dry = clamp01((t - (up ? 0.1 : 0.4)) / (up ? 0.24 : 0.65));
+        if (up) this.#q.copy(camera.quaternion); else this.#q.setFromAxisAngle(this.#x.set(1, 0, 0), -Math.PI / 2).premultiply(this.#spin.setFromAxisAngle(UP, b.turn));
+        this.#p.copy(b.at).setY(up ? 1.05 : 0.05 + i * 0.002);
+        this.blots.setMatrixAt(k, this.#m.compose(this.#p, this.#q, this.#v.setScalar(up ? Math.min(1.5, 0.6 + b.radius * 0.45) : b.radius)));
+        this.blotState.setXY(k, b.seed + up + grow * 0.98, dry);
+      }
+    }
+    this.blots.instanceMatrix.needsUpdate = this.blotState.needsUpdate = true;
+  }
+
   /** 墨點：被劍帶著往前噴 */
   #splash(at, dir, count, speed) {
     for (let i = 0; i < count; i++) {
@@ -117,6 +165,7 @@ export class InkStage extends UltimateStage {
     this.#drawStrokes(dt, attack, camera);
     this.#drawPool(dt, attack);
     this.#drawSeal(camera);
+    this.#drawBlots(dt, camera);
   }
 
   /** 跪下蘸墨時墨在劍尖周圍暈開；舉劍時墨順著劍身往下滴 */

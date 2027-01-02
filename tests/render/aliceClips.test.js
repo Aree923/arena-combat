@@ -13,7 +13,8 @@ import { SWING } from '../../src/weapons/weaponDefinitions.js';
 const SCALE = ALICE_ART.scale;
 const character = new Character({ id: 'a', config: createCharacterConfig({ element: 'physical', weapon: 'sword', gender: 'female' }), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
 const { attacks, heavy, dash } = character.weapon;
-const skillIds = character.skills.list.map((d) => d.id); // 技能動作等新技能組完整才做，目前沿用共用的
+const skills = character.skills.list;
+const STABS = ['alice_stab', 'alice_stab2', 'alice_stab3']; // 大招連刺：每一刺 0.22 秒，接下一刺
 const clips = Object.fromEntries(createAliceClips(character, { ...CLIP_SPEED, scale: SCALE }).map((c) => [c.name, c]));
 const old = Object.fromEntries(createClips([...attacks, heavy, dash, ...character.skills.list], character.dodge).map((c) => [c.name, c]));
 const whole = (def) => def.windup + def.active + def.recovery;
@@ -37,8 +38,8 @@ const TIP = 1.08;
 
 describe('艾莉絲的專屬動作', () => {
   it('每個動作都換成專屬的，而且長度與原本完全相同', () => {
-    for (const name of Object.keys(old)) if (!['idle', 'walk', 'run', ...skillIds].includes(name)) expect(clips[name]?.duration, name).toBeCloseTo(old[name].duration, 5);
-    for (const def of [...attacks, heavy, dash]) expect(clips[def.id].duration, def.id).toBeCloseTo(whole(def), 5);
+    for (const name of Object.keys(old)) if (!['idle', 'walk', 'run', ...skills.map((d) => d.id)].includes(name)) expect(clips[name]?.duration, name).toBeCloseTo(old[name].duration, 5);
+    for (const def of [...attacks, heavy, dash, ...skills]) expect(clips[def.id].duration, def.id).toBeCloseTo(whole(def), 5);
   });
 
   it('控制的骨骼與原本相同，數值都有效', () => {
@@ -99,7 +100,7 @@ describe('艾莉絲的專屬動作', () => {
 
   it('劍尖不會插進地裡', () => {
     for (const clip of Object.values(clips)) frames(clip, (bones, t) => {
-      expect(onBlade(bones, TIP).y, `${clip.name} ${t.toFixed(2)}`).toBeGreaterThan(-0.03);
+      expect(onBlade(bones, TIP).y, `${clip.name} ${t.toFixed(2)}`).toBeGreaterThan(clip.name === 'alice_u' ? -0.08 : -0.03); // 大招起手是跪下把劍尖插進墨池
     });
   });
 
@@ -120,11 +121,25 @@ describe('艾莉絲的專屬動作', () => {
   it('每個動作結束時都回到同一個備戰姿勢', () => {
     const first = {};
     frames(clips.idle, (bones, t) => { if (t === 0) for (const k of ['handL', 'handR', 'footL', 'footR', 'head']) first[k] = at(bones[k]); });
-    for (const clip of Object.values(clips).filter((c) => !['idle', 'walk', 'run', 'defeated'].includes(c.name))) {
+    for (const clip of Object.values(clips).filter((c) => !['idle', 'walk', 'run', 'defeated', ...STABS].includes(c.name))) {
       let end;
       frames(clip, (bones) => { end = Object.fromEntries(Object.keys(first).map((k) => [k, at(bones[k])])); }, clip.duration);
       for (const k of Object.keys(first)) expect(end[k].distanceTo(first[k]), `${clip.name} ${k}`).toBeLessThan(k === 'handL' ? 0.1 : 0.05);
     }
+  });
+
+  it('連刺的長度就是間隔；每一刺都在刺中的時間伸到最直，三種刺法不同', () => {
+    const ult = skills.find((d) => d.rush);
+    const hits = STABS.map((name) => {
+      expect(clips[name].duration).toBeCloseTo(ult.encore.interval, 5);
+      let hit;
+      frames(clips[name], (bones, t) => { if (!hit && t >= ult.strike.delay - 1e-6) hit = onBlade(bones, TIP); });
+      expect(hit.z, name).toBeGreaterThan(1.3);
+      expect(Math.abs(Math.atan2(hit.x, hit.z)), name).toBeLessThan(0.3);
+      return hit;
+    });
+    expect(Math.max(...hits.map((h) => h.y)) - Math.min(...hits.map((h) => h.y))).toBeGreaterThan(0.15);
+    expect(clips[`${ult.id}_end`].duration).toBeCloseTo(ult.active + ult.recovery, 5);
   });
 
   it('循環動作首尾相接', () => {
