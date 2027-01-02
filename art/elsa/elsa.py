@@ -78,17 +78,17 @@ def skirt():
     m.build('晶裙_外', ['玻璃', '內襯'], '裙', core=axis, sharp=12, solid=(.0040, -1, 1, 0), even=False, tint=True); cut('晶裙_外'); m = Mesh()
     for az, Q in spine: u = norm(V(math.sin(math.radians(az)), .25, math.cos(math.radians(az)))); t = np.cross(u, (0, 1, 0)); m.grid([[q-t*w, q+u*.0034, q+t*w] for q, w in zip(np.array(Q)+u*.0004, (.0032, .0032, .0030, .0024, .0006))])
     m.build('晶裙_鉛條', ['銀'], '裙', core=axis, sharp=0)
-HALO = (V(0, 1.555, -.235), .375, .365, (29, 82, 135))   # 中心（頭的高度、在頭後方）、橫向與縱向半徑、由正上方往兩側的角度
+STONES = ((.350, 1.600, -.150, .172, .046), (.465, 1.232, -.170, .205, .054), (.390, .822, -.190, .160, .043))   # 位置沿用遊戲原本的模型：左右各三塊直立漂浮，中間那對最外、最大
 def crystals():
-    """背後六塊水晶石：以頭為中心環繞，尖端朝外；下方留缺口，六塊從正面都看得到。大招時就是這六塊飛出去排成鏡陣"""
-    O, rx, ry, angles = HALO; m, g = Mesh(), Mesh(); ICE = np.array([0, .16, .50, .80, 1]); col = [(0, 0x5a7fe0), (.25, 0x6fb6f2), (.55, 0xa8e8ff), (.80, 0xd9f6ff), (1, 0xcdb8fb)]
+    """身後六塊水晶石：六角柱、上下兩頭收尖，基部帶小晶。每塊一根骨頭；大招時就是這六塊飛出去排成鏡陣"""
+    m = Mesh(); T = np.array([0, .16, .50, .80, 1]); col = [(0, 0x5a7fe0), (.25, 0x6fb6f2), (.55, 0xa8e8ff), (.80, 0xd9f6ff), (1, 0xcdb8fb)]; w = V(0, 0, 1)
     for s in (1, -1):
-        for i, a in enumerate(angles):
-            a = math.radians(a); d = V(s*math.sin(a), math.cos(a), 0); c = O+d*V(rx, ry, 0); u = V(d[1], -d[0], 0); w = V(0, 0, 1); l, r = (.220, .0520) if i != 1 else (.240, .0560)
-            K = [(-.46, .22), (-.28, .86), (.10, 1), (.26, .84), (.54, .03)]   # 內端短、外端長的尖；六角柱，轉半格讓正面是一個大平面
-            m.grid([[c+d*(l*y)+(u*math.cos(q)+w*math.sin(q)*.82)*r*k for q in AZ(6)] for y, k in K], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, ICE), 6, 0))
-            for q0, h, k in ((.5, .50, .46), (3.6, .36, .40)):   # 基部長出的小晶，才像礦石而不是一塊牌子
-                e = norm(d+u*math.cos(q0)*.16+w*.05); b = c-d*l*.24+u*math.cos(q0)*r*.92+w*math.sin(q0)*r*.3; m.grid([[b+e*(l*h*y)+(np.cross(e, w)*math.cos(q)+w*math.sin(q))*r*k*x for q in AZ(5)] for y, x in ((-.25, .5), (.35, 1), (1, .04))], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, np.array([.1, .45, .9])), 5, 0))
+        for i, (x, y, z, l, r) in enumerate(STONES):
+            c = V(x*s, y, z); d = norm(V(.05*s*(1-i), 1, 0)); u = norm(np.cross(w, d))*-s
+            K = [(-.56, .03), (-.30, .88), (.02, 1), (.26, .84), (.58, .03)]
+            m.grid([[c+d*(l*y_)+(u*math.cos(q)+w*math.sin(q)*.86)*r*k for q in AZ(6)] for y_, k in K], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, T), 6, 0))
+            for q0, h, k in ((.4, .44, .42), (3.5, .32, .36)):
+                e = norm(d+u*math.cos(q0)*.14); b = c-d*l*.20+u*math.cos(q0)*r*.94; m.grid([[b+e*(l*h*y_)+(np.cross(e, w)*math.cos(q)+w*math.sin(q))*r*k*x_ for q in AZ(5)] for y_, x_ in ((-.55, .08), (.15, 1), (1, .04))], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, np.array([.05, .45, .9])), 5, 0))
     m.build('水晶石', ['玻璃'], '水鏡', sharp=12, tint=True)
     m = Mesh(); c = on(0, 1.020, .018, True); plate(m, [(.026*math.sin(i*TAU/6), .030*math.cos(i*TAU/6)) for i in range(6)], c, V(1, 0, 0), V(0, 1, 0), .009, .6); m.build('後腰水晶', ['水晶'], '水鏡', sharp=15)
 # ── 手臂：過肘白手套、稜角護腕 ──
