@@ -7,6 +7,7 @@ import { orbShape, shotShape } from './projectileShapes.js';
 const POOL = 6; // 雙方各三波
 const ZONE_POOL = 16; // 沿路留火的招式會同時存在多個區域
 const SMALL_POOL = 16;
+const APART = new Set(['alice_burst']); // 同時落在不同地方的落點：每一個的預警圈都要畫，對手才知道往哪裡躲
 const STRIKE_POOL = 16;
 /** 由 FireVFX、CharacterVFX、NatureVFX 自行繪製的投射物，這裡不再畫波浪 */
 const SPECIAL_STYLES = new Set(['bird', 'chain', 'plume', 'axe', 'tornado', 'fissure', 'boulder']);
@@ -261,7 +262,7 @@ export class SkillVFX {
   #updateStrikes() {
     this.strikes.forEach((mesh, i) => {
       const strike = this.hazards.strikes[i];
-      const stacked = strike && this.staged.has(strike.def.id) && this.hazards.strikes.findIndex((s) => s.owner === strike.owner && s.def.id === strike.def.id) !== i; // 連續落在同一處時只畫最快落下的那一個
+      const stacked = strike && !APART.has(strike.def.id) && this.staged.has(strike.def.id) && this.hazards.strikes.findIndex((s) => s.owner === strike.owner && s.def.id === strike.def.id) !== i; // 連續落在同一處時只畫最快落下的那一個
       mesh.visible = !!strike && !stacked;
       if (!strike) return;
       const { uniforms } = mesh.material;

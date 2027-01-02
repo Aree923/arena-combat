@@ -117,9 +117,9 @@ export class InkStage extends UltimateStage {
     this.#strokes[LAST] = { at: this.#center.clone().setY(1.35), age: 0 };
   }
 
-  /** 銀流步打中：一道墨由傷口往後濺開 */
+  /** 銀流步或引爆打中：一道墨由傷口往後濺開 */
   onHit({ id }, at, direction) {
-    if (id !== 'alice_e') return;
+    if (id !== 'alice_e' && id !== 'alice_burst') return;
     this.mark(this.owner, at, { form: 'round', size: 0.8, life: 0.16 });
     this.#splash(at, direction, 12, 6);
   }
