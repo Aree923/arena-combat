@@ -72,6 +72,10 @@ const DEEP = pose(LUNGE, { at: [0, -0.33, 0.17], hips: [0.24, 0.5, 0], hand: [0.
 const FLICK = held({ at: [0, -0.03, -0.02], hips: [0, -0.75, 0], spine: [-0.03, -0.08, 0], chest: [-0.05, -0.12, 0], look: [-0.04, 0.05], hand: [-0.34, -0.25, 0.14], blade: [-0.75, -0.35, 0.5], edge: [0, 1, 0], elbow: [-0.5, -0.5, -0.6], left: HIP, footL: foot(0.1, 0.16, 0.1), footR: foot(-0.11, -0.12, -0.9) });
 export const STAB_TIME = 0.22;
 const HIT_AT = 0.08;
+/** 最後一刺之後多久甩劍：空中所有筆畫在這一刻引爆 */
+export const FLICK_AT = 0.45;
+const TAU = Math.PI * 2;
+const away = (p) => pose(p, { spin: [Math.PI] }); // 背對對手
 const stab = (coil, hit, next) => [[0, coil], [HIT_AT, hit], [0.13, hit], [STAB_TIME, next]];
 
 const SKILLS = {
@@ -84,5 +88,5 @@ export const aliceSkills = (def) => SKILLS[def.id]?.(def);
 /** 大招的每一刺與收尾，不是招式定義，由大招的進度決定播哪一段。rest：最後一刺之後還有多久 */
 export const aliceStabs = (rest) => ({
   alice_stab: stab(COIL, LUNGE, HIGH_COIL), alice_stab2: stab(HIGH_COIL, HIGH, LOW_COIL), alice_stab3: stab(LOW_COIL, DEEP, COIL),
-  alice_u_end: [[0, COIL], [HIT_AT, DEEP], [0.24, DEEP], [0.36, FLICK], [rest - 0.13, FLICK], [rest, READY]],
+  alice_u_end: [[0, COIL], [HIT_AT, DEEP], [0.15, DEEP], [0.29, away(BRUSH)], [0.38, away(BRUSH)], [FLICK_AT, away(FLICK)], [rest - 0.18, away(FLICK)], [rest, pose(READY, { spin: [TAU] })]],
 });

@@ -4,17 +4,13 @@ import { UltimateStage, stageMaterial, tint } from './UltimateStage.js';
 
 const INK = 0x12141c;
 const WASH = 0x7d879b;
-const PAPER = 0xf4f5f8;
-const SEAL = 0xc8281e;
 const STABS = 11; // 大招最多幾刺
-const LAST = STABS; // 收尾的那一大筆
-const TRAIL = STABS + 1; // 銀流步在地上拖出的一筆
-const COUNT = STABS + 2;
-const BLOTS = 12; // 分身爆開：每個分身一朵立起來的墨花、一片地上的墨漬
+const TRAIL = STABS; // 銀流步在地上拖出的一筆
+const COUNT = STABS + 1;
+const BLOTS = 48; // 同時最多幾片墨花：分身爆開各有一朵立起來的、一片地上的；大招的每一筆爆成兩朵
 const TIP = new THREE.Vector3(0, -0.045, 1.02); // 劍尖，手骨座標
 const UP = new THREE.Vector3(0, 1, 0);
 const clamp01 = (u) => Math.min(1, Math.max(0, u));
-const ease = (u) => u * u * (3 - 2 * u);
 
 /** 一筆：起筆重、行筆乾、收筆飛白。state：寫到哪裡、乾掉多少 */
 const BRUSH = `float x=vUv.x, y=vUv.y*2.-1.; if(x>vState.x-vState.x*noise(vec2(vUv.y*17.,3.))*.16) discard;
@@ -33,7 +29,7 @@ const BLOT = `float sd=floor(vState.x), grow=fract(vState.x)/.98; vec2 p=vUv*2.-
 
 /**
  * 艾莉絲「萬筆歸一」：單膝跪地把劍尖當成筆去蘸墨，墨在腳下暈開；接著每一刺都在空中留下一筆，由四面八方穿過對手。
- * 最後一刺時所有筆畫收攏成同一筆，橫過整個畫面，旁邊蓋上她的朱印，然後全部乾掉、剝落。
+ * 對手被墨纏住，每中一刺纏緊一點；最後她背對對手甩劍，空中所有的筆畫同時炸開。
  * 也負責「群墨」畫的大圓和「銀流步」拖在地上的一筆。大的東西都很細或貼在地上，不擋人
  */
 export class InkStage extends UltimateStage {
@@ -48,7 +44,9 @@ export class InkStage extends UltimateStage {
   #tip = new THREE.Vector3();
   #center = new THREE.Vector3();
   #strokes = [];
-  #end = -1; // 收尾之後過了多久
+  #end = -1; // 最後一刺之後過了多久
+  #boom = -1; // 筆跡引爆之後過了多久
+  #turns = 0; // 對手身上纏了幾圈墨
   #pool = { at: new THREE.Vector3(), size: 0, goal: 0, dry: 1 };
   #ring = 9;
   #spun = null;
@@ -75,28 +73,47 @@ export class InkStage extends UltimateStage {
       float hair=noise(vec2(u*12.,r*60.)); if(hair<smoothstep(.35,1.,u)*.5+dry*1.1) discard; gl_FragColor=vec4(mix(color,wash,hair*u*.6),.92*fade);`, { color: tint(INK), wash: tint(WASH), reveal: { value: 0 }, dry: { value: 0 } }), { order: 3 });
     // 群墨引爆：分身化成的墨花與墨漬
     const blot = new THREE.PlaneGeometry(2, 2);
-    this.blotState = new THREE.InstancedBufferAttribute(new Float32Array(BLOTS * 4), 2).setUsage(THREE.DynamicDrawUsage);
+    this.blotState = new THREE.InstancedBufferAttribute(new Float32Array(BLOTS * 2), 2).setUsage(THREE.DynamicDrawUsage);
     blot.setAttribute('state', this.blotState);
-    this.blots = this.add(blot, stageMaterial(BLOT, { color: tint(INK), wash: tint(WASH) }, { state: true }), { order: 3, count: BLOTS * 2 });
+    this.blots = this.add(blot, stageMaterial(BLOT, { color: tint(INK), wash: tint(WASH) }, { state: true }), { order: 3, count: BLOTS });
     this.blots.material.uniforms.fade.value = 1;
-    // 朱印
-    this.seal = this.add(new THREE.PlaneGeometry(1, 1), stageMaterial(`vec2 p=vUv*2.-1.; vec2 q=abs(p); float box=max(q.x,q.y); float n=noise(vUv*19.); if(box>.94-.06*n) discard; if(n<dry*1.1) discard;
-      float cut=step(.74,box)*step(box,.8); cut=max(cut,step(abs(p.y-.38),.055)*step(q.x,.58)); cut=max(cut,step(abs(q.x-.26),.055)*step(.2,p.y)*step(p.y,.58)); // 草字頭
-      cut=max(cut,step(abs(p.x-p.y*.62-.02),.075)*step(-.58,p.y)*step(p.y,.16)); cut=max(cut,step(abs(p.x+p.y*.62+.02),.075)*step(-.58,p.y)*step(p.y,.16)); // 乂
-      if(n>.82) discard; gl_FragColor=vec4(mix(color,paper,cut),.96*fade);`, { color: tint(SEAL), paper: tint(PAPER), dry: { value: 0 } }, { depthTest: false }), { order: 6 });
+    // 困住對手的墨：從地上的墨池往上纏，一圈圈繞在身上，每中一刺多一圈、纏得更緊
+    this.bind = this.add(new THREE.CylinderGeometry(0.37, 0.6, 1.5, 40, 1, true).translate(0, 0.75, 0), stageMaterial(`float x=vUv.x, y=vUv.y, a=x*6.28318; float hit=0., rim=0.;
+      for(float k=0.;k<4.;k++){ float on=clamp(turns-k,0.,1.); if(on<=0.) continue; float c=.2+k*.185+.075*sin(a+k*2.3+time*.7); float u=fract(x+k*.37); if(u>on*1.02) continue;
+        float w=(.042+.02*noise(vec2(u*9.+k,2.)))*(.35+.65*sin(u*3.14159)); float d=abs(y-c)/w; if(d<1.&&noise(vec2(u*16.,y*60.))>.12+dry){ hit=1.; rim=max(rim,smoothstep(.62,.9,d)); } }
+      float s=fract(x*6.+.08*sin(y*9.+time)); float leg=.5*clamp(turns,0.,1.)*(.7+.3*noise(vec2(floor(x*6.),4.))); float sw=.17*(1.-y/max(leg,.01)); if(y<leg&&abs(s-.5)<sw&&noise(vec2(s*7.,y*20.))>dry) hit=1.; // 從墨池拉上來的幾束
+      if(hit<.5) discard; gl_FragColor=vec4(mix(color,wash,rim*.8),.93*fade);`, { color: tint(INK), wash: tint(0x9aa6bf), turns: { value: 0 }, dry: { value: 0 } }), { order: 4 });
   }
 
   onCast() {
     this.#from.copy(this.owner.position);
-    for (let i = 0; i < STABS + 1; i++) this.#strokes[i] = null;
-    this.#end = -1;
+    for (let i = 0; i < STABS; i++) this.#strokes[i] = null;
+    this.#end = this.#boom = -1;
+    this.#turns = 0;
     this.#pool.at.copy(this.owner.position).setY(0);
     Object.assign(this.#pool, { size: 0, goal: 0, dry: 0 });
     this.pool.material.uniforms.seed.value = Math.random() * 40;
   }
 
   /** 瞬身到對手面前的那一刻，記下出發的位置 */
-  onRush({ from, stab }) { if (stab) this.#from.copy(from); }
+  onRush({ from, to, stab }) {
+    if (stab) this.#from.copy(from);
+    for (const at of stab ? [from] : [from, to]) this.#bloom(at, 1.05, 0.5, 0.2); // 離開和出現的地方各散開一小團墨，看得出換了位置
+  }
+
+  /** 空中留下的每一筆同時炸開 */
+  onInkBurst({ position, radius = 3 }) {
+    this.#boom = 0;
+    this.#center.set(position.x, 1.15, position.z);
+    this.#bloom(position, 0.05, radius, 1.1, false);
+    this.#bloom(position, 1.25, 1.7, 0.42);
+    this.#pool.goal = radius;
+  }
+
+  #bloom({ x, z }, y, size, life, up = true) {
+    if (this.#blots.length >= BLOTS) this.#blots.shift();
+    this.#blots.push({ at: new THREE.Vector3(x, y, z), size, life, up, age: 0, seed: 1 + Math.floor(Math.random() * 40), turn: Math.random() * 6.28 });
+  }
 
   /** 每一刺刺到底的瞬間：沿著刺過來的方向，在空中留下穿過對手的一筆 */
   onLand({ position: { x, z } }, index) {
@@ -107,14 +124,12 @@ export class InkStage extends UltimateStage {
     dir.divideScalar(span);
     const grow = Math.min(index, 10);
     this.#center.set(x, 1.15, z);
-    this.#strokes[Math.min(index, STABS - 1)] = { at: new THREE.Vector3(x + dir.x * 0.35, 1.15 + [0.05, 0.3, -0.25][index % 3], z + dir.z * 0.35), dir: new THREE.Vector3(dir.x, [0.03, -0.14, 0.2][index % 3], dir.z).normalize(), long: 3.3 + grow * 0.16, wide: 0.3 + grow * 0.025, age: 0 };
+    this.#strokes[Math.min(index, STABS - 1)] = { at: new THREE.Vector3(x + dir.x * 0.35, 1.15 + [0.05, 0.3, -0.25][index % 3], z + dir.z * 0.35), dir: new THREE.Vector3(dir.x, [0.03, -0.14, 0.2][index % 3], dir.z).normalize(), long: 3.3 + grow * 0.16, wide: 0.27 + grow * 0.012, age: 0 };
     this.#pool.at.lerp(this.#p.set(x, 0, z), index ? 0.5 : 1);
     if (!index) this.#pool.size = 0.5;
-    Object.assign(this.#pool, { goal: 1.3 + grow * 0.13 + (last ? 0.8 : 0), dry: 0 });
-    this.#splash(this.#center, dir, last ? 46 : 8 + grow, last ? 9 : 5.5);
-    if (!last) return;
-    this.#end = 0;
-    this.#strokes[LAST] = { at: this.#center.clone().setY(1.35), age: 0 };
+    Object.assign(this.#pool, { goal: 1.3 + grow * 0.13 + (last ? 0.4 : 0), dry: 0 });
+    this.#splash(this.#center, dir, last ? 24 : 8 + grow, last ? 7 : 5.5);
+    if (last) this.#end = 0;
   }
 
   /** 銀流步或引爆打中：一道墨由傷口往後濺開 */
@@ -126,8 +141,8 @@ export class InkStage extends UltimateStage {
 
   /** 一個分身炸成墨水：radius 是造成傷害的半徑，地上的墨漬剛好這麼大 */
   onBurst({ position, radius = 1.6 }) {
-    if (this.#blots.length >= BLOTS) this.#blots.shift();
-    this.#blots.push({ at: new THREE.Vector3(position.x, 0, position.z), radius, age: 0, seed: 1 + Math.floor(Math.random() * 40), turn: Math.random() * 6.28 });
+    this.#bloom(position, 1.05, Math.min(1.5, 0.6 + radius * 0.45), 0.34);
+    this.#bloom(position, 0.05, radius, 1.05, false);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * 6.28 + Math.random() * 0.4, s = radius * (2 + Math.random() * 2.2);
       this.particles.spawn({ position: this.#p.set(position.x, 0.5 + Math.random() * 1.1, position.z), velocity: this.#v.set(Math.sin(a) * s, 2 + Math.random() * 3.5, Math.cos(a) * s), shape: SHAPE.DROP, color: i % 5 ? INK : WASH, life: 0.4 + Math.random() * 0.25, size: 0.09 + Math.random() * 0.14, gravity: 13, drag: 1.2 });
@@ -137,21 +152,19 @@ export class InkStage extends UltimateStage {
   #drawBlots(dt, camera) {
     for (const b of this.#blots) b.age += dt;
     if (!this.owner.isAlive) for (const b of this.#blots) b.age += dt * 2;
-    this.#blots = this.#blots.filter((b) => b.age < 1.05);
+    this.#blots = this.#blots.filter((b) => b.age < b.life);
     this.blots.visible = this.#blots.length > 0;
     if (!this.blots.visible) return;
     for (let i = 0; i < BLOTS; i++) {
       const b = this.#blots[i];
-      for (const up of [0, 1]) {
-        const k = i * 2 + up, t = b ? b.age : 9, end = up ? 0.34 : 1.05;
-        if (t >= end) { this.blots.setMatrixAt(k, this.#m.makeScale(0, 0, 0)); continue; }
-        const grow = 1 - (1 - clamp01(t / (up ? 0.14 : 0.2))) ** 3;
-        const dry = clamp01((t - (up ? 0.1 : 0.4)) / (up ? 0.24 : 0.65));
-        if (up) this.#q.copy(camera.quaternion); else this.#q.setFromAxisAngle(this.#x.set(1, 0, 0), -Math.PI / 2).premultiply(this.#spin.setFromAxisAngle(UP, b.turn));
-        this.#p.copy(b.at).setY(up ? 1.05 : 0.05 + i * 0.002);
-        this.blots.setMatrixAt(k, this.#m.compose(this.#p, this.#q, this.#v.setScalar(up ? Math.min(1.5, 0.6 + b.radius * 0.45) : b.radius)));
-        this.blotState.setXY(k, b.seed + up + grow * 0.98, dry);
-      }
+      if (!b) { this.blots.setMatrixAt(i, this.#m.makeScale(0, 0, 0)); continue; }
+      const u = b.age / b.life;
+      const grow = 1 - (1 - clamp01(u / (b.up ? 0.4 : 0.19))) ** 3;
+      if (b.up) this.#q.copy(camera.quaternion); else this.#q.setFromAxisAngle(this.#x.set(1, 0, 0), -Math.PI / 2).premultiply(this.#spin.setFromAxisAngle(UP, b.turn));
+      this.#p.copy(b.at);
+      if (!b.up) this.#p.y += i * 0.001;
+      this.blots.setMatrixAt(i, this.#m.compose(this.#p, this.#q, this.#v.setScalar(b.size)));
+      this.blotState.setXY(i, b.seed + grow * 0.98, clamp01((u - (b.up ? 0.3 : 0.38)) / (b.up ? 0.7 : 0.62)));
     }
     this.blots.instanceMatrix.needsUpdate = this.blotState.needsUpdate = true;
   }
@@ -167,11 +180,12 @@ export class InkStage extends UltimateStage {
   draw(dt, { attack, camera }) {
     const own = this.owner.attack;
     if (this.#end >= 0) this.#end += dt;
+    if (this.#boom >= 0) this.#boom += dt;
     this.#drawWindup(dt, attack);
     this.#drawSkills(dt, own, camera);
     this.#drawStrokes(dt, attack, camera);
     this.#drawPool(dt, attack);
-    this.#drawSeal(camera);
+    this.#drawBind(dt, attack);
     this.#drawBlots(dt, camera);
   }
 
@@ -213,8 +227,7 @@ export class InkStage extends UltimateStage {
 
   #drawStrokes(dt, attack, camera) {
     let on = false;
-    const done = this.#end >= 0 ? clamp01((this.#end - 0.34) / 0.4) : 0;
-    const gather = this.#end >= 0 ? ease(clamp01(this.#end / 0.1)) : 0; // 所有筆畫收成同一筆
+    const wet = this.#end >= 0 ? clamp01(this.#end / 0.2) : 0; // 最後一刺之後，所有筆畫重新吸飽墨、開始顫動，等她甩劍
     for (let i = 0; i < COUNT; i++) {
       const s = this.#strokes[i];
       if (s) s.age += dt;
@@ -229,15 +242,14 @@ export class InkStage extends UltimateStage {
           reach = 1; wide = 0.62; dry = clamp01((s.age - 0.25) / 0.6);
         } else {
           const view = this.#z.copy(camera.position).sub(s.at).normalize();
-          if (i === LAST) { this.#x.set(1, 0.13, 0).applyQuaternion(camera.quaternion); long = 13; wide = 1.7; reach = clamp01(s.age / 0.1); dry = done; } else {
-            this.#x.copy(s.dir);
-            if (this.#x.dot(this.#y.set(1, 0, 0).applyQuaternion(camera.quaternion)) < 0 && gather) this.#x.lerp(this.#y.multiplyScalar(-1), gather); else if (gather) this.#x.lerp(this.#y, gather);
-            long = s.long; wide = s.wide * (1 - gather * 0.9) * (s.age < 0.12 ? 1.35 - s.age * 2.9 : 1); reach = clamp01(s.age / 0.06); // 剛刺出去時最粗，接著收細留在空中
-            dry = clamp01(0.12 + (s.age - 0.3) * 0.12 + gather);
-            if (this.#end < 0 && !attack) dry = clamp01((s.lost = (s.lost ?? 0) + dt) * 4); // 中途倒下或被打斷
-          }
+          this.#x.copy(s.dir);
+          long = s.long;
+          wide = s.wide * (s.age < 0.12 ? 1.35 - s.age * 2.9 : 1) * (1 + wet * (0.12 + 0.14 * Math.sin(this.time * 70 + i * 2))); // 剛刺出去時最粗，接著收細留在空中
+          reach = clamp01(s.age / 0.06);
+          dry = clamp01(0.1 + (s.age - 0.3) * 0.07) * (1 - wet);
+          if (this.#boom < 0 && !attack) dry = clamp01((s.lost = (s.lost ?? 0) + dt) * 4); // 中途倒下或被打斷
+          if (this.#boom >= i * 0.014) { this.#shatter(s); dry = 1; }
           this.#p.copy(s.at);
-          if (i === LAST) this.#p.addScaledVector(this.#tip.copy(view).setY(0).normalize(), -1.9); // 最後一大筆寫在兩個人的後面，不擋人
           this.#x.normalize();
           this.#z.copy(view).addScaledVector(this.#x, -view.dot(this.#x));
           if (this.#z.lengthSq() < 0.02) reach = 0; // 正對著鏡頭刺過來的那一筆只剩一個點，不畫
@@ -256,28 +268,51 @@ export class InkStage extends UltimateStage {
     this.strokes.instanceMatrix.needsUpdate = this.state.needsUpdate = true;
   }
 
+  /** 一筆炸成兩朵墨花，墨點沿著筆畫往外噴 */
+  #shatter({ at, dir, long }) {
+    for (const k of [-0.22, 0.24]) {
+      this.#tip.copy(at).addScaledVector(dir, k * long);
+      this.#bloom(this.#tip, this.#tip.y, 0.75 + Math.random() * 0.45, 0.3 + Math.random() * 0.12);
+    }
+    for (let i = 0; i < 12; i++) {
+      const k = (Math.random() - 0.5) * long * 0.9, side = (Math.random() - 0.5) * 9;
+      this.particles.spawn({ position: this.#p.copy(at).addScaledVector(dir, k), velocity: this.#v.set(-dir.z * side + dir.x * k * 2, 1.5 + Math.random() * 4.5, dir.x * side + dir.z * k * 2), shape: SHAPE.DROP, color: i % 5 ? INK : WASH, life: 0.45 + Math.random() * 0.3, size: 0.09 + Math.random() * 0.15, gravity: 12, drag: 1.1 });
+    }
+  }
+
+  /** 墨纏在對手身上：中第一刺開始，引爆的瞬間崩開 */
+  #drawBind(dt, attack) {
+    const foe = this.foeOf(this.owner);
+    const held = Boolean(attack && foe?.isAlive && this.#boom < 0 && this.#held(attack, foe));
+    const goal = held ? Math.min(4, 1.4 + this.beats * 0.5) : 0;
+    this.#turns = held ? this.#turns + (goal - this.#turns) * Math.min(1, dt * 14) : this.#turns;
+    const { uniforms } = this.bind.material;
+    uniforms.dry.value = held ? 0 : Math.min(1, uniforms.dry.value + dt * 6);
+    if (!held && uniforms.dry.value >= 1) this.#turns = 0;
+    this.bind.visible = this.#turns > 0.02;
+    if (!this.bind.visible) return;
+    const squeeze = 1 + 0.12 * Math.max(0, goal - this.#turns); // 每中一刺猛地收緊一下
+    this.bind.position.set(foe.position.x, foe.position.y, foe.position.z);
+    this.bind.rotation.y = this.time * 0.9;
+    this.bind.scale.set(squeeze, 1, squeeze);
+    uniforms.turns.value = this.#turns;
+    uniforms.time.value = this.time;
+    uniforms.fade.value = 1;
+  }
+
+  #held(attack, foe) {
+    return this.beats > 0 && attack.releases > 0; // TEMP
+  }
+
   #drawPool(dt, attack) {
     const p = this.#pool;
     const { uniforms } = this.pool.material;
-    if (!attack || this.#end > 0.45) p.dry = Math.min(1, p.dry + dt * 1.7);
+    if (!attack || this.#boom > 0.5) p.dry = Math.min(1, p.dry + dt * 1.7);
     p.size += (p.goal - p.size) * Math.min(1, dt * 9);
     this.pool.visible = p.size > 0.05 && p.dry < 1;
     this.pool.position.set(p.at.x, 0.045, p.at.z);
     this.pool.scale.setScalar(Math.max(0.01, p.size * 1.3));
     uniforms.dry.value = p.dry;
     uniforms.fade.value = this.owner.isAlive ? 1 : 1 - p.dry;
-  }
-
-  /** 收筆之後蓋印：由大往小壓下去，停住，再和墨一起乾掉 */
-  #drawSeal(camera) {
-    const t = this.#end - 0.14;
-    const { uniforms } = this.seal.material;
-    this.seal.visible = this.#end >= 0 && t > 0 && t < 0.7 && this.owner.isAlive;
-    if (!this.seal.visible) return;
-    this.seal.quaternion.copy(camera.quaternion);
-    this.seal.position.copy(this.#center).add(this.#x.set(1.75, 0.95, 0).applyQuaternion(camera.quaternion));
-    this.seal.scale.setScalar(0.62 * (1 + 0.9 * (1 - ease(clamp01(t / 0.07)))));
-    uniforms.fade.value = clamp01(t / 0.05);
-    uniforms.dry.value = clamp01((t - 0.3) / 0.38);
   }
 }
