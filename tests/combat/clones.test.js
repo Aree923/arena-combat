@@ -1,5 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CLONE } from '../../src/config/balanceConfig.js';
+import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
+import { createCharacterConfig } from '../../src/characters/characterFactory.js';
+import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { ARENA } from '../../src/config/gameConfig.js';
 import { initPhysics } from '../../src/physics/PhysicsWorld.js';
 import { addAI, createBattle, place, run, setCommand } from '../helpers.js';
@@ -39,7 +42,7 @@ describe('畫出分身的時機', () => {
     play(1, (i) => ({ heavy: i === 0 }));
     expect(mine()).toHaveLength(0);
   });
-  it('Q 畫出三個，場上所有分身都到對手面前', () => {
+  it('Q 畫出三個，場上所有分身都到對手面前，引爆前看得到、定在原地', () => {
     setup(9);
     for (let i = 0; i < 2; i++) sim.clones.draw(sim.player, { x: -4, z: -4 }, 0);
     play(0.35, (i) => ({ skill1: i === 0 }));
@@ -50,6 +53,10 @@ describe('畫出分身的時機', () => {
       expect(Math.hypot(x, z)).toBeLessThan(2.3);
       expect(x * forward.x + z * forward.z).toBeGreaterThan(0); // 在正面，不在背後
     }
+    const before = mine().map((c) => ({ ...c.position }));
+    play(0.35);
+    expect(mine().map((c) => c.position)).toMatchObject(before);
+    expect(ink()).toBe(5);
   });
   it('E 命中只在原地留一個；沒打中時身旁再畫一個', () => {
     setup(4);
@@ -67,6 +74,42 @@ describe('畫出分身的時機', () => {
   });
 });
 
+describe('Q 引爆', () => {
+  const cast = (foe, { extra = 2, distance = 9 } = {}) => {
+    setup(distance);
+    for (let i = 0; i < extra; i++) sim.clones.draw(sim.player, { x: -4, z: -4 }, 0);
+    const [bursts, hits, gone] = ['cloneBurst', 'hit', 'cloneErased'].map(count);
+    play(1.6, (i) => ({ skill1: i === 0 }), foe);
+    return { bursts, hits, gone };
+  };
+  it('站著不動會吃到每一個；分身爆完就消失，餘墨留著', () => {
+    const { bursts, hits, gone } = cast(() => ({}));
+    expect(bursts).toHaveLength(5);
+    for (const { clone, owner, position, radius } of bursts) { expect(owner).toBe(sim.player); expect(position).toMatchObject({ x: clone.position.x, z: clone.position.z }); expect(radius).toBe(SKILLS.alice_burst.strike.radius); }
+    expect(hits.map((h) => h.attack.id)).toEqual(Array(5).fill('alice_burst'));
+    expect(gone.map((g) => g.reason)).toEqual(Array(5).fill('burst'));
+    expect(mine()).toHaveLength(0);
+    expect(ink()).toBe(5);
+  });
+  it('看準時機閃避一次，五個全部躲掉', () => {
+    expect(cast((i) => ({ dodge: i === 42, moveZ: 1 })).hits).toHaveLength(0);
+  });
+  it('引爆前被打掉的分身不會爆', () => {
+    setup(9);
+    const bursts = count('cloneBurst');
+    play(0.4, (i) => ({ skill1: i === 0 }));
+    mine()[0].receiveTick(999);
+    play(1);
+    expect(bursts).toHaveLength(2);
+    expect(sim.combat.hazards.strikes).toHaveLength(0);
+  });
+  it('疊滿五個全中，也不到最脆的角色一成五的血', () => {
+    const { hits } = cast(() => ({}));
+    const total = hits.reduce((sum, h) => sum + h.damage, 0);
+    expect(total).toBeLessThan(0.15 * Math.min(...Object.keys(CHARACTER_DATABASE).map((id) => { const [element, weapon, gender] = id.split('_'); return createCharacterConfig({ element, weapon, gender }).stats.maxHp; })));
+  });
+});
+
 describe('分身本身', () => {
   it('會自己走向對手並用本體的普攻打完整套，但不會再生分身、不用技能', () => {
     setup(6);
@@ -80,14 +123,14 @@ describe('分身本身', () => {
     expect(mine()).toHaveLength(1);
     expect(ink()).toBe(1);
   });
-  it('很脆弱：再重的武器三下就打掉，時間到也會消失', () => {
-    setup(1.6, { element: 'physical', weapon: 'greatsword', gender: 'male' });
+  it.each(['daggers', 'greatsword'])('不分輕重，被打兩下就消失（%s）；時間到也會消失', (weapon) => {
+    setup(1.6, { element: 'physical', weapon, gender: 'male' });
     place(sim, sim.player, 0, -8, 0);
-    const gone = count('cloneErased');
+    const [gone, hurt] = [count('cloneErased'), count('cloneHurt')];
     sim.clones.draw(sim.player, { x: 0, z: 0 }, 0);
-    play(4, () => ({}), () => ({ attack: true, faceYaw: Math.PI }));
+    play(4, () => ({}), () => ({ attack: gone.length === 0, faceYaw: Math.PI }));
     expect(gone[0]?.reason).toBe('broken');
-    expect(gone[0].clone.age).toBeLessThan(4);
+    expect(hurt).toHaveLength(2);
     sim.clones.draw(sim.player, { x: 0, z: -9 }, 0);
     play(CLONE.life + 0.2);
     expect(gone.at(-1).reason).toBe('faded');
@@ -181,6 +224,6 @@ it('兩名艾莉絲對打：分身一直留在場內，同樣的亂數種子結�
   };
   const first = battle();
   sim.dispose();
-  expect(first.most).toBeGreaterThan(CLONE.limit);
+  expect(first.most).toBeGreaterThan(CLONE.limit - 1);
   expect(battle()).toEqual(first);
 });

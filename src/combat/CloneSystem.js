@@ -4,6 +4,7 @@ import { hypot, cos, sin } from '../core/exactMath.js';
 import { horizontalDistance, yawOf } from '../core/math.js';
 import { EventBus } from '../core/EventBus.js';
 import { Character, createCommand } from '../entities/Character.js';
+import { SKILLS } from '../skills/skillDefinitions.js';
 import { clampToArena } from '../physics/CollisionManager.js';
 import { isWeighty } from '../characters/passiveKit.js';
 import { ATTACK_PHASE } from './AttackAction.js';
@@ -24,7 +25,7 @@ export const drawsClones = (character) => character.skills.list.some((s) => s.dr
 class Clone extends Character {
   constructor({ id, slot, owner, position, yaw }) {
     super({ id, config: owner.config, spawn: { ...position, yaw }, events: new EventBus() }); // 自己的事件不外傳，不會觸發本體的音效與被動
-    Object.assign(this, { owner, slot, age: 0, rest: 0, fought: false });
+    Object.assign(this, { owner, slot, age: 0, rest: 0, fought: false, fuse: null });
     this.stats = { ...this.stats, maxHp: CLONE.hp, moveSpeed: this.stats.moveSpeed * CLONE.speed, attack: owner.stats.attack };
     this.hp = CLONE.hp;
     this.drawing = DRAWN;
@@ -85,6 +86,7 @@ export class CloneSystem {
   /** @param {{events:object, characters:object[], hazards:object}} deps hazards.clones 就是這份清單，AI 也從那裡看見分身 */
   constructor({ events, characters, hazards }) {
     this.events = events;
+    this.hazards = hazards;
     this.characters = characters;
     /** @type {Clone[]} */
     this.list = hazards.clones;
@@ -94,9 +96,10 @@ export class CloneSystem {
       if (!this.owners.includes(attacker)) return;
       if (!def.slot && isWeighty(attacker, def)) this.#drawOnce(attacker, def);
       const dash = this.#dash.get(attacker);
-      if (dash && def.slot && target !== attacker) dash.landed = true;
+      if (dash && def.id === dash.attack.def.id && target !== attacker) dash.landed = true;
     });
     events.on('attackStarted', ({ character }) => { character.drewClone = false; });
+    events.on('strikeLanded', ({ strike }) => strike.clone && this.#burst(strike));
     events.on('released', ({ character, attack, index }) => index === 0 && attack.def.draw && this.#cast(character, attack));
   }
 
@@ -116,11 +119,12 @@ export class CloneSystem {
   }
 
   #cast(owner, attack) {
-    const { count = 0, rally, trace, onMiss } = attack.def.draw;
+    const { count = 0, rally, burst, trace, onMiss } = attack.def.draw;
     if (trace) this.draw(owner, owner.position, owner.yaw);
     if (onMiss) this.#dash.set(owner, { attack, landed: false });
     for (let i = 0; i < count; i++) this.draw(owner, owner.position, owner.yaw);
     if (rally) this.rally(owner);
+    if (burst) this.of(owner).filter((c) => !c.fuse).forEach((clone, i) => this.#ignite(clone, burst, i));
   }
 
   drawBeside(owner) {
@@ -133,7 +137,7 @@ export class CloneSystem {
   draw(owner, position, yaw) {
     if (!owner.isAlive) return;
     const mine = this.of(owner);
-    if (mine.length >= CLONE.limit) this.#erase(mine[0], 'replaced');
+    if (mine.length >= CLONE.limit) this.#erase(mine.find((c) => !c.fuse) ?? mine[0], 'replaced');
     const used = new Set(this.of(owner).map((c) => c.slot));
     let slot = 0;
     while (used.has(slot)) slot += 1;
@@ -147,7 +151,7 @@ export class CloneSystem {
   /** 場上所有分身都出現在對手面前，排成一道弧 */
   rally(owner) {
     const foe = this.foeOf(owner);
-    const mine = this.of(owner);
+    const mine = this.of(owner).filter((c) => !c.fuse);
     mine.forEach((clone, i) => {
       const angle = foe.yaw + (i - (mine.length - 1) / 2) * FRONT.spread;
       const from = { ...clone.position };
@@ -156,10 +160,26 @@ export class CloneSystem {
     });
   }
 
+  /** 點燃：停在原地，時間到就炸開。落點提示與閃避規則和其他定點打擊相同；引信燒完前被打掉就不會爆 */
+  #ignite(clone, { skill, fuse, gap }, order) {
+    const def = SKILLS[skill];
+    const { strikes } = this.hazards;
+    this.hazards.spawnStrike(clone.owner, { ...def, strike: { ...def.strike, delay: fuse + gap * order } }, clone.position);
+    clone.fuse = strikes.at(-1);
+    clone.fuse.clone = clone;
+  }
+
+  #burst({ clone, owner, position, radius }) {
+    clone.fuse = null;
+    this.events.emit('cloneBurst', { clone, owner, position: { ...position }, radius });
+    this.#erase(clone, 'burst');
+  }
+
   #erase(clone, reason) {
     const at = this.list.indexOf(clone);
     if (at < 0) return;
     this.list.splice(at, 1);
+    if (clone.fuse) this.hazards.strikes = this.hazards.strikes.filter((s) => s !== clone.fuse);
     this.events.emit('cloneErased', { clone, reason });
   }
 
@@ -187,6 +207,12 @@ export class CloneSystem {
     for (const clone of this.list) {
       const foe = this.foeOf(clone.owner);
       clone.age += dt;
+      if (clone.fuse) {
+        Object.assign(clone.command, createCommand());
+        clone.update(dt);
+        Object.assign(clone.push, { x: 0, z: 0 });
+        continue;
+      }
       if (foe.isAlive) think(clone, foe, dt);
       else Object.assign(clone.command, createCommand());
       clone.update(dt);
@@ -210,6 +236,7 @@ export class CloneSystem {
       clone.position.z += z * (minimum - gap) * share;
     };
     for (const clone of this.list) {
+      if (clone.fuse) continue;
       for (const other of this.list) if (other !== clone) apart(clone, other, SPACING.clone, 0.3);
       for (const body of this.characters) if (body.isAlive) apart(clone, body, body === clone.owner ? SPACING.body : PHYSICS.fighterSpacing, body === clone.owner ? 0.2 : 1);
       clampToArena(clone.position);
@@ -221,8 +248,9 @@ export class CloneSystem {
     if (this.owners.length === 0) return;
     this.#finishDash();
     for (const clone of [...this.list]) {
+      if (clone.fuse && !this.hazards.strikes.includes(clone.fuse)) clone.fuse = null; // 對戰結束時打擊會全部清空
       if (!clone.isAlive) this.#erase(clone, 'broken');
-      else if (clone.age >= CLONE.life || !clone.owner.isAlive) this.#erase(clone, 'faded');
+      else if ((clone.age >= CLONE.life && !clone.fuse) || !clone.owner.isAlive) this.#erase(clone, 'faded');
     }
   }
 }

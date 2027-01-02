@@ -118,7 +118,7 @@ export class InkClones {
     this.strokes = Array.from({ length: STROKES }, (_, i) => this.#createStroke(i));
     this.next = 0;
     events.on('cloneHurt', ({ clone }) => { const b = this.#shown.get(clone); if (b) b.flash = 1; });
-    events.on('cloneErased', ({ clone }) => this.#release(clone));
+    events.on('cloneErased', ({ clone, reason }) => this.#release(clone, reason === 'burst' ? 1e-3 : FADE_TIME)); // 引爆時直接收掉，墨水由專屬場景噴出
     events.on('cloneMoved', ({ clone, from }) => {
       this.#stroke(from, clone.position, clone.owner, 0.16);
       const b = this.#shown.get(clone);
@@ -218,9 +218,9 @@ export class InkClones {
     return b;
   }
 
-  #release(clone) {
+  #release(clone, time) {
     const b = this.#shown.get(clone);
-    if (b) b.fade = FADE_TIME;
+    if (b) b.fade = time;
   }
 
   update(dt, alpha, camera) {
@@ -249,7 +249,8 @@ export class InkClones {
       b.body.setReveal(b.drawn);
       b.body.setOutline(!crowded);
       b.body.setWorn(Math.max((1 - health) * 0.3, gone, near < CLEAR ? 0.62 : 0)); // 擋在鏡頭前面時變得稀疏，看得到後面
-      b.body.setFlash(b.flash * 0.8);
+      const lit = clone.fuse ? 1 - clone.fuse.remaining / clone.fuse.delay : 0; // 引信越短閃得越快、越亮
+      b.body.setFlash(Math.max(b.flash * 0.8, lit * (0.35 + 0.35 * Math.sin(lit * lit * 34))));
       if (b.fade === 0) b.animation.update(dt);
       b.bar.visible = b.fade === 0 && b.drawn === 1;
       if (!b.bar.visible) continue;
