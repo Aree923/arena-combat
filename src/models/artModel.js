@@ -238,7 +238,7 @@ export function createArtModel(art, { rival = false } = {}) {
     createClone: geometry.clone && ((options) => createInkClone(art, options)),
     slashTint: spec.slashTint,
     slashSlim: spec.slashSlim,
-    slashBeats: spec.slashBeats,
+    slashBeats: spec.slashBeats, slashPaint: spec.slashPaint,
     crestLift: spec.crestLift,
     hemTip: spec.hemTip, hemPad: spec.hemPad, hemSpread: spec.hemSpread,
     /** 武器離手時收起手上那一把 */

@@ -31,8 +31,9 @@ function brushed(material, uniforms, line) {
     swap('fragmentShader', '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float wet = reveal * ${(TOP + 0.3).toFixed(2)} - vPaper.y - 0.15 + bristle( vPaper ) * 0.07;
       float grain = fract( sin( dot( floor( vPaper * vec3( 46.0, 30.0, 46.0 ) ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ) * 0.45 + bristle( vPaper * 0.6 ) * 0.25 + 0.3; // 受傷或快消失：飛白越來越多
-      if ( wet < 0.0 || grain < worn ) discard;`);
-    if (!line) swap('fragmentShader', '#include <opaque_fragment>', `outgoingLight = mix( outgoingLight, edge, ( 1.0 - smoothstep( 0.0, 0.09, wet ) ) * 0.9 );
+      if ( wet < 0.0 || grain < worn || ( worn > 0.4 && ! gl_FrontFacing ) ) discard;`);
+    if (!line) swap('fragmentShader', '#include <opaque_fragment>', `outgoingLight = pow( outgoingLight, vec3( 1.5 ) ) * vec3( 0.66, 0.71, 0.84 ); // 整個人壓成淡墨，從背後看也不會和本人搞混
+      outgoingLight = mix( outgoingLight, edge, ( 1.0 - smoothstep( 0.0, 0.09, wet ) ) * 0.9 );
       #include <opaque_fragment>`);
   };
 }
@@ -58,7 +59,7 @@ export function createInkClone({ geometry, shells, spec }, { rival = false } = {
   group.scale.setScalar(spec.scale);
   return {
     group, bones, weapons: {}, flow: spec.flow, ghost: geometry.clone,
-    slashTint: spec.slashTint, slashSlim: [spec.slashSlim[0] * 0.8, spec.slashSlim[1] * 0.6], hemTip: spec.hemTip, hemPad: spec.hemPad,
+    slashTint: spec.slashTint, slashPaint: spec.slashPaint, slashSlim: [spec.slashSlim[0] * 0.8, spec.slashSlim[1] * 0.6], hemTip: spec.hemTip, hemPad: spec.hemPad,
     createClips(character, speed) {
       this.bladePath = spec.createBladePath(character.weapon, spec.scale, character.skills.list);
       return spec.createClips(character, { ...speed, scale: spec.scale });

@@ -52,6 +52,7 @@ import { flameLooseness, longHairLooseness } from './looseParts.js';
  * shoulder：骨架肩寬的增量（公尺），必須和檔案裡的骨架相同；沒有時為 0
  * steps：能邊移動邊出手的角色，出手時雙腳的步伐（見 Footwork.js）；沒有時整個身體照攻擊動作
  * thrown：會丟出去的武器所在的骨骼；飛行時手上那把會收起來，飛出去的那把用同一份模型
+ * slashPaint：刀光的顏色，沒有時用角色的屬性色（艾莉絲是一筆墨、刃口一道銀）
  * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
  * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
  * stage：大招的專屬場景（見 UltimateStage.js）。owns 列出的招式由它演出，共用的徽記、命中圖案與天氣就不再畫；phantom 為殘影的顏色（暗部、輪廓）
@@ -178,9 +179,12 @@ const WINE = `
           return mix( c, mix( c * vec3( 1.0, 0.8, 0.72 ), vec3( top * 2.6 + 0.05, top * 0.45, top * 0.7 ), dark ), max( grey, dark * 0.9 ) );
         }`;
 /** 軍刀綁在右手骨，和身體一起畫；及腿長髮三節，左肩後方的銀帶三節 */
+/** 銀流步：滑過去時一左一右兩道墨色的橫斬 */
+const aliceBeats = (def) => (def.id === 'alice_e' ? [0, 1].map((i) => ({ from: def.windup + i * def.multiHit.interval, span: i ? def.active - def.multiHit.interval : 0.1, sweep: true, lift: true, color: 0x1c212e, slim: [1, 1] })) : undefined);
+
 export const ALICE_ART = Object.freeze({
   bones: ALICE_BONES, flow: [Object.freeze({ bones: ['mane1', 'mane2', 'mane3'], gain: 0.5, offset: 0.7, avoid: 'back' }), Object.freeze({ bones: ['sash1', 'sash2', 'sash3'], gain: 0.9, offset: 1.6, avoid: 'back' })], scale: 1.04, held: false, veil: false, brow: true, clone: true,
-  ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hairLoose: longHairLooseness, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: null, slashSlim: [0.7, 0.9],
+  ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hairLoose: longHairLooseness, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: [0.55, 0.6, 0.72], slashSlim: [0.8, 0.95], slashPaint: Object.freeze({ glow: 0x343b4e, light: 0xdfe7f6 }), slashBeats: aliceBeats,
   createClips: createAliceClips, createBladePath: createAliceBlades,
   stage: Object.freeze({ Effect: InkStage, hush: true, owns: new Set(['alice_u', 'alice_q', 'alice_e']), phantom: Object.freeze({ color: 0x12141c, light: 0xe4ecfb }) }),
 });

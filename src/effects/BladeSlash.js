@@ -23,11 +23,11 @@ export class BladeSlash {
     this.onSkid = onSkid;
     this.basic = new SlashArc(scene, look.glow, view.character.config.element);
     this.onSlam = onSlam;
-    this.look = { glow: look.glow, light: look.light, tint: view.model.slashTint ?? [0.86, 0.42, 0.4], slim: view.model.slashSlim ?? [1, 1] };
+    this.look = { glow: look.glow, light: look.light, ...view.model.slashPaint, tint: view.model.slashTint ?? [0.86, 0.42, 0.4], slim: view.model.slashSlim ?? [1, 1] };
     this.path = view.model.bladePath;
     this.beats = view.model.slashBeats; // 一招分成好幾記重劈時，每一記的時間與顏色
     this.geometries = new Map();
-    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(look.glow) }, light: { value: new THREE.Color(look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) }, slim: { value: new THREE.Vector2(...(view.model.slashSlim ?? [1, 1])) } };
+    this.uniforms = { time: { value: 0 }, head: { value: 0 }, fade: { value: 0 }, thrust: { value: 0 }, color: { value: new THREE.Color(this.look.glow) }, light: { value: new THREE.Color(this.look.light) }, tint: { value: new THREE.Vector3(...(view.model.slashTint ?? [0.86, 0.42, 0.4])) }, slim: { value: new THREE.Vector2(...(view.model.slashSlim ?? [1, 1])) } };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       transparent: true,
@@ -80,7 +80,7 @@ export class BladeSlash {
   #geometry(def, round, beat) {
     const split = sweeps(def);
     const key = split || beat ? `${def.id}:${round}` : def.id;
-    if (!this.geometries.has(key)) this.geometries.set(key, def.swing === SWING.THRUST ? spear(def, this.path) : ribbon(def, this.path(def.id, round), beat ? [beat.from, beat.span] : split ? [def.windup + round * def.multiHit.interval, def.multiHit.interval] : [def.windup, def.active], beat));
+    if (!this.geometries.has(key)) this.geometries.set(key, def.swing === SWING.THRUST && !beat?.sweep ? spear(def, this.path) : ribbon(def, this.path(def.id, round), beat ? [beat.from, beat.span] : split ? [def.windup + round * def.multiHit.interval, def.multiHit.interval] : [def.windup, def.active], beat));
     return this.geometries.get(key);
   }
 
@@ -104,9 +104,9 @@ export class BladeSlash {
     const beats = own && this.beats?.(attack.def);
     if (own && attack.elapsed >= (beats ? beats[0].from : attack.def.windup)) {
       const { def } = attack;
-      const thrust = def.swing === SWING.THRUST;
       const round = beats ? beats.findLastIndex((b) => attack.elapsed >= b.from) : def.multiHit ? attack.round : 0;
-      const beat = beats?.[round];
+      const beat = beats?.[round]; // sweep：技能沒有指定揮法時會被當成直刺，這一記其實是橫斬
+      const thrust = def.swing === SWING.THRUST && !beat?.sweep;
       if (this.attack !== attack || this.round !== round) {
         Object.assign(this, { attack, round, after: 0 });
         this.mesh.geometry = this.#geometry(def, round, beat);

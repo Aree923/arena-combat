@@ -74,7 +74,7 @@ export class VFXManager {
     const { hold } = getElementStyle(attacker.config.element);
     this.views.find((v) => v.character === target)?.flash();
     const p = this.#p.set(target.position.x - direction.x * 0.3, target.position.y + 1.1, target.position.z - direction.z * 0.3);
-    if (this.#staged(attacker, attack)) { if (heavy) this.#dust(target.position, 8, 3); return; } // 專屬場景自己演出命中
+    if (this.#staged(attacker, attack)) { this.stages.find((g) => g.owner === attacker)?.onHit?.(attack, p, direction); if (heavy) this.#dust(target.position, 8, 3); return; } // 專屬場景自己演出命中
     const form = attack.slot && getLook(attacker.config.id)[attack.slot][2]; // 技能命中的輪廓由各招自己決定，普通攻擊維持圓形
     const size = (heavy ? 1.55 : 0.95) * (form ? 1.12 : 1);
     this.#mark(attacker, p, { form: form || 'round', size, life: heavy ? hold : hold * 0.75 });

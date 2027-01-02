@@ -117,6 +117,13 @@ export class InkStage extends UltimateStage {
     this.#strokes[LAST] = { at: this.#center.clone().setY(1.35), age: 0 };
   }
 
+  /** 銀流步打中：一道墨由傷口往後濺開 */
+  onHit({ id }, at, direction) {
+    if (id !== 'alice_e') return;
+    this.mark(this.owner, at, { form: 'round', size: 0.8, life: 0.16 });
+    this.#splash(at, direction, 12, 6);
+  }
+
   /** 一個分身炸成墨水：radius 是造成傷害的半徑，地上的墨漬剛好這麼大 */
   onBurst({ position, radius = 1.6 }) {
     if (this.#blots.length >= BLOTS) this.#blots.shift();
