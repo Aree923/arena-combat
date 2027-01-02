@@ -10,6 +10,8 @@ const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 
 /** 頭髮：離頭骨越遠、越靠近髮尾越鬆；額前的瀏海幾乎不動，才不會蓋住或穿過臉 */
 export const hairLooseness = (x, y, z) => ease(0.1, 0.185, Math.hypot(x, y - 1.6, z + 0.01)) * (1 - 0.8 * ease(0.02, 0.085, z));
+/** 及腿長髮已經有自己的骨骼，只留髮根一點點，不然整片會疊出鋸齒般的波浪 */
+export const longHairLooseness = (x, y, z) => hairLooseness(x, y, z) * (0.12 + 0.88 * ease(1.25, 1.45, y));
 /** 左肩火焰：由肩甲往外、往上越來越鬆 */
 export const flameLooseness = (x, y) => (x > 0.17 && y > 1.27 ? ease(0.05, 0.24, Math.hypot(x - 0.19, y - 1.3)) : 0);
 

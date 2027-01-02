@@ -8,3 +8,12 @@
 - 新增（細化）：斜襟旁的銀線與銀釦、胸前飾繩、裙襬細線、長靴與銀靴口。
 - 本體 21,856 面（上限 24,000）。額外骨頭：mane1–3（長髮）、sash1–3（銀帶），還沒綁定。
 - 還沒做：貼圖、綁骨、待機與走路、接進遊戲。
+
+## 2027-01-02 骨架、動作、分身（取代上面「還沒做」的部分）
+- 重建全部：`sh art/alice/build.sh`（本體、貼圖、分身、綁定，輸出 `public/models/alice.glb`）。骨骼 `src/models/designs/aliceBones.js`（長髮三節、銀帶三節）。
+- 動作：`src/animation/alicePoses.js`（姿勢與 `slash`、`hang`）、`aliceActs.js`（閃避、受擊）、`aliceClips.js`（待機、走、跑、五段普攻、重攻擊、衝刺攻擊）、`entrances.js`（走進來、立正、舉劍禮）。技能與大招目前沿用共用動作，等新技能組的時間表。
+- 出劍時左手叉腰、上身挺直；五段是挑、撇、點、轉鋒一圈、捺。`art/alice/joints.js` 量關節角度（正手握），測試逐格檢查。
+- 水墨分身：`src/models/inkClone.js`，3,158 面。`createCloneModel('alice', { rival })` 回傳和本體相同的介面，可以直接交給 `AnimationController`；`setReveal(0～1)` 由腳往上畫出來、倒著播就是打散；`setOutline(false)` 收掉描邊省一半。
+- 面數：兩個艾莉絲站著 156,094 面、對打最多 180,428 面（大招還是舊的）。上限 200,000，所以全場最多 12 個分身（每人 6 個），超過 6 個就要關描邊。
+- 檢查：`CTL=-1 WHO=physical_sword_female node art/alder/motion_audit.mjs x x public/models <結果.json>`，只剩舊的 E 與大招沿用共用動作時裙子輕微穿腿，換成專屬動作後再量。
+

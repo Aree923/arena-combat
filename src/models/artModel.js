@@ -85,7 +85,7 @@ export function prepareArt(gltf, spec = ALDER_ART) {
   }
   geometry.face.setAttribute('shade', geometry.face.getAttribute('_shade'));
   const { shade } = geometry.face.attributes;
-  addLooseness(geometry.face, (x, y, z, i) => (Math.abs(shade.getX(i) - SHADE.hair) < 0.1 ? hairLooseness(x, y, z) : 0));
+  addLooseness(geometry.face, (x, y, z, i) => (Math.abs(shade.getX(i) - SHADE.hair) < 0.1 ? (spec.hairLoose ?? hairLooseness)(x, y, z) : 0));
   addLooseness(geometry.body, spec.loose);
   if (spec.held) addLooseness(geometry.sword, () => 0); // 劍和身體共用材質
   const isHair = (i) => Math.abs(shade.getX(i) - SHADE.hair) < 0.1;

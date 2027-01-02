@@ -12,7 +12,7 @@ from rig import up, torso, arm_share, game, HIP, WRIST, MID, SLEEVE, W
 from bl import V, smooth, to_bl
 chain, pieces, cast = AR.chain, AR.pieces, AR.cast
 
-LEG, SKIRT = ('褲襪', '短褲_骨盆', '軍靴'), .80  # 裙子前面跟著大腿的程度
+LEG, SKIRT = ('褲襪', '短褲_骨盆', '軍靴'), .88  # 裙子前面跟著大腿的程度
 TORSO = ('制服', '斜襟', '斜襟銀線', '銀釦', '背縫', '束腰', '束腰銀帶', '束腰綁繩')
 def weights(name, P, side):
     x, y, z = P.T; n = len(P); w = W(n, side); ax = np.abs(x)
@@ -30,7 +30,7 @@ def weights(name, P, side):
     if name == '銀帶': return chain(w, ('chest', 'sash1', 'sash2', 'sash3'), y, (1.300, 1.05, .78), (.030, .08, .08))
     if name in ('銀腰帶', '腰扣', '腰間十字'): return w.add('hips', 1)
     if name == '褶裙':  # 前面跟著大腿、後面跟著後襬骨；腰部不動
-        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(40, 140, a); hang = 1-smooth(.80, .965, y); T = hang*front*SKIRT; tail = hang*(1-front); L = smooth(-.11, .11, x); t2, t3 = 1-up(y, .80, .07), 1-up(y, .65, .07); w.add('hips', 1-T-tail).add('thighL', T*L).add('thighR', T*(1-L))
+        a = np.degrees(np.arctan2(ax, z)); front = 1-smooth(40, 140, a); hang = 1-smooth(.80, .965, y); T = hang*front*SKIRT; tail = hang*(1-front); L = smooth(-.085, .085, x); t2, t3 = 1-up(y, .80, .07), 1-up(y, .65, .07); w.add('hips', 1-T-tail).add('thighL', T*L).add('thighR', T*(1-L))
         for s, m in (('L', L), ('R', 1-L)): w.add(f'tail{s}', tail*(1-t2)*m).add(f'tail{s}2', tail*t2*(1-t3)*m).add(f'tail{s}3', tail*t2*t3*m)
         return w
     if name == '袖': f = up(y, 1.08, .045); s = 1-(1-smooth(SLEEVE[0], SLEEVE[1], ax))*smooth(SLEEVE[2], SLEEVE[3], y); return w.add('chest', 1-s).lr('arm', s*f, x).lr('fore', s*(1-f), x)

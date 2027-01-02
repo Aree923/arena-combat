@@ -36,7 +36,7 @@ import { GaleStage } from '../effects/GaleStage.js';
 import { StarStage } from '../effects/StarStage.js';
 import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
-import { flameLooseness } from './looseParts.js';
+import { flameLooseness, longHairLooseness } from './looseParts.js';
 
 /**
  * 每名正式角色不同的地方。共用的載入、描邊、陰影與材質在 artModel.js。
@@ -54,6 +54,7 @@ import { flameLooseness } from './looseParts.js';
  * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
  * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
  * stage：大招的專屬場景（見 UltimateStage.js）。owns 列出的招式由它演出，共用的徽記、命中圖案與天氣就不再畫；phantom 為殘影的顏色（暗部、輪廓）
+ * hairLoose：頭髮的鬆動程度，沒有時用共用的
  * clone：檔案裡另有水墨分身的網格（見 inkClone.js）
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
@@ -178,7 +179,7 @@ const WINE = `
 /** 軍刀綁在右手骨，和身體一起畫；及腿長髮三節，左肩後方的銀帶三節 */
 export const ALICE_ART = Object.freeze({
   bones: ALICE_BONES, flow: [Object.freeze({ bones: ['mane1', 'mane2', 'mane3'], gain: 0.5, offset: 0.7, avoid: 'back' }), Object.freeze({ bones: ['sash1', 'sash2', 'sash3'], gain: 0.9, offset: 1.6, avoid: 'back' })], scale: 1.04, held: false, veil: false, brow: true, clone: true,
-  ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: null, slashSlim: [0.7, 0.9],
+  ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hairLoose: longHairLooseness, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: null, slashSlim: [0.7, 0.9],
   createClips: createAliceClips, createBladePath: createAliceBlades,
 });
 

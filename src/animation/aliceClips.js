@@ -63,10 +63,11 @@ const PRESS = { sink: 0.52, wind: 0.25, trail: 0.3, rise: 0.55, fall: -0.3, bow:
 /** 重攻擊「一豎」：劍筆直舉過頭，踏一步直劈到底 */
 const stroke = (b, hand, change) => held({ blade: [0.03, Math.sin(b), Math.cos(b)], edge: [0, Math.cos(b), -Math.sin(b)], elbow: [-0.5, -1, 0], hand, look: [0.04, 0], left: HIP, ...change });
 const RAISE = stroke(1.95, [0.0, 0.38, 0.17], { elbow: [-0.7, -0.5, 0.4], at: [0, 0.03, -0.03], hips: [-0.05, -0.35, 0], spine: [-0.05, -0.04, 0], chest: [-0.08, -0.06, 0], footL: foot(0.09, 0.13, 0.1, 0.9, 0.16), footR: foot(-0.1, -0.1, -0.6, 0.25) });
+const LIFT = held({ hips: [0, -0.3, 0], hand: [-0.24, -0.2, 0.25], blade: [-0.3, 0.3, 0.9], edge: [0, 1, 0], elbow: [-0.8, -0.6, -0.5], left: [-0.25, 0.5, 0.6, 1.0] });
 const BRINK = stroke(0.8, [0.06, 0.05, 0.37], { at: [0, -0.1, 0.07], hips: [0.12, 0.05, 0], spine: [0.05, 0.05, 0], chest: [0.02, 0.06, 0], footL: foot(0.11, 0.42, 0.05, 0, 0.03), footR: foot(-0.12, -0.3, -0.6, 0.5) });
 const DOWN = stroke(-0.36, [0.06, -0.31, 0.3], { at: [0, -0.29, 0.13], hips: [0.3, 0.16, 0], spine: [0.1, 0.06, 0], chest: [0.04, 0.08, 0], left: [-0.75, 0.55, 0, 0.15], footL: foot(0.13, 0.52, 0.05), footR: foot(-0.14, -0.44, -0.7, 0.55) });
 function pillarKeys({ windup: w, active: v, recovery: r }) {
-  return [[0, READY], [w * 0.5, RAISE], [w * 0.84, RAISE], [w + v * 0.3, BRINK], [w + v * 0.8, DOWN], [w + v + r * 0.42, DOWN], [w + v + r, READY]];
+  return [[0, READY], [w * 0.22, LIFT], [w * 0.5, RAISE], [w * 0.84, RAISE], [w + v * 0.3, BRINK], [w + v * 0.8, DOWN], [w + v + r * 0.42, DOWN], [w + v + r, READY]];
 }
 
 const IDLE_TIME = 3.2;

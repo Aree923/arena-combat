@@ -53,6 +53,7 @@ export function createInkClone({ geometry, shells, spec }, { rival = false } = {
     group.add(mesh);
     mesh.bind(skeleton);
   }
+  const outline = group.children.at(-1);
   group.scale.setScalar(spec.scale);
   return {
     group, bones, weapons: {}, flow: spec.flow, ghost: geometry.clone,
@@ -64,6 +65,8 @@ export function createInkClone({ geometry, shells, spec }, { rival = false } = {
     createSlash: (...options) => new BladeSlash(...options),
     face: { object: null, line: null, materials: [paper], controller: null, setExpression() {} },
     setFlash: (value) => { paper.userData.flash.value = value; },
+    /** 分身多的時候收起描邊，每個省一半的面與一次繪製：兩名本體約 156,000 面，全場超過 6 個分身就要關，最多 12 個 */
+    setOutline: (on) => { outline.visible = on; },
     setReveal: (value) => { uniforms.reveal.value = value; },
     dispose() {
       group.removeFromParent();
