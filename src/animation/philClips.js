@@ -40,7 +40,7 @@ function gait(phase, speed, period, g) {
   });
 }
 const RUN = { duty: 0.24, reach: 0.28, roll: 1.65, strike: 0.9, kick: 0.3, fold: 0.75, lift: 0.26, sink: 0.022, lean: 0.12, drop: -0.028, twist: 0.1, width: 0.058, wide: 0.37, grip: 1.03, ahead: 0.16, carry: 0.05, out: [0.23, 0.18], height: [-0.27, -0.24], swing: [-0.24, 0.1], tip: [-0.35, 0.0] };
-const WALK = { duty: 0.5, reach: 0.3, roll: 1.25, strike: 0.9, kick: 0.02, fold: 0.25, lift: 0.04, sink: -0.026, lean: 0, drop: -0.03, twist: 0.07, width: 0.055, wide: 0.35, grip: 1.03, ahead: 0.2, carry: 0.03, out: [0.18, 0.14], height: [-0.38, -0.36], swing: [-0.1, 0.12], tip: [-0.6, -0.4] };
+const WALK = { duty: 0.5, reach: 0.3, roll: 1.25, strike: 0.9, kick: 0.02, fold: 0.25, lift: 0.04, sink: -0.026, lean: 0, drop: -0.03, twist: 0.07, width: 0.055, wide: 0.24, grip: 0.85, ahead: 0.035, carry: 0.06, out: [0.085, 0.075], height: [-0.435, -0.435], swing: [-0.1, 0.1], tip: [-0.95, -0.9] };
 const RUN_TIME = 0.56;
 const WALK_TIME = 0.56;
 /** 邊走邊射箭時的腳步，見 Footwork.js */
