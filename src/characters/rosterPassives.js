@@ -4,6 +4,8 @@ import { SKILLS } from '../skills/skillDefinitions.js';
 import { chainAt, empowerNext, fill, isBasic, isDirect, isFinisher, isMoving, isWeighty, shoot, strikeAt } from './passiveKit.js';
 
 const near = (a, b) => horizontalDistance(a.position, b.position);
+const between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+const REEL_SETTLE = 0.22; // 加上打擊本身的延遲，約 0.34 秒，已經幾乎停在面前
 const hpRatio = (c) => Math.min(1, c.hp / c.stats.maxHp);
 
 /** 風、雷、水、土、物理角色的被動。介面說明見 passives.js */
@@ -271,7 +273,13 @@ export const ROSTER_PASSIVES = {
   /** 51 娜塔：每次命中加重水壓，層數越高削韌越強；技能命中時壓潰 */
   nata_pressure: () => ({
     onHit({ owner, target, def, hazards }) {
-      if (def.slot && isDirect(def)) chainAt(hazards, owner, 'nata_crush', target.position, target.status.remove('nata_depth'), 0.12);
+      if (def.slot && isDirect(def)) {
+        const layers = target.status.remove('nata_depth');
+        const far = near(owner, target);
+        // 被牽引拉走的對手：等他快停下來，在停下的位置壓潰，才不會打在原地落空
+        if (def.reel && far > def.reel) chainAt(hazards, owner, 'nata_crush', between(owner.position, target.position, def.reel / far), layers, 0.12, { delay: REEL_SETTLE });
+        else chainAt(hazards, owner, 'nata_crush', target.position, layers, 0.12);
+      }
       else if (isDirect(def) && target.isAlive) target.status.apply('nata_depth', owner);
     },
     update({ owner, foe }) { owner.bonus.poise = 1 + foe.status.stacks('nata_depth') * 0.08; },

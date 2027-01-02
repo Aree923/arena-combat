@@ -28,6 +28,7 @@ export const HIT_KIND = Object.freeze({
  *   wants        AI 會等目標身上的狀態疊到指定層數再使用
  *   buffs        施放時給自己的狀態
  *   spend        施放時消耗屬性資源：max 上限、damage 滿額時的傷害加成、buffDuration 滿額時的增益延長秒數
+ *   reel         命中時把對手拉到施放者面前幾公尺處：不論打中時多遠都停在同一個位置，已經更近就不動；霸體拉不動
  *   derived      由被動或區域衍生，不產生資源
  *   sound        音效：cast 起手、impact 生效、pitch 音高倍率（見 soundDefinitions）
  *   fx           特效覆寫：density 粒子密度、color / light 顏色

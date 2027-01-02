@@ -42,6 +42,7 @@ export class Character {
     this.position = { x: spawn.x, y: 0, z: spawn.z };
     this.previousPosition = { ...this.position };
     this.velocity = { x: 0, y: 0, z: 0 };
+    this.reelTo = null; // 被拉往的位置，只在這次受擊期間有效
     this.yaw = spawn.yaw;
     this.previousYaw = spawn.yaw;
     this.grounded = true;
@@ -327,10 +328,16 @@ export class Character {
     }
     if (state.is(C.HIT, C.STUNNED, C.DEFEATED)) {
       const keep = exp(-HIT_REACTIONS[this.reaction].damping * dt);
+      if (this.reelTo && this.isAlive) { // 每一步都朝目的地修正，所以不論多遠都停在同一處
+        velocity.x = ((this.reelTo.x - this.position.x) * (1 - keep)) / dt;
+        velocity.z = ((this.reelTo.z - this.position.z) * (1 - keep)) / dt;
+        return;
+      }
       velocity.x *= keep;
       velocity.z *= keep;
       return;
     }
+    this.reelTo = null;
     if (this.attack?.def.moveScale) {
       this.#accelerate(dt, this.attack.def.moveScale);
       return;
@@ -381,7 +388,7 @@ export class Character {
    * 只應由 CombatSystem 呼叫。
    * @returns {boolean} 這一擊是否造成失衡
    */
-  receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0 }) {
+  receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0, reelTo = null }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(this.hpFloor, this.hp - damage);
     if (this.hp > 0 && (this.attack?.hasArmor || this.status.has('resolve'))) return false; // 霸體與不屈：只受傷，不中斷
@@ -402,6 +409,7 @@ export class Character {
     this.attack = null;
     this.#resetCombo();
     this.reaction = reaction;
+    this.reelTo = reelTo;
     this.velocity.x = direction.x * knockback;
     this.velocity.z = direction.z * knockback;
     if (this.hp <= 0) {

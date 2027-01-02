@@ -199,7 +199,7 @@ export class CombatSystem {
     );
     const { knockback, reaction, poise } = def;
     const staggered = target.receiveHit({
-      damage, direction, knockback, reaction, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise * (target.modifiers?.poiseTaken ?? 1),
+      damage, direction, knockback, reaction, reelTo: def.reel ? this.#reelPoint(attacker, target, def.reel) : null, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise * (target.modifiers?.poiseTaken ?? 1),
     });
     const status = def.status ?? (basic ? attacker.status.basicStatus : null);
     if (status && target.isAlive) target.status.apply(status, attacker);
@@ -210,6 +210,13 @@ export class CombatSystem {
     this.#afterDamage(attacker, target);
     if (def.blast) this.#detonate(attacker, target, def);
     this.#checkDefeated(target, attacker);
+  }
+
+  /** 拉到施放者面前 reel 公尺處；已經更近就留在原地 */
+  #reelPoint(attacker, target, reel) {
+    const { x, z } = this.#direction(attacker, target, attacker.position);
+    const gap = Math.min(reel, horizontalDistance(attacker.position, target.position));
+    return { x: attacker.position.x + x * gap, z: attacker.position.z + z * gap };
   }
 
   /** 關卡加成；沒有加成的模式一律是 1 */
