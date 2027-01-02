@@ -6,6 +6,7 @@ import { createElsaClips } from '../../src/animation/elsaClips.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { Character } from '../../src/entities/Character.js';
 import { ELSA_ART } from '../../src/models/artSpecs.js';
+import { encased } from '../../src/animation/elsaActs.js';
 import { STONES } from '../../src/models/designs/elsaBones.js';
 import { createSkeleton } from '../../src/models/skeleton.js';
 
@@ -76,12 +77,16 @@ describe('艾莎的專屬動作', () => {
     }
   });
 
-  it('大招：先跪到最低；只放一箭，之後手上沒有箭；水晶石離開她，結束時回到原位', () => {
+  it('大招：馬上進到冰裡而且完全不動，從頭到尾不拉弓；破冰時兩臂張開，水晶石結束時回到原位', () => {
     const def = character.skills.list.find((d) => d.id === 'elsa_u');
+    const { to } = encased(def);
     const at = play(clips.elsa_u);
-    expect(pos(at(def.windup * 0.3).hips).y).toBeLessThan(0.52);
-    expect(at(def.windup - 0.01).shaft.scale.x).toBeGreaterThan(0.9);
-    for (let t = def.windup + 0.03; t < clips.elsa_u.duration; t += 0.05) expect(at(t).shaft.scale.x).toBeLessThan(0.1);
+    const still = { hand: pos(at(0.3).handL), head: pos(at(0.3).head) };
+    for (let t = 0.3; t < to - 0.12; t += 0.1) { const b = at(t); expect(pos(b.handL).distanceTo(still.hand), `${t}`).toBeLessThan(0.005); expect(pos(b.head).distanceTo(still.head), `${t}`).toBeLessThan(0.005); }
+    for (let t = 0; t < clips.elsa_u.duration; t += 0.05) expect(at(t).shaft.scale.x).toBeLessThan(0.1);
+    const width = (b) => pos(b.handL).distanceTo(pos(b.handR));
+    expect(width(at(1))).toBeLessThan(0.45);
+    expect(width(at(to + 0.12))).toBeGreaterThan(0.85);
     expect(at(def.windup + 0.5).stoneL1.scale.x).toBeLessThan(0.01);
     expect(at(clips.elsa_u.duration).stoneL1.scale.x).toBeGreaterThan(0.95);
   });

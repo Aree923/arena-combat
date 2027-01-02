@@ -168,7 +168,7 @@ export const ELSA_ART = Object.freeze({
   ink: Object.freeze({ body: 0x1d2f55, face: 0x7a3a30, hair: 0x3f6a98 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.06), hemPad: 0.065, rival: CORAL, slashTint: null, slashSlim: [1, 1],
   shot: Object.freeze({ Effect: PrismShot, style: 'arrow', shape: crystalArrow, height: 1.43 }),
   steps: ELSA_STEPS, createClips: createElsaClips, createBladePath: () => () => undefined,
-  stage: Object.freeze({ Effect: MirrorStage, owns: new Set(['elsa_u']) }),
+  stage: Object.freeze({ Effect: MirrorStage, owns: new Set(['elsa_u']), hush: true }),
 });
 
 /** 她只有黑白銀三色，換色改成明暗對調不好認，所以對手把黑制服換成酒紅、銀髮染成暖色；中間的皮膚與臉不動 */

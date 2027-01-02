@@ -104,32 +104,36 @@ function wallStones({ windup: w, active: v, recovery: r }) {
   return arrange([[0, HOME], [w * 0.52, low], [w * 0.62, low], [w, high], [w + v + r * 0.45, high], [w + v + r, HOME]], { stagger: 0.02 });
 }
 
-/**
- * 大招 萬鏡箭雨：單膝跪下，水晶石繞著她收成一圈 → 起身轉一整圈，六塊全部飛出去立成鏡陣 →
- * 只放一箭 → 收弓側身，背對著戰場抬手，像指揮一樣等它自己折完 → 最後一擊時手掌一收，鏡陣全部射出
- */
+/** 登場落地時的單膝跪姿 */
 export const KNEEL = bowPose(GUARD, { ...FREE, at: [0, -0.45, 0.02], hips: [0.22, -0.2, 0], spine: [0.2, 0, 0], chest: [0.14, 0, 0], look: [0.5, 0], grip: [0.3, 0.78, 0.38], aim: [0.1, -0.35, 0.93], up: [0.85, 0.5, 0.1], hand: [0.1, -0.24, 0.34], blade: [0.8, 0.35, 0.3], edge: [0, 0.5, -1], elbow: [-0.8, -0.4, 0.2], footL: foot(0.1, 0.25, 0.1), footR: foot(-0.11, -0.22, -0.3, 1.25) });
-const WHIRL = bowPose(GUARD, { ...FREE, at: [0, 0.05, 0], hips: [-0.03, -0.1, 0], spine: [-0.05, 0, 0], chest: [-0.08, 0, 0], look: [-0.15, 0], grip: [0.52, 1.5, 0.12], aim: [0.9, 0.2, 0.3], up: [-0.1, 0.97, -0.1], hand: [-0.36, 0.12, 0.08], blade: [-0.8, 0.5, 0.2], elbow: [-0.3, -0.5, -0.7], elbowL: [0.3, -0.5, -0.7], spin: [TAU * 0.62], footL: foot(0.07, 0.04, 0.05, 0.85), footR: foot(-0.085, -0.05, -0.3, 0.95, 0.03) });
-const SINGLE = draw({ pull: 0.37, tip: 0.12, at: [0, 0.0, -0.03], hips: [-0.03, -0.82, 0], footL: foot(0.04, 0.24, -0.1), footR: foot(-0.06, -0.2, -1.35, 0.25), reach: 0.59, spin: [TAU] });
-/** 側身站定，弓放低，右手抬到臉旁，像指揮一樣等光自己折完 */
-const CONDUCT = bowPose(GUARD, { ...FREE, at: [0, 0, -0.02], hips: [0, -1.15, 0], spine: [-0.03, -0.1, 0], chest: [-0.06, -0.08, 0], look: [-0.04, 0.95], grip: [0.02, 0.98, 0.42], aim: [-0.1, -0.62, 0.78], up: [0.1, 0.78, 0.62], hand: [-0.25, 0.15, 0.06], blade: [0.05, 1, 0.1], edge: [0, 0.1, 1], elbow: [-0.6, -0.8, -0.3], elbowL: [0.7, -0.6, 0], spin: [TAU], footL: foot(0.04, 0.17, -0.3), footR: foot(-0.05, -0.12, -1.3, 0.25) });
-const CLENCH = pose(CONDUCT, { at: [0, -0.03, 0], look: [0.05, 1.0], hand: [-0.27, 0.0, 0.16], chest: [0.02, -0.02, 0] });
-function arrayKeys({ windup: w, active: v, recovery: r, waves, strike }) {
-  const end = w + v + r;
-  const last = w + (waves.count - 1) * waves.interval + strike.delay; // 最後一擊落下
-  const out = loose(SINGLE, { hand: [-0.25, 0.06, -0.14] });
-  return [
-    [0, GUARD], [w * 0.24, KNEEL], [w * 0.36, KNEEL], [w * 0.62, WHIRL], [w * 0.84, SINGLE], [w, SINGLE], [w + SNAP, pose(out, { hand: SINGLE.hand, palm: SINGLE.palm })], [w + 0.05, out], [w + 0.34, loose(SINGLE, { ...HOLD, hand: [-0.3, 0.06, -0.14] })],
-    [w + 0.72, CONDUCT], [last - 0.24, pose(CONDUCT, { hand: [-0.25, 0.2, 0.05] })], [last - 0.12, CLENCH], [Math.min(end - 0.16, last + 0.03), CLENCH], [end, pose(GUARD, { spin: [TAU] })],
-  ];
+
+/**
+ * 大招 萬鏡箭雨：按下的瞬間冰從腳底往上把她整個封住（無敵），背後六塊水晶石飛去對手身後立成鏡陣，
+ * 光從冰的尖端射出去自己折；每折中一下冰就多一道裂痕，最後一擊之後破冰，往四周炸開
+ */
+/** 冰封的起訖（秒）與破冰的範圍（公尺）：讀自技能定義，動作與特效共用 */
+export const encased = ({ windup: w, active: v, recovery: r, encase = {} }) => ({ to: w + v + r - 0.45, radius: 4, warn: 0.6, ...encase });
+const GATHER = bowPose(GUARD, { ...FREE, at: [0, -0.1, 0], hips: [0.12, -0.1, 0], spine: [0.1, 0, 0], chest: [0.1, 0, 0], look: [0.3, 0], grip: [0.2, 1.02, 0.28], aim: [0.55, -0.2, 0.8], up: [0.3, 0.93, 0.05], hand: [0.02, -0.2, 0.26], blade: [0.6, 0.6, 0.3], edge: [0, 0.3, -1], elbow: [-0.8, -0.5, 0.1], elbowL: [0.8, -0.5, 0.1], footL: foot(0.05, 0.05, 0.05), footR: foot(-0.06, -0.06, -0.3, 0.3) });
+/** 冰裡：抱著弓，腳尖朝下浮著，低頭閉目，完全不動 */
+const FROZEN = bowPose(GUARD, { ...FREE, at: [0, 0.13, 0], hips: [0.02, 0, 0], spine: [0.03, 0, 0], chest: [0.02, 0, 0], look: [0.3, 0], grip: [0.09, 1.25, 0.24], aim: [0.75, 0.1, 0.65], up: [0.28, 0.95, -0.1], hand: [0.12, -0.14, 0.24], blade: [0.75, 0.6, 0.15], edge: [0, 0.2, -1], elbow: [-0.7, -0.75, 0.1], elbowL: [0.7, -0.75, 0.1], footL: foot(0.035, 0.0, 0, 1.25, 0.2), footR: foot(-0.035, -0.05, 0, 1.3, 0.22) });
+/** 破冰：兩臂往外一推，胸口打開 */
+const SHATTER = bowPose(GUARD, { ...FREE, at: [0, 0.03, 0], hips: [-0.06, -0.15, 0], spine: [-0.08, 0, 0], chest: [-0.14, 0, 0], look: [-0.08, 0], grip: [0.56, 1.34, 0.12], aim: [0.9, 0.05, 0.4], up: [0.25, 0.96, -0.1], hand: [-0.44, 0.08, 0.08], blade: [-0.8, 0.55, 0.2], edge: [0, 0.2, 1], elbow: [-0.3, -0.5, -0.7], elbowL: [0.3, -0.5, -0.7], footL: foot(0.07, 0.12, 0.1, 0.5), footR: foot(-0.08, -0.14, -0.4, 0.7, 0.02) });
+function arrayKeys(def) {
+  const end = def.windup + def.active + def.recovery;
+  const to = Math.min(encased(def).to, end - 0.1);
+  const left = end - to;
+  return [[0, GUARD], [0.09, GATHER], [0.24, FROZEN], [to - 0.1, FROZEN], [to, pose(FROZEN, { at: [0, 0.1, 0], look: [0.36, 0] })], [to + Math.min(0.07, left * 0.3), SHATTER], [to + left * 0.55, pose(SHATTER, { at: [0, 0, 0] })], [end, GUARD]];
 }
-/** 起身時飛到頭上排成一圈，放箭前交給大招場景（縮到看不見）；收招時在原位重新長出來 */
+/** 按下的瞬間在她四周排成一圈，接著交給大招場景（縮到看不見）；破冰時從碎冰裡飛出來，再回到原位 */
 export const HANDOVER = 0.8; // 起手的幾成時，六塊水晶石離開她
-function arrayStones({ windup: w, active: v, recovery: r }) {
-  const end = w + v + r;
+function arrayStones(def) {
+  const { windup: w } = def;
+  const end = w + def.active + def.recovery;
+  const to = Math.min(encased(def).to, end - 0.1);
   const tiny = (list) => list.map(([x, y, z, roll]) => [x, y, z, roll, 0.001]);
   const ring = hexagon([0, 1.5, -0.12], 0.78, 1.2);
-  return arrange([[0, HOME], [w * 0.24, hexagon([0, 0.95, -0.1], 0.56, 0)], [w * 0.38, hexagon([0, 0.95, -0.1], 0.5, 0.3)], [w * HANDOVER - 0.02, ring], [w * HANDOVER, tiny(ring)], [w * HANDOVER + 0.02, tiny(HOME)], [end - 0.2, tiny(HOME)], [end, HOME]], { stagger: 0 });
+  const wide = formation((s, row, i, [x, y, z]) => [x * 1.9, y + row * 0.25, z - 0.25, s * row * -0.5]);
+  return arrange([[0, HOME], [0.14, hexagon([0, 1.25, -0.1], 0.95, 0.5)], [w * HANDOVER - 0.02, ring], [w * HANDOVER, tiny(ring)], [w * HANDOVER + 0.02, tiny(HOME)], [to, tiny(HOME)], [to + (end - to) * 0.35, wide], [end, HOME]], { stagger: 0 });
 }
 
 const SKILLS = {

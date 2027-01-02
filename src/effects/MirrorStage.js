@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { hexagon } from '../animation/elsaPoses.js';
-import { HANDOVER } from '../animation/elsaActs.js';
-import { UltimateStage, glowMesh, stageMaterial, tint } from './UltimateStage.js';
+import { HANDOVER, encased } from '../animation/elsaActs.js';
+import { UltimateStage, stageMaterial, tint } from './UltimateStage.js';
 
 const BLUE = 0x58b4ea;
 const ICE = 0xf2fcff;
 const DEEP = 0x1c4a8c;
 const COUNT = 6;
 const SHOTS = 14; // 同時在飛的折射箭
-const SHARDS = 44;
+const SPIKES = 8; // 破冰時往外衝的冰刺
+const SHARDS = 50;
 const BEAMS = 32;
 const HALF = 1.45; // 鏡陣張開的半角：只站在離鏡頭較遠的那一側，不擋住人
 const RADIUS = 2.7;
@@ -61,6 +62,42 @@ const GLASS = `float k=floor(vUv.x), e=fract(vUv.x), v=vUv.y, heat=vState.x, gon
   vec3 rainbow=.5+.5*cos(6.28318*(v*1.3+k*.16+vec3(0.,.33,.67))); c=mix(c,rainbow*.45+.55,step(e,.3)*.5);
   c=mix(c,light,step(e,.1)); c=mix(c,vec3(1.),heat*.7); float crack=step(abs(shard-gone),.06)*step(.01,gone); c=mix(c,vec3(1.),crack);`;
 
+/** 封住她的冰：中間一塊大的六角水晶，腳邊五塊小的往外斜。uv 與 crystalGeometry 相同，小塊的面編號加 6 */
+function coffinGeometry() {
+  const position = [], uv = [];
+  const grow = (x, z, r, h, lean, turn, kind, high) => {
+    const at = (k, y, s = 1) => { const a = (k / 6) * Math.PI * 2 + turn; return [x + Math.sin(a) * r * s + x * lean * y, y * h, z + Math.cos(a) * r * s + z * lean * y]; };
+    for (let k = 0; k < 6; k++) {
+      const put = (...points) => points.forEach(([p, e, v]) => { position.push(...p); uv.push(kind + k + e * 0.96 + 0.01, v); });
+      const [a, b, c, d] = [at(k, 0, 0.86), at(k + 1, 0, 0.86), at(k, high), at(k + 1, high)];
+      const tip = [x + x * lean, h, z + z * lean];
+      put([a, 0, 0], [b, 1, 0], [d, 1, high]);
+      put([a, 0, 0], [d, 1, high], [c, 0, high]);
+      put([c, 0, high], [d, 1, high], [tip, 0.5, 1]);
+    }
+  };
+  grow(0, 0, 0.66, 2.55, 0, 0.46, 0, 0.8);
+  [[0.9, 0.95], [2.2, 0.7], [3.5, 1.05], [4.7, 0.75], [5.7, 0.55]].forEach(([a, h], i) => grow(Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.17, h, 0.55, i, 6, 0.62));
+  return build(position, uv);
+}
+
+/** 冰：看得到裡面的人，稜線與斜光是實的；裂痕隨著 crack 一道一道長出來 */
+const COFFIN = `float k=floor(vUv.x), e=fract(vUv.x), v=vUv.y; float big=1.-step(6.,k); float tone=hash(vec2(k,5.1));
+  float rim=max(step(e,.035+.045*(1.-big)),step(.965-.045*(1.-big),e)); rim=max(rim,step(abs(v-.8),.006)*big);
+  float q=fract(v*1.1+e*.5+tone); float sheen=step(.74,q)*step(q,.86)+step(.9,q)*step(q,.925);
+  float line=0.; for(int i=0;i<3;i++){ float o=float(i)*7.3+k*3.1; float y=v*(5.+float(i))+hash(vec2(o,2.)); float n=floor(y); float x=mix(hash(vec2(n,o)),hash(vec2(n+1.,o)),fract(y))*.9+.05;
+    float on=step(hash(vec2(o,8.))*.25+abs(v-.25-.5*hash(vec2(o,4.)))*1.1,crack); line=max(line,step(abs(e-x),.012+.012*crack)*on); }
+  float facet=step(.5,hash(vec2(floor(v*3.+e*1.2),k)))*.12; float foot=smoothstep(.45,0.,v);
+  vec3 c=mix(mix(deep,color,.62),color,tone+facet); c=mix(c,light,clamp(foot*.45+sheen*.35+facet,0.,1.)); c=mix(c,light,max(rim,line)); c=mix(c,vec3(1.),heat);
+  float a=.38+.16*tone+facet+foot*.25+sheen*.1+(1.-big)*.22; a=max(a,max(rim,line)*.97); gl_FragColor=vec4(c,clamp(a+heat*.5,0.,1.)*fade);`;
+
+/** 破冰範圍：預告開始時外圈亮起，它就是炸到哪裡；冰霜由她腳下往外長，長到外圈就是破冰的時候 */
+const FROST = `vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard; float a=atan(p.x,p.y);
+  float s=abs(mod(a,1.0472)-.5236); float spoke=abs(sin(s))*r; float side=abs(fract(r*7.-s*1.6)-.5); float fern=step(spoke,.012+.012*(1.-r))+step(side,.07)*step(s,.34)*step(.1,r);
+  float grown=step(r,charge); float edge=(step(.978,r)+step(abs(r-.95),.004))*warn; float front=step(abs(r-charge),.007)*step(.02,charge);
+  float hex=r*cos(s); float wave=(step(abs(hex-blast),.022)+step(abs(hex-blast+.07),.008))*step(.01,blast)*(1.2-blast); float n=noise(p*5.); vec3 c=mix(color,light,clamp(fern*.75+edge*.8+front+n*.15+wave*2.,0.,1.)); c=mix(c,vec3(1.),flash);
+  float al=edge*.95+grown*(.26+.14*n+min(fern,1.)*.4)+front*.9+wave+flash*(.75-r*.35); if(al<.01) discard; gl_FragColor=vec4(c,min(al,1.)*fade);`;
+
 /** 鏡面：一池平靜的水。六角星線、落點的漣漪；最後沿著裂縫一片片掉落 */
 const POOL = `vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.x,p.y); if(r>reveal) discard;
   vec2 g=vec2(r*7.,a*3.8197); g.y+=step(1.,mod(g.x,2.))*.5; vec2 id=floor(g); float cell=hash(id); if(cell<broken*1.1-.05) discard;
@@ -73,8 +110,9 @@ const POOL = `vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.x,p.y); if(r>reveal)
   gl_FragColor=vec4(c,(.34+.5*min(1.,line+wave+crack*power)+glint*.35)*fade*(1.-smoothstep(.92,1.02,r)*.4));`;
 
 /**
- * 艾莎「萬鏡箭雨」：她身後的六塊水晶石飛出去，在對手身後長成六面水晶鏡。她只射一箭，
- * 箭在鏡子之間折了又折，一次比一次粗；最後六面鏡子自己射向中央，開成一朵水晶花，定住，然後全部碎掉。
+ * 艾莎「萬鏡箭雨」：她把自己封進冰裡，身後的六塊水晶石飛出去，在對手身後長成六面水晶鏡。光從冰的尖端射出，
+ * 在鏡子之間折了又折，一次比一次粗，冰上的裂痕也越來越多；最後六面鏡子射向中央，開成一朵水晶花，
+ * 冰跟著炸開，冰刺從她四周衝到範圍的邊緣，然後全部碎掉。
  */
 export class MirrorStage extends UltimateStage {
   #mode = 'none'; // none → lift（升空）→ array（鏡陣）→ dive（射向中央）→ bloom（水晶花）→ none
@@ -92,6 +130,12 @@ export class MirrorStage extends UltimateStage {
   #next = 0;
   #shards = Array.from({ length: SHARDS }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0, size: 0, age: 9 }));
   #ring = 1;
+  #ice = 0; // 冰長到哪裡（0～1）
+  #iceHeat = 0;
+  #crack = 0;
+  #broke = -1; // 破冰後過了幾秒；-1 還沒破
+  #radius = 4;
+  #home = new THREE.Vector3();
   #loosed = true;
   #p = new THREE.Vector3();
   #q = new THREE.Quaternion();
@@ -106,14 +150,15 @@ export class MirrorStage extends UltimateStage {
     const states = (geometry, count) => { const s = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage); geometry.setAttribute('state', s); return s; };
     const crystal = crystalGeometry(), sliver = shardGeometry(), ray = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
     this.pool = this.add(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stageMaterial(POOL, { ...colors(), reveal: { value: 0 }, ring: { value: 1 }, broken: { value: 0 }, power: { value: 0 } }), { order: 1 });
-    this.glassState = states(crystal, COUNT);
-    this.glass = this.add(crystal, stageMaterial(`${GLASS} gl_FragColor=vec4(c,.9);`, colors(), { state: true, depthWrite: true, side: THREE.FrontSide }), { order: 1, count: COUNT });
+    this.glassState = states(crystal, COUNT + SPIKES);
+    this.glass = this.add(crystal, stageMaterial(`${GLASS} gl_FragColor=vec4(c,.9);`, colors(), { state: true, depthWrite: true, side: THREE.FrontSide }), { order: 1, count: COUNT + SPIKES });
     this.sliverState = states(sliver, SHOTS + SHARDS);
     this.slivers = this.add(sliver, stageMaterial(`float k=floor(vUv.x), e=fract(vUv.x); vec3 c=mix(color,light,.25+.6*hash(vec2(k,1.3))); c=mix(c,vec3(1.),max(vState.x,step(e,.12))); c=mix(c,deep,step(.92,e)*.6); gl_FragColor=vec4(c,1.-vState.y);`, colors(), { state: true }), { order: 3, count: SHOTS + SHARDS });
     this.beamState = states(ray, BEAMS);
     this.rays = this.add(ray, stageMaterial(`float u=abs(vUv.y*2.-1.); float w=vState.x; if(u>w) discard; float q=u/max(w,.01);
       vec3 edge=mix(color,.6+.4*cos(6.28318*(vUv.x*1.5+vec3(0.,.33,.67))),.45); vec3 c=mix(vec3(1.),edge,smoothstep(.3,.55,q)); gl_FragColor=vec4(c,(1.-smoothstep(.75,1.,q)*.6)*vState.y);`, colors(), { state: true }), { order: 3, count: BEAMS });
-    this.glow = glowMesh(this, BLUE, ICE);
+    this.ice = this.add(coffinGeometry(), stageMaterial(COFFIN, { ...colors(), crack: { value: 0 }, heat: { value: 0 } }, { side: THREE.FrontSide }), { order: 4 });
+    this.frost = this.add(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stageMaterial(FROST, { ...colors(), charge: { value: 0 }, warn: { value: 0 }, blast: { value: 0 }, flash: { value: 0 } }), { order: 1 });
   }
 
   onCast() {
@@ -123,6 +168,8 @@ export class MirrorStage extends UltimateStage {
     this.#last = null;
     this.#locked = false;
     this.#loosed = false;
+    this.#ice = this.#crack = this.#iceHeat = 0;
+    this.#broke = -1;
     this.#shots.clear();
     this.#heat.fill(0);
     this.pool.material.uniforms.broken.value = 0;
@@ -157,12 +204,22 @@ export class MirrorStage extends UltimateStage {
     const shot = this.#shots.get(strike);
     this.#shots.delete(strike);
     if (!shot) return;
+    this.#chip(index);
     const grow = 1 + index * 0.1;
     this.#beam(this.#spot(shot.b, shot.to, this.#p), this.#v.set(x, 0.35, z), 0.2, 0.13 * grow);
     this.#ring = 0;
     this.mark(this.owner, this.#p.set(x, 0.07, z), { flat: true, form: 'round', size: 1.2 * grow, life: 0.28, color: BLUE, light: ICE });
     this.#burst(x, 0.15, z, 2 + (index >> 2), 2.4 * grow, 0.34 * grow);
     for (let i = 0; i < 7; i++) this.particles.spawn({ position: this.#p.set(x, 0.3, z), velocity: this.#v.set((Math.random() - 0.5) * 7, 1.5 + Math.random() * 4 * grow, (Math.random() - 0.5) * 7), color: i % 2 ? BLUE : ICE, life: 0.28, size: 0.07, drag: 3, stretch: 1.2 });
+  }
+
+  /** 每折中一下，冰就多一道裂痕，掉下一點碎冰 */
+  #chip(index) {
+    if (this.#broke >= 0) return;
+    this.#crack = Math.max(this.#crack, (index + 1) / this.#total * 0.75);
+    this.#iceHeat = Math.max(this.#iceHeat, 0.28);
+    const a = index * 2.4;
+    if (index % 2) this.#burst(this.#home.x + Math.sin(a) * 0.55, 1 + (index % 4) * 0.3, this.#home.z + Math.cos(a) * 0.55, 1, 1.4, 0.2);
   }
 
   /** 六面鏡子在中央開成水晶花 */
@@ -218,7 +275,8 @@ export class MirrorStage extends UltimateStage {
       this.#p.set(aim.position.x, 0, aim.position.z).sub(this.#center);
       this.#center.addScaledVector(this.#p, Math.min(1, dt * 5));
     }
-    this.#drawCast(attack, t, camera);
+    this.#drawIce(dt, attack);
+    this.#loose(attack, t);
     this.#moveGlass(dt);
     this.#drawGlass();
     this.#drawShots(dt);
@@ -288,13 +346,17 @@ export class MirrorStage extends UltimateStage {
 
   #drawGlass() {
     const { glass } = this;
-    glass.visible = this.#gone < 1 && this.#mode !== 'none';
+    const array = this.#gone < 1 && this.#mode !== 'none';
+    const spikes = this.#broke >= 0 && this.#broke < 0.75;
+    glass.visible = array || spikes;
     if (!glass.visible) return;
+    this.#drawSpikes(spikes);
     const face = Math.atan2(this.#away.x, this.#away.z) + Math.PI;
     this.#glass.forEach((g, i) => {
       this.#q.setFromUnitVectors(UP, g.axis).multiply(this.#turn.setFromAxisAngle(UP, face + (i - 2.5) * 0.22));
       const thick = this.#mode === 'lift' ? 1 : 1.25;
-      glass.setMatrixAt(i, this.#m.compose(g.at, this.#q, this.#s.set(g.size * thick, g.size, g.size * thick)));
+      const size = array ? g.size : 0;
+      glass.setMatrixAt(i, this.#m.compose(g.at, this.#q, this.#s.set(size * thick, size, size * thick)));
       this.glassState.setXY(i, this.#heat[i], this.#gone);
     });
     glass.material.uniforms.time.value = this.time;
@@ -385,19 +447,86 @@ export class MirrorStage extends UltimateStage {
     uniforms.broken.value = this.#mode === 'bloom' ? clamp01((this.#clock - HOLD) / BREAK) : 0;
   }
 
-  /** 起手：胸前的冷光；放箭那一下，一道光從弓射向鏡陣 */
-  #drawCast(attack, t, camera) {
-    this.glow.userData.show(attack && t > 0.1 && t < 1.05 ? clamp01((t - 0.1) * 2) * clamp01((1.05 - t) * 6) * 0.55 : 0, camera, 0.3 + t * 0.3);
-    const { bones } = this.view.model;
-    if (this.glow.visible) {
-      (t > 0.66 ? bones.handL : bones.chest).getWorldPosition(this.glow.position);
-      this.glow.position.x += Math.sin(this.owner.yaw) * 0.3;
-      this.glow.position.z += Math.cos(this.owner.yaw) * 0.3;
+  /** 冰由腳底往上封住她；破冰的前一刻全部發白，接著炸開 */
+  #drawIce(dt, attack) {
+    const { ice, frost, owner } = this;
+    const live = attack && owner.isAlive;
+    if (live) {
+      const { to, radius, warn } = encased(attack.def);
+      const t = attack.elapsed;
+      this.#radius = radius;
+      this.#home.set(owner.position.x, 0, owner.position.z);
+      if (this.#broke < 0) {
+        this.#ice = ease((t - 0.03) / 0.2);
+        const last = clamp01((t - to + 0.22) / 0.22);
+        this.#crack = Math.max(this.#crack, last);
+        this.#iceHeat = Math.max(this.#iceHeat, 1 - clamp01((t - 0.12) / 0.2), last ** 3);
+        const near = clamp01((t - to + warn) / warn); // 預告開始前，冰霜只在她腳邊
+        frost.material.uniforms.charge.value = 1.15 / radius * ease(t / 0.3) + (1 - 1.15 / radius) * near ** 1.4;
+        frost.material.uniforms.warn.value = ease(near * 5);
+        if (t >= to) this.#break();
+      }
+    } else if (this.#broke < 0 && this.#ice > 0) this.#ice = 0; // 中途倒下：冰直接散掉
+    if (this.#broke >= 0) this.#broke += dt;
+    this.#iceHeat = Math.max(0, this.#iceHeat - dt * 3.5);
+    ice.visible = this.#broke < 0 && this.#ice > 0;
+    if (ice.visible) {
+      const u = this.#ice;
+      ice.position.copy(this.#home);
+      ice.rotation.y = owner.yaw;
+      ice.scale.set(0.75 + 0.25 * u, u, 0.75 + 0.25 * u);
+      const { uniforms } = ice.material;
+      uniforms.fade.value = 1;
+      uniforms.crack.value = this.#crack;
+      uniforms.heat.value = this.#iceHeat * 0.8;
     }
+    const { uniforms } = frost.material;
+    const held = this.#broke < 0 ? this.#ice > 0 : this.#broke < 0.35;
+    uniforms.fade.value = clamp01(uniforms.fade.value + (held ? dt * 8 : -dt * 3.5));
+    uniforms.flash.value = this.#broke >= 0 ? Math.max(0, 0.7 - this.#broke * 5) : 0;
+    uniforms.blast.value = this.#broke >= 0 ? 1.1 * ease(this.#broke / 0.32) : 0;
+    frost.visible = uniforms.fade.value > 0;
+    frost.position.set(this.#home.x, 0.03, this.#home.z);
+    frost.scale.setScalar(this.#radius);
+  }
+
+  #break() {
+    this.#broke = 0;
+    const { x, z } = this.#home;
+    const r = this.#radius;
+    this.frost.material.uniforms.charge.value = 1;
+    for (let i = 0; i < 5; i++) this.#burst(x, 0.3 + i * 0.45, z, 5, r * 1.9, 0.62);
+    for (let i = 0; i < 44; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = r * (2.4 + Math.random() * 2.2);
+      this.particles.spawn({ position: this.#p.set(x + Math.sin(a) * 0.5, 0.2 + Math.random() * 1.9, z + Math.cos(a) * 0.5), velocity: this.#v.set(Math.sin(a) * speed, Math.random() * 3, Math.cos(a) * speed), color: i % 3 ? ICE : BLUE, life: 0.4, size: 0.1, drag: 4, stretch: 1.5 });
+    }
+  }
+
+  /** 冰刺：從她腳邊斜著往外衝，尖端剛好到範圍的邊緣 */
+  #drawSpikes(on) {
+    const u = ease(this.#broke / 0.11);
+    const gone = smooth((this.#broke - 0.34) / 0.36);
+    for (let i = 0; i < SPIKES; i++) {
+      const a = (i + 0.5) / SPIKES * Math.PI * 2 + this.owner.yaw;
+      const lean = 1.02 + (i % 2) * 0.12;
+      const [s, c] = [Math.sin(a), Math.cos(a)];
+      const size = on ? this.#radius * (i % 2 ? 0.6 : 0.68) * u : 0;
+      const from = this.#radius - Math.sin(lean) * size;
+      this.#v.set(s * Math.sin(lean), Math.cos(lean), c * Math.sin(lean));
+      this.#q.setFromUnitVectors(UP, this.#v).multiply(this.#turn.setFromAxisAngle(UP, a));
+      this.glass.setMatrixAt(COUNT + i, this.#m.compose(this.#p.set(this.#home.x + s * (0.4 + (from - 0.4) * u), -0.1, this.#home.z + c * (0.4 + (from - 0.4) * u)), this.#q, this.#s.set(size * 1.25, size, size * 1.25)));
+      this.glassState.setXY(COUNT + i, Math.max(0, 0.9 - this.#broke * 4), gone);
+    }
+  }
+
+  /** 放光：一道光從冰的尖端射向鏡陣 */
+  #loose(attack, t) {
     if (!attack || this.#loosed || t < 1 || !this.#locked) return;
     this.#loosed = true;
-    bones.handL.getWorldPosition(this.#p);
-    this.#beam(this.#p, this.#v.set(this.#center.x + this.#away.x * RADIUS, 1.9, this.#center.z + this.#away.z * RADIUS), 0.42, 0.14);
-    this.mark(this.owner, this.#p, { form: 'round', size: 0.9, life: 0.2, color: BLUE, light: ICE });
+    this.#iceHeat = 0.7;
+    this.#p.set(this.#home.x, 2.5, this.#home.z);
+    this.#beam(this.#p, this.#v.set(this.#center.x + this.#away.x * RADIUS, 1.9, this.#center.z + this.#away.z * RADIUS), 0.42, 0.16);
+    this.#burst(this.#home.x, 2.3, this.#home.z, 3, 2, 0.2);
   }
 }
