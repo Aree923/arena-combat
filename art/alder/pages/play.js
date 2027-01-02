@@ -22,8 +22,8 @@
     const pick = add('div', 'position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);z-index:9999;display:none;gap:8px', '');
     for (const [name, who] of TRY) { const e = add('button', 'padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#2b2350;border:1px solid #b9a5ff;border-radius:999px;cursor:pointer;white-space:nowrap', `試 ${name}`); e.onclick = () => choose(who); pick.append(e); }
     // 艾莉絲：按 P 或點按鈕補滿餘墨與冷卻，方便反覆試 Q 與大招
-    const ink = add('button', 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;display:none;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#20242e;border:1px solid #dfe6f5;border-radius:999px;opacity:.92;cursor:pointer;white-space:nowrap', '補滿餘墨與冷卻（點此或按 P）');
-    ink.onclick = () => { ink.blur(); const me = window.__arena?.session?.simulation.player; if (!me || ink.style.display === 'none') return; for (const slot of ['skill1', 'skill2']) me.cooldowns.start(slot, 0); for (let i = 0; i < 10; i++) me.status.apply('alice_ink', me); };
+    const ink = add('button', 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;display:none;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#20242e;border:1px solid #dfe6f5;border-radius:999px;opacity:.92;cursor:pointer;white-space:nowrap', '補滿分身、餘墨與冷卻（點此或按 P）');
+    ink.onclick = () => { ink.blur(); const me = window.__arena?.session?.simulation.player; if (!me || ink.style.display === 'none') return; for (const slot of ['skill1', 'skill2']) me.cooldowns.start(slot, 0); for (let i = 0; i < 10; i++) me.status.apply('alice_ink', me); const { clones } = window.__arena.session.simulation; for (let i = 0; i < 4 && clones.of(me).length < 4; i++) clones.drawBeside(me); };
     addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) ink.onclick(); });
     let act = null, picked = false;
     b.onclick = () => act?.();

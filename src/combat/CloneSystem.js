@@ -27,6 +27,7 @@ class Clone extends Character {
     super({ id, config: owner.config, spawn: { ...position, yaw }, events: new EventBus() }); // 自己的事件不外傳，不會觸發本體的音效與被動
     Object.assign(this, { owner, slot, age: 0, rest: 0, fought: false, fuse: null });
     this.stats = { ...this.stats, maxHp: CLONE.hp, moveSpeed: this.stats.moveSpeed * CLONE.speed, attack: owner.stats.attack };
+    this.pace = this.stats.moveSpeed;
     this.hp = CLONE.hp;
     this.drawing = DRAWN;
   }
@@ -53,6 +54,9 @@ function think(clone, foe, dt) {
   const dz = foe.position.z - clone.position.z;
   const gap = hypot(dx, dz) || 1e-3;
   command.faceYaw = yawOf(dx, dz);
+  const rallying = clone.owner.attack?.def.slot === 'ultimate'; // 本人放大招時不喘息、快步趕上，整段都看得到分身在打
+  clone.stats.moveSpeed = clone.pace * (rallying ? CLONE.rally : 1);
+  if (rallying) clone.rest = 0;
   if (clone.drawing > 0) {
     clone.drawing -= dt;
     return;
@@ -64,7 +68,7 @@ function think(clone, foe, dt) {
   }
   if (clone.fought) {
     clone.fought = false;
-    clone.rest = CLONE.rest + (clone.slot % 3) * 0.25; // 每個分身的節奏不同，不會同時出手
+    clone.rest = rallying ? 0 : CLONE.rest + (clone.slot % 3) * 0.25; // 每個分身的節奏不同，不會同時出手
   }
   const side = clone.slot % 2 ? 1 : -1;
   const move = (ahead, across) => {

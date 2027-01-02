@@ -86,9 +86,9 @@ export const COUNTER = Object.freeze({ window: 1.4, multiplier: 1.6 });
 
 /**
  * 分身（艾莉絲）：limit 同時存在的上限、life 存在秒數、hp 血量（固定值，不隨本體變動）、hits 被打幾下就消失（不分輕重）、
- * speed 跑速是本體的幾成，damage 普攻傷害是本體的幾成、poise 每次命中的削韌、rest 打完一套後喘息的秒數、energy 每次命中替本體累積的大招能量。
+ * speed 跑速是本體的幾成、rally 本體放大招時再快幾倍，damage 普攻傷害是本體的幾成、poise 每次命中的削韌、rest 打完一套後喘息的秒數、energy 每次命中替本體累積的大招能量。
  */
-export const CLONE = Object.freeze({ limit: 5, life: 12, hp: 220, hits: 2, speed: 0.8, damage: 0.12, poise: 3, rest: 0.9, energy: 0.5 });
+export const CLONE = Object.freeze({ limit: 5, life: 12, hp: 220, hits: 2, speed: 0.8, rally: 3, damage: 0.12, poise: 3, rest: 0.9, energy: 0.5 });
 
 export const STATUS_EFFECTS = Object.freeze({
   resolve: Object.freeze({ name: '不屈', duration: 1.6, buff: true }),

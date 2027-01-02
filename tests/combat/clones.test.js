@@ -222,6 +222,19 @@ describe('大招：必中、定身、引爆筆跡', () => {
     expect(Math.min(...turns)).toBeGreaterThan(x ? 60 : 110);
     if (!x) expect(new Set(angles.map((a) => Math.floor((a + Math.PI) / (Math.PI / 3)))).size).toBeGreaterThanOrEqual(5); // 六個方位至少到過五個
   });
+  it.each([['剛打完一套正要喘息', 3.5, 90], ['站在 12 公尺外', 12, 0]])('分身整段都跟著打：%s，也不會停下來', (_, distance, at) => {
+    ready(10, distance);
+    for (let i = 0; i < 4; i++) sim.clones.draw(sim.player, { x: i - 1.5, z: 0.3 }, 0);
+    let time = 0, caught = 0, burst = 0;
+    const hits = [];
+    sim.events.on('caught', () => { caught = time; });
+    sim.events.on('inkBurst', () => { burst = time; });
+    sim.events.on('cloneHit', () => caught && !burst && hits.push(time));
+    play(at / 60 + 4.5, (i) => { time = i / 60; return { ultimate: i >= at && i < at + 30 && !sim.player.attack }; });
+    expect(hits.length).toBeGreaterThan(18);
+    const marks = [caught, ...hits, burst];
+    expect(Math.max(...marks.slice(1).map((t, i) => t - marks[i]))).toBeLessThan(1.1);
+  });
   it('過程不會被打斷', () => {
     ready(5);
     const stabs = count('rushed');
