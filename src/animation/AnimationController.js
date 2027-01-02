@@ -122,6 +122,8 @@ export class AnimationController {
     const since = elapsed - def.windup - wave * interval;
     const last = wave === count - 1;
     const own = last ? `${def.id}_end` : def.id.replace(/_u$/, '_stab'); // 專屬動作：每一刺一段，最後一刺接收尾
+    const turn = `${own}${(wave % 3) + 1}`; // 有準備好幾種刺法時輪流用，才不會每一刺都一樣
+    if (!last && this.actions[turn]) return { name: turn, time: since, fade: 60 };
     if (this.actions[own]) return { name: own, time: since, fade: 60 };
     const reach = clip.windup + clip.active * 0.6;
     const land = def.strike.delay; // 現身後多久刺到

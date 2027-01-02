@@ -182,7 +182,7 @@ export const ALICE_ART = Object.freeze({
   bones: ALICE_BONES, flow: [Object.freeze({ bones: ['mane1', 'mane2', 'mane3'], gain: 0.5, offset: 0.7, avoid: 'back' }), Object.freeze({ bones: ['sash1', 'sash2', 'sash3'], gain: 0.9, offset: 1.6, avoid: 'back' })], scale: 1.04, held: false, veil: false, brow: true, clone: true,
   ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hairLoose: longHairLooseness, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: null, slashSlim: [0.7, 0.9],
   createClips: createAliceClips, createBladePath: createAliceBlades,
-  stage: Object.freeze({ Effect: InkStage, owns: new Set(['alice_u', 'alice_q', 'alice_e']), phantom: Object.freeze({ color: 0x12141c, light: 0xe4ecfb }) }),
+  stage: Object.freeze({ Effect: InkStage, hush: true, owns: new Set(['alice_u', 'alice_q', 'alice_e']), phantom: Object.freeze({ color: 0x12141c, light: 0xe4ecfb }) }),
 });
 
 export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART, kyle: KYLE_ART, alice: ALICE_ART });

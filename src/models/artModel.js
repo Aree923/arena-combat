@@ -252,6 +252,7 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     /** 大招的專屬場景；owns 的招式不再畫共用的命中圖案與天氣 */
     createStage: spec.stage && ((...options) => new spec.stage.Effect(...options)),
     stageOwns: spec.stage?.owns,
+    stageHush: spec.stage?.hush ?? false,
     phantomLook: spec.stage?.phantom,
     shot: spec.shot,
     face: { object: null, line: null, materials: [head], controller: null, setExpression() {} },

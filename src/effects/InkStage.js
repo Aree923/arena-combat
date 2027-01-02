@@ -16,8 +16,8 @@ const clamp01 = (u) => Math.min(1, Math.max(0, u));
 const ease = (u) => u * u * (3 - 2 * u);
 
 /** 一筆：起筆重、行筆乾、收筆飛白。state：寫到哪裡、乾掉多少 */
-const BRUSH = `float x=vUv.x, y=vUv.y*2.-1.; if(x>vState.x) discard;
-  float press=mix(1.,.42,smoothstep(.0,.55,x))*smoothstep(-.005,.035,x)*mix(1.,.15,smoothstep(.72,1.,x)); // 墨由濃到淡、由寬到窄
+const BRUSH = `float x=vUv.x, y=vUv.y*2.-1.; if(x>vState.x-vState.x*noise(vec2(vUv.y*17.,3.))*.16) discard;
+  float press=mix(1.,.42,smoothstep(.0,.55,x))*sqrt(clamp((x-.012*noise(vec2(y*5.,8.)))/.07,0.,1.))*mix(1.,.15,smoothstep(.72,1.,x)); // 墨由濃到淡、由寬到窄
   float ragged=(noise(vec2(x*26.,y*2.))-.5)*.16; float d=abs(y)/max(press+ragged*press,.001); if(d>1.) discard;
   float hair=noise(vec2(x*7.,y*23.+3.)); float dry=smoothstep(.22,1.05,x)*.75+vState.y*.9; if(hair<dry*.72) discard; // 飛白：筆毛分岔，露出底下
   float rim=smoothstep(.8,.9,d)*(1.-smoothstep(.0,.6,x)); vec3 c=mix(color,wash,clamp(hair*.35*x+vState.y*.5+rim*.4,0.,1.));
@@ -55,7 +55,7 @@ export class InkStage extends UltimateStage {
     this.strokes = this.add(sheet, stageMaterial(BRUSH, { color: tint(INK), wash: tint(WASH) }, { state: true }), { order: 4, count: COUNT });
     this.strokes.material.uniforms.fade.value = 1;
     // 地上的墨池：中間淡、邊緣積墨，外圈有噴開的墨點
-    this.pool = this.add(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stageMaterial(`vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.y,p.x); float edge=.74+.10*noise(vec2(a*3.+9.,seed))+.07*noise(vec2(a*9.+30.,seed+4.)); edge-=.12*step(3.05,abs(a))*0.;
+    this.pool = this.add(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stageMaterial(`vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.y,p.x); float edge=.74+.10*noise(vec2(a*3.+9.,seed))+.07*noise(vec2(a*9.+30.,seed+4.)); 
       float n=noise(p*6.+seed), grain=noise(p*26.+seed); vec2 g=floor(p*9.), f=fract(p*9.)-.5; float dot_=step(length(f),.34*hash(g+seed))*step(edge,r)*step(r,.98)*step(.72,hash(g+seed+7.));
       float inside=step(r,edge); if(inside+dot_<.5) discard; if(n*.6+grain*.4<dry*1.05) discard;
       float bank=max(dot_,smoothstep(edge-.085,edge-.03,r)); vec3 c=mix(wash,color,clamp(bank+.45*smoothstep(.45,.7,n)+.3*smoothstep(.5,.0,r),0.,1.)); gl_FragColor=vec4(c,mix(.42,.88,bank)*fade);`, { color: tint(INK), wash: tint(WASH), dry: { value: 1 }, seed: { value: 3 } }), { order: 1 });
@@ -105,7 +105,7 @@ export class InkStage extends UltimateStage {
   #splash(at, dir, count, speed) {
     for (let i = 0; i < count; i++) {
       const s = speed * (0.4 + Math.random() * 0.8);
-      this.particles.spawn({ position: this.#p.copy(at).add(this.#tip.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4)), velocity: this.#tip.set(dir.x * s + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, dir.z * s + (Math.random() - 0.5) * 3), shape: SHAPE.SPARK, soft: 0.25, color: i % 4 ? INK : WASH, life: 0.28 + Math.random() * 0.25, size: 0.07 + Math.random() * 0.12, gravity: 9, drag: 1.5 });
+      this.particles.spawn({ position: this.#p.copy(at).add(this.#tip.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4)), velocity: this.#tip.set(dir.x * s + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, dir.z * s + (Math.random() - 0.5) * 3), shape: SHAPE.DROP, color: i % 4 ? INK : WASH, life: 0.28 + Math.random() * 0.25, size: 0.07 + Math.random() * 0.12, gravity: 9, drag: 1.5 });
     }
   }
 
@@ -127,7 +127,7 @@ export class InkStage extends UltimateStage {
     if (t > 0.2 && t < 0.5) { if (this.#pool.goal === 0) this.#pool.at.set(this.#tip.x, 0, this.#tip.z); this.#pool.goal = 0.95; }
     if (t < 0.5) return;
     this.#owed += dt * 60;
-    for (; this.#owed >= 1; this.#owed -= 1) this.particles.spawn({ position: this.#tip, velocity: this.#v.set((Math.random() - 0.5) * 0.8, -0.5, (Math.random() - 0.5) * 0.8), shape: SHAPE.SPARK, soft: 0.25, color: INK, life: 0.35, size: 0.07, gravity: 8 });
+    for (; this.#owed >= 1; this.#owed -= 1) this.particles.spawn({ position: this.#tip, velocity: this.#v.set((Math.random() - 0.5) * 0.8, -0.5, (Math.random() - 0.5) * 0.8), shape: SHAPE.DROP, color: INK, life: 0.35, size: 0.07, gravity: 8 });
   }
 
   #drawSkills(dt, attack, camera) {
@@ -173,7 +173,7 @@ export class InkStage extends UltimateStage {
           reach = 1; wide = 0.62; dry = clamp01((s.age - 0.25) / 0.6);
         } else {
           const view = this.#z.copy(camera.position).sub(s.at).normalize();
-          if (i === LAST) { this.#x.set(1, 0.13, 0).applyQuaternion(camera.quaternion); long = 10.5; wide = 1.15; reach = clamp01(s.age / 0.1); dry = done; } else {
+          if (i === LAST) { this.#x.set(1, 0.13, 0).applyQuaternion(camera.quaternion); long = 13; wide = 1.7; reach = clamp01(s.age / 0.1); dry = done; } else {
             this.#x.copy(s.dir);
             if (this.#x.dot(this.#y.set(1, 0, 0).applyQuaternion(camera.quaternion)) < 0 && gather) this.#x.lerp(this.#y.multiplyScalar(-1), gather); else if (gather) this.#x.lerp(this.#y, gather);
             long = s.long; wide = s.wide * (1 - gather * 0.9) * (s.age < 0.12 ? 1.35 - s.age * 2.9 : 1); reach = clamp01(s.age / 0.06); // 剛刺出去時最粗，接著收細留在空中
@@ -181,6 +181,7 @@ export class InkStage extends UltimateStage {
             if (this.#end < 0 && !attack) dry = clamp01((s.lost = (s.lost ?? 0) + dt) * 4); // 中途倒下或被打斷
           }
           this.#p.copy(s.at);
+          if (i === LAST) this.#p.addScaledVector(this.#tip.copy(view).setY(0).normalize(), -1.9); // 最後一大筆寫在兩個人的後面，不擋人
           this.#x.normalize();
           this.#z.copy(view).addScaledVector(this.#x, -view.dot(this.#x));
           if (this.#z.lengthSq() < 0.02) reach = 0; // 正對著鏡頭刺過來的那一筆只剩一個點，不畫
