@@ -75,7 +75,7 @@ export const WATER_SKILLS = Object.freeze([
   ]),
   /** 51 娜塔：把整片海的重量放在你身上 */
   kit('nata', 'water', 'greatsword', ({ Q, E, U, hit }) => [
-    Q('水壓牽引', '水壓往前延伸，把人拖回面前', 'row', { multiplier: 1.55, knockback: -13, poise: 38, cooldown: 9, status: 'soaked', ai: [1.6, 7.5], waves: { count: 4, interval: 0.08 }, strike: { place: 'forward', spacing: 1.9, delay: 0.1, radius: 1.3 } }),
+    Q('水壓牽引', '水壓往前延伸，把人拖回面前', 'row', { multiplier: 1.55, knockback: 0, reel: 1.6, poise: 38, cooldown: 9, status: 'soaked', ai: [1.6, 7.5], waves: { count: 4, interval: 0.08 }, strike: { place: 'forward', spacing: 1.9, delay: 0.1, radius: 1.3 } }),
     E('深淵重壓', '巨大水柱緩緩壓下，命中極重', 'drop', { fx: FALL, multiplier: 2.4, windup: 0.4, poise: 60, knockback: 3, cooldown: 11, ai: [0, 7], strike: { place: 'target', delay: 0.85, radius: 2.9, lead: 0.7 } }),
     U('深淵漩渦', '漩渦吸住對手，水柱連續灌頂', 'domain', { fx: { zone: 'tornado' }, zone: { place: 'target', follow: 4, radius: 5.4, duration: 3.6, interval: 0.45, damage: 14, height: 2, pull: 4.4, eruption: 'press', finale: 'end' } }),
     hit('press', '灌頂', 'U', { fx: FALL, delay: 0.45, radius: 2.1, lead: 0.85, multiplier: 0.3, reaction: 'light', knockback: 0.2, poise: 12 }),

@@ -13,6 +13,8 @@ const ARMS = 9;
 const COLUMNS = 3;
 const HEAVY = COLUMNS; // 第四道：技能「深淵重壓」的大水柱
 const TIP = new THREE.Vector3(0, -0.045, 1.5); // 劍尖，手骨座標
+const ROPES = 3; // 技能「水壓牽引」的觸手
+const GRAB = 0.62; // 抓住之後幾秒放開
 const UP = new THREE.Vector3(0, 1, 0);
 const clamp01 = (u) => Math.min(1, Math.max(0, u));
 const ease = (u) => u * u * (3 - 2 * u);
@@ -54,6 +56,22 @@ function build(position, uv, index) {
   return g;
 }
 
+/** 牽引用的觸手：三條管子。uv.y 由手上 0 到末端 1，uv.x 繞管子一圈；位置全由著色器決定 */
+function ropeGeometry() {
+  const STEPS = 30, SIDES = 5;
+  const position = [], uv = [], arm = [], index = [];
+  for (let k = 0; k < ROPES; k++) {
+    const base = position.length / 3;
+    for (let i = 0; i <= STEPS; i++) for (let s = 0; s <= SIDES; s++) {
+      position.push(0, 0, 0); uv.push(s / SIDES, i / STEPS); arm.push(k);
+      if (i < STEPS && s < SIDES) { const j = base + i * (SIDES + 1) + s; index.push(j, j + 1, j + SIDES + 1, j + 1, j + SIDES + 2, j + SIDES + 1); }
+    }
+  }
+  const g = build(position, uv, index);
+  g.setAttribute('arm', new THREE.Float32BufferAttribute(arm, 1));
+  return g;
+}
+
 /** 從地面捲到傘底的水龍捲：下面寬、中間細。uv.y 由地面 0 到傘底 1 */
 function funnelGeometry() {
   const ROWS = 8, COLS = 26;
@@ -75,6 +93,8 @@ export class AbyssStage extends UltimateStage {
   #q = new THREE.Quaternion();
   #p = new THREE.Vector3();
   #v = new THREE.Vector3();
+  #m1 = new THREE.Vector3();
+  #m2 = new THREE.Vector3();
   #home = new THREE.Vector3();
   #age = 0;
   #fade = 0;
@@ -87,6 +107,10 @@ export class AbyssStage extends UltimateStage {
   #heavy = null;
   #owed = 0;
   #called = true;
+  #cast = null; // 這次「水壓牽引」
+  #seen = null; // 已經演過的那一次，收起來後不再重演
+  #held = 0;
+  #wet = 0;
 
   constructor(scene, view, hazards, tools) {
     super(scene, view, hazards, tools, { ultimate: 'nata_u', beat: 'nata_press', finale: 'nata_end' });
@@ -125,6 +149,16 @@ export class AbyssStage extends UltimateStage {
     tube.setAttribute('state', this.flow);
     this.columns = this.add(tube, stageMaterial(`float front=1.-vState.x; if(vUv.y<front-.03*sin(vUv.x*37.7)) discard; float n=noise(vec2(vUv.x*14.,vUv.y*2.2+time*7.)); float streak=step(.6,n);
       vec3 c=mix(mix(color,deep,.25),light,streak); c=mix(c,light,step(vUv.y,front+.05)); gl_FragColor=vec4(c,(.5+.4*streak)*vState.y);`, { deep: tint(DEEP), color: tint(SEA), light: tint(PALE) }, { state: true }), { order: 2, count: COLUMNS + 1 });
+    // 技能「水壓牽引」：前段是互相纏繞的觸手，末段在抓到人之後繞著他轉一圈半
+    this.ropes = this.add(ropeGeometry(), stageMaterial(`float side=abs(vUv.x*2.-1.); float q=fract(vUv.y*26.-time*2.); vec3 c=mix(color,deep,smoothstep(.45,.5,side)*.75); c=mix(c,light,step(side,.12)*.9);
+      c=mix(c,lamp,step(length(vec2((side-.3)*2.2,(q-.5)*.9)),.24)); c=mix(c,light,step(.97,vUv.y)); gl_FragColor=vec4(c,.95*fade);`, { deep: tint(DEEP), color: tint(SEA), light: tint(PALE), lamp: tint(LAMP), span: { value: 0 }, grab: { value: 0 } }, {
+      vertexShader: `attribute float arm; uniform float time; uniform float span; uniform float grab; varying vec2 vUv; void main(){ vUv=uv; float v=uv.y, t=uv.x*6.28318, k=arm*2.0944;
+        float w=mix(1.,.7,grab), s=min(1.,v/w), e=max(0.,v-w)/.3; float turn=k+s*7.-time*11., r=.26*sin(s*3.14159)+.05;
+        vec3 mid=vec3(cos(turn)*r, sin(turn)*r+.1*sin(s*3.14159), s*span); float thick=.1*(1.-.62*v)*smoothstep(0.,.04,span);
+        vec3 nx=vec3(1.,0.,0.), ny=vec3(0.,1.,0.);
+        if(e>0.){ float a=k+e*9.; vec3 out_=vec3(sin(a),0.,-cos(a)); vec3 ring=vec3(0.,(arm-1.)*.24+e*.1,span)+out_*.42; mid=mix(mid,ring,smoothstep(0.,.18,e)); nx=out_; }
+        vec3 p=mid+(nx*cos(t)+ny*sin(t))*thick; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+    }), { order: 3 });
     this.wall = wallMesh(this, `float n=20.; h=0.; float up=sin(min(1.,phase*1.1+.08)*3.14159);
       for(int k=0;k<2;k++){ float q=x*(n+float(k)*7.)+float(k)*.37; float tent=1.-abs(fract(q)*2.-1.); float one=hash(vec2(floor(q),7.+float(k))); h=max(h,(.22+pow(tent,1.25)*(.3+.6*one))*(k==0?1.:.72)); } h*=up;`, SEA, PALE);
     this.glow = glowMesh(this, SEA, PALE);
@@ -153,6 +187,7 @@ export class AbyssStage extends UltimateStage {
 
   draw(dt, { attack, zone, camera }) {
     this.#drawBlade(dt, attack, camera);
+    this.#drawRopes(dt);
     this.wall.userData.tick(dt);
     if (zone) {
       const away = this.#v.set(zone.position.x - camera.position.x, 0, zone.position.z - camera.position.z).normalize();
@@ -255,6 +290,58 @@ export class AbyssStage extends UltimateStage {
     this.columns.visible = on;
     this.columns.material.uniforms.time.value = this.time;
     this.columns.instanceMatrix.needsUpdate = this.flow.needsUpdate = true;
+  }
+
+  /** 技能「水壓牽引」：觸手從左手射出去，抓到人就纏住、一起收回來；沒抓到就縮回 */
+  #drawRopes(dt) {
+    const { attack } = this.owner;
+    const { uniforms } = this.ropes.material;
+    if (attack?.def.id === 'nata_q' && attack !== this.#seen && attack.elapsed >= attack.def.windup * 0.85) {
+      this.#cast = this.#seen = attack; this.#held = 0; this.#wet = 0; uniforms.grab.value = 0;
+    }
+    const cast = this.#cast;
+    const foe = this.foeOf?.(this.owner);
+    if (!cast || !foe || !this.owner.isAlive || cast.def.id !== 'nata_q') { this.#cast = null; this.ropes.visible = false; return; }
+    const hand = this.view.model.bones.handL.getWorldPosition(this.#p);
+    const { x: fx, z: fz } = this.owner.forward;
+    const caught = cast.hitIds.size > 0;
+    let fade = 1;
+    if (caught) {
+      if (!this.#held) this.#splash(foe.position, 1.5);
+      this.#held += dt;
+      this.#v.set(foe.position.x, foe.position.y + 0.95, foe.position.z);
+      fade = clamp01((GRAB - this.#held) / 0.14);
+      const before = this.#wet;
+      this.#wet += Math.hypot(foe.velocity.x, foe.velocity.z) > 2 && foe.reelTo ? dt * 90 : 0;
+      for (let i = Math.floor(before); i < Math.floor(this.#wet); i++) { // 被拖過的地方一路濺水
+        const side = (Math.random() - 0.5) * 3;
+        this.particles.spawn({ position: this.#m1.set(foe.position.x + (Math.random() - 0.5) * 0.5, 0.1, foe.position.z + (Math.random() - 0.5) * 0.5), velocity: this.#m2.set(fx * 2.5 + fz * side, 1.6 + Math.random() * 1.8, fz * 2.5 - fx * side), shape: SHAPE.DROP, color: i % 3 ? SEA : PALE, life: 0.35 + Math.random() * 0.2, size: 0.13, gravity: 9, drag: 1, aspect: 0.3 });
+      }
+    } else {
+      const { def } = cast;
+      const reach = def.strike.spacing * def.waves.count;
+      const out = def.windup + def.strike.delay + def.waves.interval * (def.waves.count - 1);
+      const late = cast.elapsed - out;
+      const goal = this.owner.attack !== cast ? 0 : late > 0 ? reach * clamp01(1 - late / 0.22) : reach * clamp01((cast.elapsed - def.windup * 0.85) / (out - def.windup * 0.85));
+      fade = goal > 0.1 ? 1 : 0;
+      this.#v.set(this.owner.position.x + fx * goal, 0.9, this.owner.position.z + fz * goal);
+    }
+    uniforms.grab.value = caught ? clamp01(this.#held * 14) : 0;
+    uniforms.fade.value = fade;
+    uniforms.time.value = this.time;
+    this.ropes.visible = fade > 0;
+    if (!this.ropes.visible) { if (caught || cast !== this.owner.attack) this.#cast = null; return; }
+    this.ropes.position.copy(hand);
+    uniforms.span.value = hand.distanceTo(this.#v);
+    this.ropes.lookAt(this.#v);
+  }
+
+  #splash({ x, z }, size) {
+    this.mark(this.owner, this.#m1.set(x, 0.06, z), { element: 'none', flat: true, size, life: 0.4, color: SEA, light: PALE });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      this.particles.spawn({ position: this.#m1.set(x, 0.9, z), velocity: this.#m2.set(Math.sin(a) * 3, 1 + Math.random() * 2.5, Math.cos(a) * 3), shape: SHAPE.DROP, color: i % 2 ? PALE : LAMP, life: 0.35, size: 0.14, gravity: 8, drag: 1, aspect: 0.3 });
+    }
   }
 
   /** 技能「深淵重壓」：一道粗水柱從天上慢慢壓下來，落地時往外炸開 */

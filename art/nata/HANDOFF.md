@@ -23,3 +23,8 @@
 - 私人試玩頁：https://claude.ai/artifact/4jS2PTwKieDs1Wns27iTxE （slug 1e38136b-7086-43cb-9e97-711e7d49bc93），`npx vite build && python3 art/alder/pages/build.py out/pages`。
 - 測試：單元 1,587 項 PASS；穿模稽核全部 PASS；兩名娜塔同場高峰 163,634 面、61 次繪製 PASS。
 - NOT TESTED：實機流暢度、真人試玩、真人對真人。
+
+## 水壓牽引（2027-01-02）
+- 使用者：「娜塔一技能牽引不明顯或甚至沒有」。原因是拉向水柱中心而不是娜塔，見 `docs/BALANCE.md`。改成 `reel`（`CombatSystem.js` 的 `#reelPoint`、`Character.js` 的 `reelTo`）。
+- 特效：`AbyssStage.js` 的 `#drawRopes`，三條水觸手從左手射出、纏住對手、一起收回；沒抓到就縮回。一次繪製。
+- 音效包不用重做：起手、波數與間隔沒有改。
