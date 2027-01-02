@@ -10,8 +10,8 @@ const STAND = {
 };
 /** 右手空著、自然垂在身側 */
 export const OPEN_HAND = { hand: [-0.13, -0.42, 0.04], blade: [-0.25, -0.7, 0.66], edge: [0, 1, 0.3], hold: [0], arrow: [0] };
-/** 備戰：弓直立在左側，和身體平行 */
-export const GUARD = Object.freeze(bowPose(STAND, { ...OPEN_HAND, grip: [0.36, 1.02, 0.17], aim: [0.45, -0.35, 0.82], up: [0.12, 0.94, 0.33] }));
+/** 備戰：兩手自然垂下，弓直立提在左側，和身體平行 */
+export const GUARD = Object.freeze(bowPose(STAND, { ...OPEN_HAND, elbowL: [0.6, -0.1, -0.9], grip: [0.275, 0.86, 0.06], aim: [0.5, -0.38, 0.78], up: [-0.02, 0.9, 0.44] }));
 
 /** 側身拉滿：兩腳成直角、背打直，弦貼著下顎。cant 只用整齊的角度：直立、四十五度、水平 */
 export const draw = (change = {}) => {
