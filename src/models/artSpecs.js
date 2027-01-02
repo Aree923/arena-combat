@@ -11,11 +11,13 @@ import { crystalArrow, featherArrow, flameArrow, rainDrop } from '../effects/pro
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { createNataBlades, createNataClips } from '../animation/nataClips.js';
+import { createKyleBlades, createKyleClips } from '../animation/kyleClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
 import { ELSA_STEPS, createElsaClips } from '../animation/elsaClips.js';
 import { PHIL_STEPS, createPhilClips } from '../animation/philClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
+import { KYLE_BONES } from './designs/kyleBones.js';
 import { LEIA } from './designs/leia.js';
 import { PHIL } from './designs/phil.js';
 import { ELSA_BONES } from './designs/elsaBones.js';
@@ -28,6 +30,7 @@ import { MirrorStage } from '../effects/MirrorStage.js';
 import { PrismShot } from '../effects/PrismShot.js';
 import { PhoenixStage } from '../effects/PhoenixStage.js';
 import { AbyssStage } from '../effects/AbyssStage.js';
+import { GaleStage } from '../effects/GaleStage.js';
 import { StarStage } from '../effects/StarStage.js';
 import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
@@ -153,4 +156,13 @@ export const ELSA_ART = Object.freeze({
   stage: Object.freeze({ Effect: MirrorStage, owns: new Set(['elsa_u']) }),
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART });
+/** 單手劍綁在右手骨，和身體一起畫；圍巾的兩條長尾各四節，由左肩後方垂下 */
+const KYLE_FLOW = ['scarfA', 'scarfB'].map((name, i) => Object.freeze({ bones: [1, 2, 3, 4].map((k) => `${name}${k}`), gain: 1.1, offset: 0.3 + i * 1.3, avoid: 'back' }));
+export const KYLE_ART = Object.freeze({
+  bones: KYLE_BONES, flow: KYLE_FLOW, scale: 1.06, held: false, veil: false, brow: false,
+  ink: Object.freeze({ body: 0x12241f, hair: 0x35594d }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.06, -0.03), rival: VIOLET, slashTint: null, slashSlim: [0.8, 0.9],
+  createClips: createKyleClips, createBladePath: createKyleBlades,
+  stage: Object.freeze({ Effect: GaleStage, owns: new Set(['kyle_u', 'kyle_slash', 'kyle_end', 'kyle_rift']), phantom: Object.freeze({ color: 0x14735a, light: 0xdcfff0 }) }),
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART, kyle: KYLE_ART });

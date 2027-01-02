@@ -7,11 +7,11 @@ const PLAIN = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatr
 const INSTANCED = 'attribute vec2 state; varying vec2 vUv; varying vec2 vState; void main(){ vUv=uv; vState=state; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }';
 
 /** 大招場景用的材質：半透明、不寫深度，顏色照遊戲的色彩空間輸出 */
-export function stageMaterial(fragment, uniforms, { vertexShader = PLAIN, state, ...more } = {}) {
+export function stageMaterial(fragment, uniforms, { vertexShader = PLAIN, state, varyings = '', ...more } = {}) {
   const declare = Object.entries(uniforms).map(([name, { value }]) => `uniform ${value.isColor ? 'vec3' : 'float'} ${name};`).join(' ');
   return new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, fade: { value: 0 }, ...uniforms }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: state ? INSTANCED : vertexShader,
-    fragmentShader: `varying vec2 vUv; ${state ? 'varying vec2 vState;' : ''} uniform float time; uniform float fade; ${declare} ${NOISE}
+    fragmentShader: `varying vec2 vUv; ${state ? 'varying vec2 vState;' : ''} ${varyings} uniform float time; uniform float fade; ${declare} ${NOISE}
       void main(){ ${fragment}
         #include <colorspace_fragment>
       }`,

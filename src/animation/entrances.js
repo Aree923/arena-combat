@@ -10,6 +10,8 @@ import { GUARD as ELSA_GUARD, HOME, arrange, bakeElsa, formation, hexagon } from
 import { KNEEL as ELSA_KNEEL } from './elsaActs.js';
 import { EMBRACE, UNFOLD } from './philActs.js';
 import { GUARD as PHIL_GUARD } from './philPoses.js';
+import { SHOULDERED } from './kyleActs.js';
+import { READY as KYLE_READY, arm, held } from './kylePoses.js';
 import { READY as NATA_READY, trail } from './nataPoses.js';
 import * as P from './poses.js';
 import { bakeReach, choreograph } from './reachRig.js';
@@ -140,7 +142,17 @@ const elsa = () => {
   };
 };
 
-const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata, elsa };
+// ── 嵐刃・凱爾：一路衝過來、跑過頭才煞住，舉手道歉鞠躬，再反手把劍一轉擺好架勢 ─────────────
+const SPRINT = (left) => held(KYLE_READY, { at: [0, -0.14, 0.06], hips: [0.62, 0, 0], spine: [0.1, 0, 0], chest: [0, 0, 0], look: [-0.06, 0], ...arm([-2.6, -0.75], [-0.1, -0.75]), blade: [-0.4, 0.0, -0.9], left: left ? [0.9, 0.1, 0.2, 1.2] : [-1.1, 0.2, 0, 0.9], ...(left ? { footL: foot(0.06, -0.5, 0, 1.2, 0.18), footR: foot(-0.06, 0.4, 0, -0.05, 0.08) } : { footL: foot(0.06, 0.4, 0, -0.05, 0.08), footR: foot(-0.06, -0.5, 0, 1.2, 0.18) }) });
+const BRAKED = held(KYLE_READY, { at: [0, -0.25, -0.13], hips: [-0.1, -0.75, 0], spine: [0.1, -0.15, 0], chest: [0.1, -0.16, 0], look: [0.03, 0], hand: [-0.36, -0.2, -0.05], blade: [-0.55, 0.1, -0.83], elbow: [-0.4, -0.2, -0.9], left: [0.9, 0.8, 0, 0.25], footL: foot(0.13, 0.42, 0.5, -0.12), footR: foot(-0.14, -0.2, -0.95, 0.2) });
+/** 左手舉在面前道歉，劍藏在右臂後面 */
+const SORRY = (k) => held(KYLE_READY, { at: [0, -0.03 - k * 0.03, -0.02 - k * 0.04], hips: [0.06 + k * 0.3, -0.1, 0], spine: [0.04 + k * 0.14, 0, 0], chest: [k * 0.12, 0, 0], look: [0.05 + k * 0.5, 0], hand: [-0.19, -0.37, 0.0], blade: [-0.34, 0.5 - k * 0.3, -0.8], elbow: [-0.6, 0.1, -0.8], left: [1.1, 0, 0.62, 1.95], footL: foot(0.07, 0.03, 0.2), footR: foot(-0.08, -0.03, -0.2) });
+const kyle = () => ({
+  bake: bakeReach, path: [[0, [0.5, 0, -3.4]], [0.56, [0, 0, 0.35]], [0.8, GROUND]], cues: [[0.5, 0.9]],
+  keys: [[0, SPRINT(true)], [0.14, SPRINT(false)], [0.28, SPRINT(true)], [0.44, BRAKED], [0.66, BRAKED], [0.86, SORRY(0)], [1.0, SORRY(1)], [1.2, SORRY(1)], [1.4, SHOULDERED], [1.62, SHOULDERED], [1.95, KYLE_READY]],
+});
+
+const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata, elsa, kyle };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {
