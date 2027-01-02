@@ -117,7 +117,7 @@ export const LEIA_ART = Object.freeze({
 const NATA_FLOW = ['L', 'R'].map((s, i) => Object.freeze({ bones: [1, 2, 3, 4].map((k) => `twin${s}${k}`), gain: 0.7, offset: 0.4 + i * 0.9, avoid: 'back' }));
 export const NATA_ART = Object.freeze({
   bones: NATA_BONES, flow: NATA_FLOW, scale: 1.05, held: false, veil: false, brow: true,
-  ink: Object.freeze({ body: 0x0f1834, face: 0x7a3a30, hair: 0x16265c }), loose: () => 0, hemTip: new THREE.Vector3(-0.04, -0.3, -0.1), hemPad: 0.06, slashTint: [0.35, 0.55, 0.95], slashSlim: [1, 0.92],
+  ink: Object.freeze({ body: 0x0f1834, face: 0x7a3a30, hair: 0x16265c }), loose: () => 0, hemTip: new THREE.Vector3(-0.04, -0.3, -0.1), hemPad: 0.06, rival: CORAL, slashTint: [0.35, 0.55, 0.95], slashSlim: [1, 0.92],
   createClips: createNataClips, createBladePath: createNataBlades,
   stage: Object.freeze({ Effect: AbyssStage, owns: new Set(['nata_u', 'nata_press', 'nata_end']) }),
 });
