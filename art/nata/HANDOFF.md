@@ -17,6 +17,7 @@
 - 個性：懶得把劍舉起來。平常單手拖在右後方、左手叉腰；揮的時候才雙手，讓劍的重量帶著身體走（第三段與重攻擊會轉一整圈）。
 - `src/animation/nataPoses.js`（握劍算法和多恩共用；`clearHilt` 讓柄尾不掃進腰）、`nataActs.js`（閃避、受擊、技能）、`nataClips.js`（普攻、走跑）、`entrances.js`（慢慢沉下來、打呵欠）。
 - 大招：`src/effects/AbyssStage.js`（漩渦、水母、水柱、水冠）。同一支也畫技能「深淵重壓」的粗水柱。判定、傷害、時間沒改。
+- 使用者 01-02 00:46：「感覺娜塔大招可以是大水母旋轉製造出漩渦」。漩渦不再由劍攪出來，改由水母帶動：`#whirl` 算轉速，水母、水龍捲（`funnel`）、地上的漩渦共用同一個 `#turn`，所以一起加速。水龍捲用斜推不用旋轉，底圈才不會翹到對手臉上。
 - 對手同角色時換成珊瑚紅（`CORAL`）。
 - 觸手裙片每條整條跟同一邊（`rig.py` 的 `WHOLE`），不會被左右兩組骨頭拉開。
 - 私人試玩頁：https://claude.ai/artifact/4jS2PTwKieDs1Wns27iTxE （slug 1e38136b-7086-43cb-9e97-711e7d49bc93），`npx vite build && python3 art/alder/pages/build.py out/pages`。
