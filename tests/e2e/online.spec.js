@@ -357,6 +357,61 @@ async function cloneBattle(a, b) {
   console.log(`比對 ${shared.length} 個時刻，其中 ${crowded.length} 個有分身，最多同時 ${x.most} 個，全部相同`);
 }
 
+/** 每 10 步記下雙方的狀態、冰封、飛行中的箭與地上的打擊；冰封、擋下攻擊、破冰各發生在第幾步也記下 */
+const recordIce = (page) => page.evaluate(() => {
+  const { online, session } = window.__arena;
+  const sim = session.simulation;
+  const { hazards, events } = { hazards: sim.combat.hazards, events: sim.events };
+  const log = (window.__ice = { steps: {}, events: {}, seen: {} });
+  const note = (kind, who) => { const { tick } = online.playback ?? {}; if (!online.playback || online.playback.isOver) return; (log.events[tick] ??= []).push([kind, who.id]); log.seen[kind] = (log.seen[kind] ?? 0) + 1; };
+  events.on('encased', ({ character }) => note('encased', character));
+  events.on('shielded', ({ target }) => note('shielded', target));
+  events.on('iceBroken', ({ character }) => note('iceBroken', character));
+  const step = sim.step.bind(sim);
+  sim.step = (dt) => {
+    step(dt);
+    if (!online.playback || online.playback.isOver) return;
+    const { tick } = online.playback;
+    log.last = tick;
+    const at = (o) => [o.position.x, o.position.z];
+    if (tick % 10 === 0) log.steps[tick] = [sim.characters.map((c) => [...at(c), c.hp, c.isEncased]), hazards.projectiles.map(at), hazards.strikes.map(at)];
+  };
+});
+/** 雙方都用艾莎互射，直到出現冰封、冰擋下攻擊與破冰；兩邊必須在同一步發生、結果相同 */
+async function iceBattle(a, b) {
+  await privateRoom(a, b);
+  await fight(a, b, ['water_bow_female', 'water_bow_female']);
+  await Promise.all([recordIce(a), recordIce(b)]);
+  const from = Math.max((await view(a)).tick, (await view(b)).tick) + 1; // 兩邊都開始記錄之後才比對
+  const until = Date.now() + FIGHT;
+  const seen = (page) => page.evaluate(() => ['encased', 'shielded', 'iceBroken'].every((k) => window.__ice.seen[k] > 0));
+  const play = async (page) => {
+    while (Date.now() < until && (await view(page)).flow === 'BATTLE' && !(await Promise.all([a, b].map(seen))).every(Boolean)) {
+      await Promise.all([page.mouse.down(), page.mouse.up()]);
+      await page.keyboard.press('KeyQ');
+      await page.keyboard.press('KeyE');
+      await Promise.all([page.mouse.down({ button: 'right' }), page.mouse.up({ button: 'right' })]);
+      await page.waitForTimeout(120);
+    }
+  };
+  await Promise.all([play(a), play(b)]);
+  const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__ice)));
+  for (const s of [x.seen, y.seen]) expect(Object.keys(s).sort()).toEqual(['encased', 'iceBroken', 'shielded']);
+  const shared = Object.keys(x.steps).filter((t) => t >= from && y.steps[t]);
+  expect(shared.length).toBeGreaterThan(10);
+  expect(shared.filter((t) => x.steps[t][0].some((c) => c[3])).length).toBeGreaterThan(5); // 真的比到冰封中的時刻
+  for (const t of shared) expect(y.steps[t], `第 ${t} 步`).toEqual(x.steps[t]);
+  const upTo = Math.min(x.last, y.last);
+  const happened = (log) => Object.fromEntries(Object.entries(log.events).filter(([t]) => t >= from && t < upTo));
+  expect(happened(y)).toEqual(happened(x));
+  expect([(await view(a)).corrections, (await view(b)).corrections]).toEqual([0, 0]);
+  console.log(`比對 ${shared.length} 個時刻；冰封 ${x.seen.encased} 次、擋下 ${x.seen.shielded} 次、破冰 ${x.seen.iceBroken} 次，全部相同`);
+}
+
+test('兩名艾莎對打：雙方畫面上的冰封、擋下攻擊與破冰完全一致', async ({ browser }) => {
+  await iceBattle(await open(browser, PC, '小甲'), await open(browser, PC, '小乙'));
+});
+
 test('兩名艾莉絲對打：雙方畫面上的分身與大招完全一致', async ({ browser }) => {
   await cloneBattle(await open(browser, PC, '小甲'), await open(browser, PC, '小乙'));
 });
@@ -394,6 +449,16 @@ for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）
     const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true } }) });
     try {
       await cloneBattle(await open(browser, PC, 'Chrome'), await open(other, PC, '另一種'));
+    } finally {
+      await other.close();
+    }
+  });
+
+  test(`不同瀏覽器：艾莎的冰封與破冰，Chrome 對 ${label}`, async ({ browser }) => {
+    test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
+    const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true } }) });
+    try {
+      await iceBattle(await open(browser, PC, 'Chrome'), await open(other, PC, '另一種'));
     } finally {
       await other.close();
     }
