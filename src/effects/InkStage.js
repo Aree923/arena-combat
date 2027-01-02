@@ -45,6 +45,7 @@ export class InkStage extends UltimateStage {
   #spun = null;
   #owed = 0;
   #trail = null;
+  #from = new THREE.Vector3(); // 這一刺從哪裡出發
 
   constructor(scene, view, hazards, tools) {
     super(scene, view, hazards, tools, { ultimate: 'alice_u', beat: 'alice_u' });
@@ -70,6 +71,7 @@ export class InkStage extends UltimateStage {
   }
 
   onCast() {
+    this.#from.copy(this.owner.position);
     for (let i = 0; i < STABS + 1; i++) this.#strokes[i] = null;
     this.#end = -1;
     this.#pool.at.copy(this.owner.position).setY(0);
@@ -77,8 +79,13 @@ export class InkStage extends UltimateStage {
     this.pool.material.uniforms.seed.value = Math.random() * 40;
   }
 
-  /** 大招的每一刺。index：第幾刺；last：是不是最後一刺。from、to 是身體的位置，筆畫穿過對手之後再往前帶一段 */
-  stab({ x, z }, from, index, last) {
+  /** 瞬身到對手面前的那一刻，記下出發的位置 */
+  onRush({ from, stab }) { if (stab) this.#from.copy(from); }
+
+  /** 每一刺刺到底的瞬間：沿著刺過來的方向，在空中留下穿過對手的一筆 */
+  onLand({ position: { x, z } }, index) {
+    const last = index + 1 >= (this.owner.attack?.def.waves?.count ?? index + 1);
+    const from = this.#from;
     const dir = this.#v.set(x - from.x, 0, z - from.z);
     const span = Math.max(0.01, dir.length());
     dir.divideScalar(span);
@@ -98,7 +105,7 @@ export class InkStage extends UltimateStage {
   #splash(at, dir, count, speed) {
     for (let i = 0; i < count; i++) {
       const s = speed * (0.4 + Math.random() * 0.8);
-      this.particles.spawn({ position: this.#p.copy(at).add(this.#tip.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4)), velocity: this.#tip.set(dir.x * s + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, dir.z * s + (Math.random() - 0.5) * 3), shape: i % 3 ? SHAPE.SLIVER : SHAPE.SOFT, color: i % 4 ? INK : WASH, life: 0.28 + Math.random() * 0.25, size: 0.07 + Math.random() * 0.12, gravity: 9, drag: 1.5, blend: 'normal' });
+      this.particles.spawn({ position: this.#p.copy(at).add(this.#tip.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4)), velocity: this.#tip.set(dir.x * s + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, dir.z * s + (Math.random() - 0.5) * 3), shape: SHAPE.SPARK, soft: 0.25, color: i % 4 ? INK : WASH, life: 0.28 + Math.random() * 0.25, size: 0.07 + Math.random() * 0.12, gravity: 9, drag: 1.5 });
     }
   }
 
@@ -120,7 +127,7 @@ export class InkStage extends UltimateStage {
     if (t > 0.2 && t < 0.5) { if (this.#pool.goal === 0) this.#pool.at.set(this.#tip.x, 0, this.#tip.z); this.#pool.goal = 0.95; }
     if (t < 0.5) return;
     this.#owed += dt * 60;
-    for (; this.#owed >= 1; this.#owed -= 1) this.particles.spawn({ position: this.#tip, velocity: this.#v.set((Math.random() - 0.5) * 0.8, -0.5, (Math.random() - 0.5) * 0.8), shape: SHAPE.SOFT, color: INK, life: 0.35, size: 0.07, gravity: 8, blend: 'normal' });
+    for (; this.#owed >= 1; this.#owed -= 1) this.particles.spawn({ position: this.#tip, velocity: this.#v.set((Math.random() - 0.5) * 0.8, -0.5, (Math.random() - 0.5) * 0.8), shape: SHAPE.SPARK, soft: 0.25, color: INK, life: 0.35, size: 0.07, gravity: 8 });
   }
 
   #drawSkills(dt, attack, camera) {
