@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bi
 const p = await b.newPage({ viewport: GAME ? { width: 1280, height: 720 } : { width: 800, height: 720 } }); p.on('pageerror', (e) => console.log('Error', e.message));
 if (mode === 'old') await p.route('**/models/*.glb*', (r) => r.fulfill({ status: 404, body: '' }));
 await p.goto(`http://127.0.0.1:${port}/?debug`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 90000 }); await p.waitForTimeout(1500);
-await p.evaluate(() => { const g = window.__arena; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
+await p.evaluate(() => { const g = window.__arena; g.account.owns = () => true; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
 await p.evaluate((me) => { for (const [k, v] of Object.entries(me)) document.querySelector(`input[name="${k}"][value="${v}"]`).click(); }, me); // 用選角畫面選，遊戲才會真的換人
 if (await p.evaluate(() => window.__arena.session.local.config.id) !== Object.values(me).join('_')) throw new Error('沒有選到指定的角色');
 // [名稱, 與對手的距離, 幀數, 自己的操作, 對手的操作, 選項]。前 20 幀是站穩的時間，不錄

@@ -4,7 +4,7 @@ const s = await createServer({ root: process.cwd(), logLevel: 'silent', server: 
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('Error', e.message)); p.on('console', (m) => /warn|error/.test(m.type()) && !/GPU stall|ERR_|502/.test(m.text()) && console.log(m.type(), m.text().slice(0, 600)));
 await p.goto(`http://127.0.0.1:5201/?debug${ART}`); await p.waitForFunction(() => window.__arena?.session, null, { timeout: 60000 }); await p.waitForTimeout(800);
-await p.evaluate(() => { const g = window.__arena; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
+await p.evaluate(() => { const g = window.__arena; g.account.owns = () => true; g.loop.stop(); g.input.requestLock = () => {}; g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); document.getElementById('ui').style.visibility = 'hidden'; });
 const pick = (id) => { const [element, weapon, gender] = id.split('_'); return { element, weapon, gender }; }; // WHO=角色編號（預設阿爾）
 const A = pick(process.env.WHO || 'fire_sword_male'), E = { element: 'wind', weapon: 'sword', gender: 'female' };
 // 出招後逐格推進到指定時間；cam：'player' 為玩家背後，其餘為側面角度

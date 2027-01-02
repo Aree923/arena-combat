@@ -60,6 +60,7 @@ export class FireVFX {
 
   constructor(scene, views, hazards, particles, emitter) {
     Object.assign(this, { scene, hazards, particles, emitter });
+    this.staged = new Set(views.filter((v) => v.model.stageOwns?.has('phil_phoenix')).map((v) => v.character)); // 鳳凰由專屬場景演出
     const skills = views.flatMap((v) => v.character.skills.list);
     const style = (name) => skills.some((s) => s.projectile?.style === name);
     const zone = (name) => skills.some((s) => s.fx?.zone === name);
@@ -164,7 +165,7 @@ export class FireVFX {
       this.#placeBird(p.owner, { x: p.position.x, y: 1.15 + Math.sin(this.#time * 5 + p.id) * 0.12, z: p.position.z }, p.yaw, 0, Math.sin(this.#time * 4 + p.id) * 0.2, 1.45, bursts);
     }
     for (const zone of this.hazards.zones) {
-      if (zone.def.fx?.zone !== 'phoenix') continue;
+      if (zone.def.fx?.zone !== 'phoenix' || this.staged.has(zone.owner)) continue;
       const a = this.#time * 2.6;
       const at = { x: zone.position.x + Math.sin(a) * 2.6, y: 3.5, z: zone.position.z + Math.cos(a) * 2.6 };
       let yaw = a + Math.PI / 2;

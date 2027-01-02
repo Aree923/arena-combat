@@ -1,0 +1,113 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { CLIP_SPEED, createClips } from '../../src/animation/animationClips.js';
+import { BRACE, fromBow } from '../../src/animation/bowBones.js';
+import { createPhilClips } from '../../src/animation/philClips.js';
+import { createCharacterConfig } from '../../src/characters/characterFactory.js';
+import { Character } from '../../src/entities/Character.js';
+import { PHIL_ART } from '../../src/models/artSpecs.js';
+import { createSkeleton } from '../../src/models/skeleton.js';
+
+const character = new Character({ id: 'a', config: createCharacterConfig({ element: 'fire', weapon: 'bow', gender: 'female' }), spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
+const { attacks, heavy, dash } = character.weapon;
+const clips = Object.fromEntries(createPhilClips(character, { ...CLIP_SPEED, scale: PHIL_ART.scale }).map((c) => [c.name, c]));
+const old = Object.fromEntries(createClips([...attacks, heavy, dash, ...character.skills.list], character.dodge).map((c) => [c.name, c]));
+const whole = (def) => def.windup + def.active + def.recovery;
+const moves = [...attacks, heavy, dash, ...character.skills.list];
+const shots = moves.filter((d) => !['phil_bath', 'phil_phoenix'].includes(d.id)); // 浴火與大招不放箭
+
+/** 在真正的骨架上播放到指定時間 */
+function play(clip) {
+  const { bones, root } = createSkeleton({ extra: PHIL_ART.bones });
+  const group = new THREE.Group().add(root);
+  const mixer = new THREE.AnimationMixer(group);
+  mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
+  return (t) => { mixer.setTime(Math.min(t, clip.duration - 1e-4)); group.updateMatrixWorld(true); return bones; };
+}
+function frames(clip, visit) { const at = play(clip); for (let t = 0; t <= clip.duration; t += 1 / 60) visit(at(t), t); }
+const pos = (bone) => bone.getWorldPosition(new THREE.Vector3());
+const drawn = (bones) => bones.nock.position.distanceTo(fromBow(0, BRACE, 0));
+
+describe('菲爾的專屬動作', () => {
+  it('每個動作都換成專屬的，而且長度與原本完全相同', () => {
+    const loops = ['idle', 'walk', 'run'];
+    for (const name of Object.keys(old)) expect(clips[name], name).toBeDefined();
+    for (const name of Object.keys(old).filter((n) => !loops.includes(n) && !moves.some((d) => d.id === n))) expect(clips[name].duration, name).toBeCloseTo(old[name].duration, 5);
+    for (const def of moves) expect(clips[def.id].duration, def.id).toBeCloseTo(whole(def), 5);
+    for (const name of ['dodge', 'dodge_back', 'dodge_left', 'dodge_right']) expect(clips[name].duration, name).toBeCloseTo(character.dodge.duration, 5);
+  });
+
+  it('所有動作控制同一組骨骼，數值都有效', () => {
+    const names = (c) => c.tracks.map((t) => t.name).sort();
+    for (const clip of Object.values(clips)) {
+      expect(names(clip)).toEqual([...names(old.idle), 'nock.position', 'shaft.scale', 'shaft.quaternion', 'limbU.quaternion', 'limbD.quaternion'].sort());
+      for (const track of clip.tracks) expect(track.values.every(Number.isFinite), `${clip.name} ${track.name}`).toBe(true);
+    }
+  });
+
+  it('判定產生箭之前弦拉滿、箭在弦上；箭飛出去之後弦彈回、手上沒有箭', () => {
+    for (const def of shots) {
+      const at = play(clips[def.id]);
+      let bones = at(def.windup - 0.01);
+      expect(drawn(bones), `${def.id} 拉開`).toBeGreaterThan(0.18);
+      expect(bones.shaft.scale.x, `${def.id} 箭`).toBeGreaterThan(0.9);
+      bones = at(def.windup + 0.027);
+      expect(drawn(bones), `${def.id} 彈回`).toBeLessThan(0.02);
+      expect(bones.shaft.scale.x, `${def.id} 離弦`).toBeLessThan(0.1);
+    }
+  });
+
+  it('拉弓時右手一直扣在弦上，箭朝正前方', () => {
+    const hook = new THREE.Vector3(0.012, -0.068, 0.008);
+    for (const def of shots) {
+      const bones = play(clips[def.id])(def.windup - 0.01);
+      expect(pos(bones.nock).distanceTo(bones.handR.localToWorld(hook.clone())), def.id).toBeLessThan(0.02);
+      const aim = bones.handL.localToWorld(fromBow(0, 0, 0)).sub(pos(bones.nock)).normalize();
+      expect(Math.hypot(aim.x, aim.y), def.id).toBeLessThan(0.2);
+    }
+  });
+
+  it('弓不重：待機、走路、跑步都站直，不會微蹲', () => {
+    for (const name of ['idle', 'walk', 'run']) {
+      let sum = 0, n = 0;
+      frames(clips[name], (bones) => { sum += 0.9 - pos(bones.hips).y; n += 1; });
+      expect(sum / n, name).toBeLessThan(0.045);
+    }
+  });
+
+  it('大招：先跪到最低，再飛到最高；整段手上都沒有箭', () => {
+    const def = character.skills.list.find((d) => d.id === 'phil_phoenix');
+    const at = play(clips.phil_phoenix);
+    expect(pos(at(def.windup * 0.44).hips).y).toBeLessThan(0.5);
+    expect(pos(at(def.windup + def.active * 0.5).hips).y).toBeGreaterThan(1.4);
+    frames(clips.phil_phoenix, (bones) => expect(bones.shaft.scale.x).toBeLessThan(0.1));
+  });
+
+  it('腳不會踩進地面', () => {
+    for (const clip of Object.values(clips)) frames(clip, (bones, t) => { for (const foot of ['footL', 'footR']) expect(pos(bones[foot]).y, `${clip.name} ${foot} ${t.toFixed(2)}`).toBeGreaterThan(0.075); });
+  });
+
+  it('雙手都不會在一格之內突然翻面', () => {
+    for (const clip of Object.values(clips)) {
+      const last = {};
+      frames(clip, (bones, t) => { for (const hand of ['handL', 'handR']) { const q = bones[hand].getWorldQuaternion(new THREE.Quaternion()); if (last[hand]) expect(THREE.MathUtils.radToDeg(q.angleTo(last[hand])), `${clip.name} ${hand} ${t.toFixed(2)}`).toBeLessThan(75); last[hand] = q; } });
+    }
+  });
+
+  it('每個動作結束時都回到同一個備戰姿勢', () => {
+    const first = play(clips.idle)(0);
+    for (const clip of Object.values(clips).filter((c) => !['idle', 'walk', 'run', 'defeated'].includes(c.name))) {
+      const end = play(clip)(clip.duration);
+      for (const k of ['handL', 'handR', 'footL', 'footR', 'head']) expect(pos(end[k]).distanceTo(pos(first[k])), `${clip.name} ${k}`).toBeLessThan(0.05);
+    }
+  });
+
+  it('循環動作首尾相接', () => {
+    for (const name of ['idle', 'walk', 'run']) for (const { name: track, values } of clips[name].tracks) {
+      const size = track.endsWith('quaternion') ? 4 : 3;
+      const [a, b] = [values.slice(0, size), values.slice(-size)];
+      const gap = size === 4 ? 1 - Math.abs(a.reduce((s, v, i) => s + v * b[i], 0)) : Math.hypot(...a.map((v, i) => v - b[i]));
+      expect(gap, `${name} ${track}`).toBeLessThan(0.002);
+    }
+  });
+});

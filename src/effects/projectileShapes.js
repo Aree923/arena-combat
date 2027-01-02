@@ -43,6 +43,19 @@ export function featherArrow() {
   merged.computeVertexNormals();
   return merged;
 }
+/** 鳳羽・菲爾的箭：實際尺寸（公尺），火焰形箭頭，箭尾是三根長長的鳳凰羽毛 */
+export function flameArrow() {
+  const wide = (g) => [g, g.clone().rotateZ(Math.PI / 2)];
+  const flame = [[0, 0.68], [0.035, 0.5], [0.085, 0.4], [0.05, 0.41], [0.06, 0.3], [0, 0.35], [-0.06, 0.3], [-0.05, 0.41], [-0.085, 0.4], [-0.035, 0.5]];
+  const plume = [[0, -0.1], [0.05, -0.24], [0.07, -0.42], [0.05, -0.62], [0.015, -0.86], [0.012, -0.5]];
+  const parts = [
+    lathe([[0, -0.3], [0.012, -0.28], [0.012, 0.34], [0, 0.36]], 6), ...wide(lying(flame, 0.012)),
+    ...[0, 1, 2].map((i) => lying(plume, 0.008).rotateZ((i * Math.PI * 2) / 3 + Math.PI / 2)),
+  ].map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (k !== 'position') flat.deleteAttribute(k); return flat; });
+  const merged = mergeGeometries(parts);
+  merged.computeVertexNormals();
+  return merged;
+}
 /** 雨星・艾米的子彈：實際尺寸（公尺），一顆拉長的雨滴拖著兩顆小水珠，外圈有星芒 */
 export function rainDrop() {
   const bead = (r, z) => new THREE.IcosahedronGeometry(r, 1).translate(0, 0, z);

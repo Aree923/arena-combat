@@ -4,10 +4,10 @@ import { createAlderClips, createBladePath } from '../animation/alderClips.js';
 import { AXE_BONES } from '../animation/axeRig.js';
 import { createLeiaBlades, createLeiaClips } from '../animation/leiaClips.js';
 import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
-import { BowShot } from '../effects/BowShot.js';
+import { FeatherShot } from '../effects/FeatherShot.js';
 import { StormShot } from '../effects/StormShot.js';
 import { GunShot } from '../effects/GunShot.js';
-import { featherArrow, rainDrop } from '../effects/projectileShapes.js';
+import { featherArrow, flameArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
@@ -20,6 +20,7 @@ import { poundTimes } from '../animation/leiaAnthem.js';
 import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { PhantomStage } from '../effects/PhantomStage.js';
+import { PhoenixStage } from '../effects/PhoenixStage.js';
 import { StarStage } from '../effects/StarStage.js';
 import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
@@ -122,8 +123,9 @@ const INDIGO = `
 export const PHIL_ART = Object.freeze({
   bones: [...PHIL.bones, ...BOW_BONES], flow: PHIL.flow, scale: 1.03, held: false, veil: false, brow: true,
   ink: Object.freeze({ body: 0x4a1418, face: 0x7a3a30, hair: 0x7a2412 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.06), hemPad: 0.065, rival: INDIGO, slashTint: null, slashSlim: [1, 1],
-  shot: Object.freeze({ Effect: BowShot, style: 'arrow', shape: featherArrow, height: 1.43 }),
+  shot: Object.freeze({ Effect: FeatherShot, style: 'arrow', shape: flameArrow, height: 1.43 }),
   steps: PHIL_STEPS, createClips: createPhilClips, createBladePath: () => () => undefined,
+  stage: Object.freeze({ Effect: PhoenixStage, owns: new Set(['phil_phoenix', 'phil_dive', 'phil_blaze', 'phil_ash']) }),
 });
 
 export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART });

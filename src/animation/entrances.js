@@ -6,6 +6,8 @@ import { READY as DORN_READY, clearWaist, fall, one, ready } from './dornPoses.j
 import { GUARD as ETHAN_GUARD, bowPose, draw, loose } from './ethanPoses.js';
 import { CARRY, READY as LEIA_READY, axePose, chop as heave } from './leiaPoses.js';
 import { CROSSED, GUARD as LISE_GUARD, OPEN, foot, pose } from './lisePoses.js';
+import { EMBRACE, UNFOLD } from './philActs.js';
+import { GUARD as PHIL_GUARD } from './philPoses.js';
 import * as P from './poses.js';
 import { bakeReach, choreograph } from './reachRig.js';
 
@@ -107,7 +109,14 @@ const leia = () => ({
   ],
 });
 
-const OWN = { alder, lise, ethan, amy, dorn, leia };
+// ── 鳳羽・菲爾：張開雙翼盤旋著降下來，落地低頭把火抱進懷裡，再踮腳把翅膀整個打開 ───────────
+const soar = (spin, change) => bowPose(UNFOLD, { at: [0, 0.06, 0], hips: [0.16, 0, 0.16], spine: [-0.02, 0, 0], chest: [-0.1, 0, 0], look: [-0.05, 0], spin: [spin], footL: foot(0.06, -0.08, 0, 1.2, 0.26), footR: foot(-0.06, -0.18, 0, 1.35, 0.34), ...change });
+const phil = () => ({
+  bake: bakeBow, path: [[0, [0.9, 2, -0.9]], [0.5, GROUND]], cues: [[0.5, 0.4], [1.14, 1.1]],
+  keys: [[0, soar(0)], [0.24, soar(TAU * 0.5)], [0.42, soar(TAU * 0.92, { hips: [0.06, 0, 0.05] })], [0.6, bowPose(EMBRACE, { spin: [TAU] })], [0.88, bowPose(EMBRACE, { at: [0, -0.18, 0], spin: [TAU] })], [1.14, UNFOLD], [1.5, bowPose(UNFOLD, { at: [0, 0.035, 0] })], [1.95, bowPose(PHIL_GUARD, { spin: [TAU] })]],
+});
+
+const OWN = { alder, lise, ethan, amy, dorn, leia, phil };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {

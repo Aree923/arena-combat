@@ -199,6 +199,7 @@ export class SkillVFX {
       mesh.material.uniforms.color.value.set(glow);
       mesh.material.uniforms.light.value.set(light);
       mesh.material.uniforms.fade.value = Math.min(1, zone.remaining * 2) * (zone.radius > 4 ? 0.72 : 1); // 大範圍的地面淡一些，角色才看得清楚
+      if (staged && shown.some((z, k) => k > i && z.owner === zone.owner && z.def === zone.def && Math.hypot(z.position.x - zone.position.x, z.position.z - zone.position.z) < zone.radius * 0.4)) { mesh.visible = false; return; } // 連續留在同一處的餘燼只畫最新的一個
       this.emitter.ambient(zone.owner, { x: zone.position.x, y: 0, z: zone.position.z }, zone.radius * 1.6, bursts * (i < 4 ? 1 : 0.34) * (staged ? 0.5 : 1), { scale: staged ? 0.65 : 1 });
     });
   }

@@ -70,16 +70,17 @@ export function volleyKeys(def, drawn, { nock, long = 0.28, short = 0.2, after =
 
 // ── 技能 ──────────────────────────────────────────────
 /** Q 鳳羽：弓身一箭一箭由左傾轉到右傾，三枚火羽像扇子一樣撒開 */
-const fan = (pull, i) => draw({ cant: [-0.75, 0.05, 0.8][i], pull, at: [0.02 * (1 - i), -0.03, 0.03], hips: [0.03, -0.7, 0.04 * (i - 1)], footL: foot(0.06, 0.24, -0.2), footR: foot(-0.08, -0.2, -1, 0.3), high: 1.38 });
+const fan = (pull, i) => draw({ cant: [-0.7, -0.05, 0.5][i], pull, at: [0.02 * (1 - i), -0.03, 0.03], hips: [0.03, -0.7, 0.04 * (i - 1)], footL: foot(0.06, 0.24, -0.2), footR: foot(-0.08, -0.2, -1, 0.3), high: 1.38 });
 
 /** E 浴火：低頭把火焰抱進懷裡，再踮腳轉一圈、雙臂像翅膀一樣張開 */
-const EMBRACE = bowPose(GUARD, { ...FREE, at: [0, -0.16, 0], hips: [0.2, 0.35, 0], spine: [0.16, 0.08, 0], chest: [0.16, 0.08, 0], look: [0.42, 0.1], grip: [0.05, 1.05, 0.34], aim: [-0.5, -0.3, 0.8], up: [0.3, 0.85, 0.42], hand: [0.2, -0.16, 0.24], blade: [0.75, 0.5, 0.3], edge: [0, 0.5, -1], elbow: [-0.7, -0.5, 0.2], footL: foot(0.08, 0.12, 0.2), footR: foot(-0.09, -0.12, -0.4, 0.6) });
+export const EMBRACE = bowPose(GUARD, { ...FREE, at: [0, -0.16, 0], hips: [0.2, 0.35, 0], spine: [0.16, 0.08, 0], chest: [0.16, 0.08, 0], look: [0.42, 0.1], grip: [0.05, 1.05, 0.34], aim: [-0.5, -0.3, 0.8], up: [0.3, 0.85, 0.42], hand: [0.2, -0.16, 0.24], blade: [0.75, 0.5, 0.3], edge: [0, 0.5, -1], elbow: [-0.7, -0.5, 0.2], footL: foot(0.08, 0.12, 0.2), footR: foot(-0.09, -0.12, -0.4, 0.6) });
 const WINGS = { grip: [0.58, 1.5, 0.05], aim: [0.9, 0.3, 0.2], up: [-0.3, 0.8, -0.35], hand: [-0.38, 0.2, 0.03], blade: [0.3, 0.75, -0.6], edge: [0, 0.3, 1], elbow: [-0.3, -0.5, -0.7], elbowL: [0.3, -0.5, -0.7] };
-const UNFOLD = bowPose(GUARD, { ...FREE, ...WINGS, at: [0, 0.045, 0], hips: [-0.04, 0, 0], spine: [-0.07, 0, 0], chest: [-0.12, 0, 0], look: [-0.12, 0], spin: [TAU], footL: foot(0.05, 0.05, 0.05, 0.65), footR: foot(-0.05, -0.07, -0.3, 0.9) });
+export const UNFOLD = bowPose(GUARD, { ...FREE, ...WINGS, at: [0, 0.045, 0], hips: [-0.04, 0, 0], spine: [-0.07, 0, 0], chest: [-0.12, 0, 0], look: [-0.12, 0], spin: [TAU], footL: foot(0.05, 0.05, 0.05, 0.65), footR: foot(-0.05, -0.07, -0.3, 0.9) });
 function bathKeys({ windup: w, active: v, recovery: r }) {
   const end = w + v + r;
-  const half = pose(UNFOLD, { at: [0, -0.02, 0], spin: [TAU * 0.5], chest: [-0.02, 0, 0], look: [0.05, 0], footR: foot(-0.06, -0.09, -0.3, 1.1, 0.06) });
-  return [[0, GUARD], [w * 0.5, EMBRACE], [w * 0.62, EMBRACE], [w * 0.84, half], [w + v * 0.5, UNFOLD], [w + v + r * 0.5, pose(UNFOLD, { at: [0, 0.035, 0] })], [end, pose(GUARD, { spin: [TAU] })]];
+  const half = pose(UNFOLD, { at: [0, -0.02, 0], spin: [TAU * 0.6], chest: [-0.02, 0, 0], look: [0.05, 0], footR: foot(-0.06, -0.09, -0.3, 1.1, 0.06) });
+  const held = pose(EMBRACE, { spin: [TAU * 0.2] });
+  return [[0, GUARD], [w * 0.42, held], [w * 0.84, half], [w + v * 0.8, UNFOLD], [w + v + r * 0.5, pose(UNFOLD, { at: [0, 0.035, 0] })], [end, pose(GUARD, { spin: [TAU] })]];
 }
 
 /**

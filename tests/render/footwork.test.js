@@ -4,7 +4,7 @@ import { AnimationController } from '../../src/animation/AnimationController.js'
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { COMBAT_STATE as C } from '../../src/combat/CombatState.js';
 import { Character } from '../../src/entities/Character.js';
-import { AMY_ART, ETHAN_ART } from '../../src/models/artSpecs.js';
+import { AMY_ART, ETHAN_ART, PHIL_ART } from '../../src/models/artSpecs.js';
 import { createSkeleton } from '../../src/models/skeleton.js';
 
 const DT = 1 / 60;
@@ -13,6 +13,7 @@ const turned = (bone) => bone.getWorldQuaternion(new THREE.Quaternion());
 
 const SHOOTERS = [
   ['雷羽・伊森', ETHAN_ART, { element: 'thunder', weapon: 'bow', gender: 'male' }],
+  ['鳳羽・菲爾', PHIL_ART, { element: 'fire', weapon: 'bow', gender: 'female' }],
   ['雨星・艾米', AMY_ART, { element: 'water', weapon: 'pistol', gender: 'female' }],
 ];
 let ART, pick; // 目前測的角色
