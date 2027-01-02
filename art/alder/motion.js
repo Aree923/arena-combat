@@ -5,6 +5,7 @@ import { AnimationController } from '../../src/animation/AnimationController.js'
 import { BodyClearance } from '../../src/animation/BodyClearance.js';
 import { Character } from '../../src/entities/Character.js';
 import { COMBAT_STATE as C } from '../../src/combat/CombatState.js';
+import { createInkClone } from '../../src/models/inkClone.js';
 import { createArtModel, loadArt } from '../../src/models/artModel.js';
 import { createCharacterModel } from '../../src/models/characterModel.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
@@ -18,7 +19,7 @@ const HITS = ['flinch', 'light', 'heavy', 'knockback'];
 export class Puppet {
   constructor(kind) {
     this.character = new Character({ id: kind, config, spawn: { x: 0, z: 0, yaw: 0 }, events: { emit() {} } });
-    this.model = kind === 'new' ? createArtModel(art) : createCharacterModel(config.appearance, weapon);
+    this.model = kind === 'new' ? createArtModel(art) : kind.startsWith('clone') ? createInkClone(art, { rival: kind === 'cloneRival' }) : kind === 'rival' ? createArtModel(art, { rival: true }) : createCharacterModel(config.appearance, weapon);
     this.animation = new AnimationController(this.model, this.character);
     this.clearance = new BodyClearance(this.model, weapon);
     this.clips = Object.keys(this.animation.actions);
@@ -42,7 +43,7 @@ export class Puppet {
 
 const W = 420, H = 520, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); r.setPixelRatio(1); r.setSize(W, H); r.shadowMap.enabled = true; document.body.append(r.domElement);
 const scene = new THREE.Scene(), light = new Lighting(scene); const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 40), new THREE.ShadowMaterial({ opacity: 0.25 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 60); export const puppets = { new: new Puppet('new'), old: new Puppet('old') };
+const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 60); export const puppets = { new: new Puppet('new'), old: new Puppet('old'), rival: new Puppet('rival'), ...(art.geometry.clone && { clone: new Puppet('clone'), cloneRival: new Puppet('cloneRival') }) }; // rival：同角色對打時的對手配色；clone：水墨分身
 window.clips = puppets.new.clips;
 /** 骨架圖：把身體畫淡，骨骼畫成錐體疊在上面 */
 function skeletonShot(p) {
@@ -52,8 +53,8 @@ function skeletonShot(p) {
   r.render(over, cam); const lines = r.domElement.toDataURL(); return JSON.stringify({ body, lines, count });
 }
 window.info = () => ({ clips: puppets.new.clips.map((c) => [c, puppets.new.length(c)]), draws: r.info.render });
-window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0, bones = false, at = null } = {}) => {
-  const p = puppets[kind]; for (const q of Object.values(puppets)) scene.remove(q.model.group); scene.add(p.model.group); p.model.setFlash(flash); p.pose(clip, t); const a = deg * Math.PI / 180;
+window.shot = (kind, clip, t, deg = 35, { up = 0.12, dist = 6.4, y = 0.95, flash = 0, x = 0, bones = false, at = null, reveal = 1 } = {}) => {
+  const p = puppets[kind]; p.model.setReveal?.(reveal); for (const q of Object.values(puppets)) scene.remove(q.model.group); scene.add(p.model.group); p.model.setFlash(flash); p.pose(clip, t); const a = deg * Math.PI / 180;
   cam.position.set(Math.sin(a) * Math.cos(up) * dist, y + Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist); cam.lookAt(0, y, 0); cam.translateX(x); if (at) { const c = at.split(',').map((n) => puppets[kind].model.bones[n].getWorldPosition(new THREE.Vector3())).reduce((u, v, i, l) => u.addScaledVector(v, 1 / l.length), new THREE.Vector3()); cam.position.set(Math.sin(a) * Math.cos(up) * dist, Math.sin(up) * dist, Math.cos(a) * Math.cos(up) * dist).add(c); cam.lookAt(c); } light.sun.position.set(Math.sin(a + 0.6) * 9, 13, Math.cos(a + 0.6) * 9); light.sun.target.position.set(0, 0, 0); if (bones) return skeletonShot(p); r.render(scene, cam); return r.domElement.toDataURL();
 };
 window.audit = async (...a) => (await import('./audit.js')).audit(...a); window.stretchMap = async (...a) => (await import('./audit.js')).stretchMap(...a); window.stretchEdges = async (...a) => (await import('./audit.js')).stretchEdges(...a); window.counts = async (k) => (await import('./audit.js')).counts(k);

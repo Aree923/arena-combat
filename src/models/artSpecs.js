@@ -11,12 +11,14 @@ import { crystalArrow, featherArrow, flameArrow, rainDrop } from '../effects/pro
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { createNataBlades, createNataClips } from '../animation/nataClips.js';
+import { createAliceBlades, createAliceClips } from '../animation/aliceClips.js';
 import { createKyleBlades, createKyleClips } from '../animation/kyleClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
 import { ELSA_STEPS, createElsaClips } from '../animation/elsaClips.js';
 import { PHIL_STEPS, createPhilClips } from '../animation/philClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
+import { ALICE_BONES } from './designs/aliceBones.js';
 import { KYLE_BONES } from './designs/kyleBones.js';
 import { LEIA } from './designs/leia.js';
 import { PHIL } from './designs/phil.js';
@@ -52,6 +54,7 @@ import { flameLooseness } from './looseParts.js';
  * Slash：專屬的刀光特效，沒有時用共用的 BladeSlash；slashBeats：一招分成好幾記重劈時，每一記刀光的時間與顏色
  * crestLift：大招最後一擊的徽記往上移多少公尺，才不會蓋住兩個人
  * stage：大招的專屬場景（見 UltimateStage.js）。owns 列出的招式由它演出，共用的徽記、命中圖案與天氣就不再畫；phantom 為殘影的顏色（暗部、輪廓）
+ * clone：檔案裡另有水墨分身的網格（見 inkClone.js）
  * slashSlim：刀光的 [寬度, 濃度]，1 為原本；只影響畫面，外緣仍對齊判定距離
  */
 export const ALDER_ART = Object.freeze({
@@ -165,4 +168,18 @@ export const ELSA_ART = Object.freeze({
   stage: Object.freeze({ Effect: MirrorStage, owns: new Set(['elsa_u']) }),
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART, kyle: KYLE_ART });
+/** 她只有黑白銀三色，換色改成明暗對調不好認，所以對手把黑制服換成酒紅、銀髮染成暖色；中間的皮膚與臉不動 */
+const WINE = `
+        vec3 rivalColor( vec3 c ) {
+          float top = max( c.r, max( c.g, c.b ) ), low = min( c.r, min( c.g, c.b ) );
+          float grey = 1.0 - smoothstep( 0.16, 0.34, ( top - low ) / max( top, 0.004 ) ), dark = 1.0 - smoothstep( 0.05, 0.16, top );
+          return mix( c, mix( c * vec3( 1.0, 0.8, 0.72 ), vec3( top * 2.6 + 0.05, top * 0.45, top * 0.7 ), dark ), max( grey, dark * 0.9 ) );
+        }`;
+/** 軍刀綁在右手骨，和身體一起畫；及腿長髮三節，左肩後方的銀帶三節 */
+export const ALICE_ART = Object.freeze({
+  bones: ALICE_BONES, flow: [Object.freeze({ bones: ['mane1', 'mane2', 'mane3'], gain: 0.5, offset: 0.7, avoid: 'back' }), Object.freeze({ bones: ['sash1', 'sash2', 'sash3'], gain: 0.9, offset: 1.6, avoid: 'back' })], scale: 1.04, held: false, veil: false, brow: true, clone: true,
+  ink: Object.freeze({ body: 0x14161d, face: 0x7a3a30, hair: 0x6c7690 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.2, -0.05), hemPad: 0.06, rival: WINE, slashTint: null, slashSlim: [0.7, 0.9],
+  createClips: createAliceClips, createBladePath: createAliceBlades,
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART, kyle: KYLE_ART, alice: ALICE_ART });

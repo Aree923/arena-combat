@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { ART_SPECS } from '../../src/models/artSpecs.js';
 import { createArtModel, prepareArt } from '../../src/models/artModel.js';
+import { createInkClone } from '../../src/models/inkClone.js';
 import { artModelFor, setArtProvider } from '../../src/models/artRegistry.js';
 import { createCharacterModel } from '../../src/models/characterModel.js';
 import { BONE_NAMES } from '../../src/models/skeleton.js';
@@ -44,6 +45,7 @@ describe.each([
   ['戰歌・蕾雅', 'leia', { element: 'physical', weapon: 'axe', gender: 'female' }, 1300],
   ['深淵・娜塔', 'nata', { element: 'water', weapon: 'greatsword', gender: 'female' }, 1600],
   ['嵐刃・凱爾', 'kyle', { element: 'wind', weapon: 'sword', gender: 'male' }, 1200],
+  ['白銀・艾莉絲', 'alice', { element: 'physical', weapon: 'sword', gender: 'female' }, 1200],
 ])('正式角色模型：%s', (_, name, pick, weaponLimit) => {
   const spec = ART_SPECS[name];
   const { appearance } = createCharacterConfig(pick);
@@ -100,5 +102,20 @@ describe.each([
     const model = createCharacterModel(appearance, pick.weapon);
     expect(model.slashSlim).toBeUndefined(); // 只有正式模型才有
     model.dispose();
+  });
+});
+
+describe('水墨分身', () => {
+  beforeEach(() => use('alice'));
+  it('面數低、只畫兩次，和本體共用骨架與動作，而且對手的顏色不同', async () => {
+    const art = prepareArt(await read(), ART_SPECS.alice);
+    expect(tris(art.geometry.clone)).toBeLessThanOrEqual(3600);
+    const [mine, theirs] = [createInkClone(art), createInkClone(art, { rival: true })];
+    let draws = 0;
+    mine.group.traverse((o) => { if (o.isMesh) draws += 1; });
+    expect(draws).toBe(2);
+    expect(Object.keys(mine.bones)).toEqual(Object.keys(createArtModel(art).bones));
+    expect(mine.face.materials[0].color.getHex()).not.toBe(theirs.face.materials[0].color.getHex());
+    for (const m of [mine, theirs]) m.dispose();
   });
 });

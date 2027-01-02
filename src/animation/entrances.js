@@ -12,6 +12,7 @@ import { EMBRACE, UNFOLD } from './philActs.js';
 import { GUARD as PHIL_GUARD } from './philPoses.js';
 import { SHOULDERED } from './kyleActs.js';
 import { READY as KYLE_READY, arm, held } from './kylePoses.js';
+import { READY as ALICE_READY, hang } from './alicePoses.js';
 import { READY as NATA_READY, trail } from './nataPoses.js';
 import * as P from './poses.js';
 import { bakeReach, choreograph } from './reachRig.js';
@@ -152,7 +153,18 @@ const elsa = () => {
   };
 };
 
-const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata, elsa, kyle };
+// ── 白銀・艾莉絲：照著走路的步伐走進來，併攏腳跟立正，行一個舉劍禮，再把劍斜斜一甩放下 ─────────────
+const MARCH = (left) => pose(ALICE_READY, { at: [0, -0.05, 0], hips: [0, left ? -0.06 : 0.06, 0], spine: [0, 0, 0], ...hang(left ? 0.2 : -0.24, left ? 0.26 : 0.16, left ? 0.5 : 0.85), left: left ? [-0.34, 0.11, 0.06, 0.18] : [0.4, 0.11, 0.06, 0.34], ...(left ? { footL: foot(0.06, 0.27, 0, -0.12), footR: foot(-0.06, -0.3, 0, 0.75, 0.03) } : { footR: foot(-0.06, 0.27, 0, -0.12), footL: foot(0.06, -0.3, 0, 0.75, 0.03) }) });
+const ATTENTION = pose(ALICE_READY, { at: [0, -0.004, 0], hips: [0, 0, 0], spine: [-0.02, 0, 0], chest: [-0.04, 0, 0], look: [-0.02, 0], footL: foot(0.05, 0, 0.3), footR: foot(-0.05, 0, -0.3) });
+/** 護手舉到下巴前，劍身垂直 */
+const SALUTE = pose(ATTENTION, { hand: [0.12, 0.03, 0.27], blade: [-0.02, 0.99, 0.1], edge: [0, 0, -1], elbow: [-0.7, -0.9, 0.1] });
+const SWEPT = pose(ATTENTION, { hand: [-0.2, -0.28, 0.27], blade: [-0.5, -0.35, 0.8], edge: [0, 1, 0], elbow: [-0.6, -0.7, -0.5] });
+const alice = () => ({
+  bake: bakeReach, even: true, path: [[0, [0, 0, -1.5]], [0.72, GROUND]], cues: [[0.74, 0.5]],
+  keys: [[0, MARCH(true)], [0.27, MARCH(false)], [0.54, MARCH(true)], [0.76, ATTENTION], [0.84, ATTENTION], [1.08, SALUTE], [1.38, SALUTE], [1.58, SWEPT], [1.68, SWEPT], [1.95, ALICE_READY]],
+});
+
+const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata, elsa, kyle, alice };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {

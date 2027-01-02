@@ -4,6 +4,7 @@ import { BladeSlash } from '../effects/BladeSlash.js';
 import { ALDER_ART, ART_SPECS } from './artSpecs.js';
 import { setArtProvider } from './artRegistry.js';
 import { LooseSway, addLooseness, bendLoose, hairLooseness } from './looseParts.js';
+import { createInkClone } from './inkClone.js';
 import { createSkeleton } from './skeleton.js';
 import { INK, SHADE, createOutlineMaterial, createToonMaterial } from './toonMaterials.js';
 
@@ -72,7 +73,7 @@ function part(geometry, keep) {
 export function prepareArt(gltf, spec = ALDER_ART) {
   const names = checkBones(gltf, spec);
   const inkable = ['body', 'face', ...(spec.held ? ['sword'] : [])];
-  const mesh = Object.fromEntries([...inkable, 'shadow', ...(spec.veil ? ['veil'] : [])].map((name) => {
+  const mesh = Object.fromEntries([...inkable, 'shadow', ...(spec.veil ? ['veil'] : []), ...(spec.clone ? ['clone'] : [])].map((name) => {
     const o = gltf.scene.getObjectByName(name);
     if (!o?.isMesh) throw new Error(`缺少網格：${name}`);
     return [name, o];
@@ -90,6 +91,12 @@ export function prepareArt(gltf, spec = ALDER_ART) {
   const isHair = (i) => Math.abs(shade.getX(i) - SHADE.hair) < 0.1;
   const shells = Object.fromEntries(inkable.map((name) => [name, shellOf(geometry[name], name === 'face' && spec.ink.hair ? (i) => !isHair(i) : undefined)]));
   if (spec.ink.hair) shells.hair = shellOf(geometry.face, isHair);
+  if (spec.clone) { // 分身：墨色存在頂點顏色，描邊沿著自己的法線
+    geometry.clone.setAttribute('color', geometry.clone.getAttribute('_tint'));
+    shells.clone = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'skinIndex', 'skinWeight']) shells.clone.setAttribute(name, geometry.clone.getAttribute(name));
+    shells.clone.setIndex(geometry.clone.index);
+  }
   if (spec.brow) geometry.brow = part(geometry.face, (i) => Math.round(geometry.face.getAttribute('_part').getX(i)) === BROW);
   if (spec.thrown) { // 飛出去的那把：從身體網格取出武器，改以握柄處為原點
     const bone = names.indexOf(spec.thrown);
@@ -150,6 +157,9 @@ export async function enableArt({ base = 'models/', wait = WAIT } = {}) {
     await Promise.race([Promise.allSettled(ART_DESIGNS.map((name) => loadArt(name, base))).then((all) => { const bad = all.find((r) => r.status === 'rejected'); if (bad) throw bad.reason; }), late]);
   } finally { clearTimeout(timer); }
 }
+
+/** 某名角色的水墨分身；還沒下載好或沒有分身時回傳 null。@param {{rival?:boolean}} [options] */
+export const createCloneModel = (name, options) => (ready.get(name)?.geometry.clone ? createInkClone(ready.get(name), options) : null);
 
 /** 眉毛淡淡地透出瀏海：往鏡頭方向提前幾公分畫，因此從背後看不會穿過頭 */
 function throughHair(material) {
