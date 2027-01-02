@@ -52,7 +52,7 @@ export const PHYSICAL_SKILLS = Object.freeze([
     E('銀流步', '滑向對手並在原地留下分身；沒打中時身旁再畫一個', 'dash', { multiplier: 0.8, windup: 0.14, active: 0.34, recovery: 0.22, dash: 6, arc: 3.6, reaction: 'light', knockback: 0.4, poise: 17, cooldown: 8, ai: [1, 6], multiHit: { count: 2, interval: 0.2 }, draw: { trace: true, onMiss: true } }),
     U('萬筆歸一', '必中的一刺定住對手，每點餘墨從不同方向追加一刺，最後引爆所有筆跡', 'rain', { pose: 'dash', multiplier: 0.2, windup: 0.6, active: 0.5, recovery: 0.35, reaction: 'flinch', knockback: 0.1, poise: 6, height: 2.4, encore: { status: 'alice_ink', interval: 0.2, worth: 6, finale: { skill: 'alice_bloom', after: 0.37, perWave: 0.08 } }, rush: { reach: 1.3, hold: 0.11, scatter: [2.3, 3.3], bind: 0.5 }, certain: true, strike: { place: 'target', delay: 0.08, radius: 1.5 } }),
     hit('bloom', '筆跡引爆', 'U', { delay: 0.45, radius: 2.8, multiplier: 0.8, reaction: 'knockback', knockback: 9, poise: 42, height: 2.4, unbinds: true }),
-    hit('burst', '墨爆', 'Q', { delay: 0.5, radius: 2.3, multiplier: 0.5, reaction: 'light', knockback: 1.2, poise: 9 }),
+    hit('burst', '墨爆', 'Q', { delay: 0.5, radius: 2.3, multiplier: 0.45, reaction: 'light', knockback: 1.2, poise: 9 }),
   ]),
   /** 68 薇妮：專打你出招的那一瞬間 */
   kit('winnie', 'physical', 'bow', ({ Q, E, U, hit }) => [
