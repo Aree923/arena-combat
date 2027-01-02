@@ -1,4 +1,4 @@
-import { COUNTER, ENERGY, PURSUIT } from '../config/balanceConfig.js';
+import { CLONE, COUNTER, ENERGY, PURSUIT } from '../config/balanceConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
 import { clampToArena, separateCharacters } from '../physics/CollisionManager.js';
@@ -6,7 +6,7 @@ import { COMBAT_STATE } from './CombatState.js';
 import { computeDamage } from './DamageSystem.js';
 import { HazardSystem, circleHits, projectileHits } from './HazardSystem.js';
 import { meleeArcHits } from './HitDetection.js';
-import { atan2, hypot } from '../core/exactMath.js';
+import { atan2, cos, hypot, sin } from '../core/exactMath.js';
 
 /** 預判落點：依目標目前的移動方向往前推；以跑速為上限，不會被閃避的瞬間高速騙走 */
 function leadPoint(target, { lead = 0, delay }) {
@@ -22,6 +22,9 @@ function leadPoint(target, { lead = 0, delay }) {
  * 近戰、範圍、投射物共用同一條結算流程；玩家與 AI 規則相同。
  */
 export class CombatSystem {
+  #clock = 0;
+  #rolls = 0;
+
   constructor(events) {
     this.events = events;
     this.hazards = new HazardSystem();
@@ -30,6 +33,7 @@ export class CombatSystem {
   update(dt, characters) {
     // 先收集再結算，讓同一步互砍時雙方都有效，不受陣列順序影響
     const hits = [];
+    this.#clock += 1;
     for (const attacker of characters) {
       const { attack } = attacker;
       if (!attack) continue;
@@ -44,7 +48,9 @@ export class CombatSystem {
           hits.push({ attacker, target, def: attack.currentHit, record: attack, origin: attacker.position });
         }
       }
+      this.#cut(attacker, attack, hits, { def: attack.currentHit, origin: attacker.position }, (clone) => this.#reaches(attacker, clone));
     }
+    this.#updateClones(dt, characters, hits);
     this.#updateHazards(dt, characters, hits);
     // 立即登記，讓投射物在本步就被移除
     for (const hit of hits) this.#resolve(hit);
@@ -63,6 +69,7 @@ export class CombatSystem {
             hits.push({ attacker: p.owner, target, def: p.def, record: p, origin: null, direction: p.direction });
           }
         }
+        this.#cut(p.owner, p, hits, { def: p.def, origin: null, direction: p.direction }, (clone) => projectileHits(p, step, clone.position, clone.body));
       },
       (zone, ticked) => this.#updateZone(zone, ticked, characters),
       (strike) => {
@@ -74,8 +81,57 @@ export class CombatSystem {
             hits.push({ attacker: strike.owner, target, def: strike.def, record: strike, origin: strike.position });
           }
         }
+        this.#cut(strike.owner, strike, hits, { def: strike.def, origin: strike.position }, (clone) => circleHits(strike.position, strike.radius, strike.def.height, clone.position, clone.body));
       },
     );
+  }
+
+  /** 攻擊掃過對手的分身。分身不擋投射物，也不算「打中對手」：不給能量、資源，也不觸發被動 */
+  #cut(attacker, record, hits, hit, reaches) {
+    for (const clone of this.hazards.clones) {
+      if (clone.owner === attacker || !clone.isAlive || record.cloneIds?.has(clone.id) || !reaches(clone)) continue;
+      (record.cloneIds ??= new Set()).add(clone.id);
+      hits.push({ attacker, target: clone, ...hit });
+    }
+  }
+
+  /** 分身出手：判定和本體的普攻相同，打得到對手，也打得到對手的分身 */
+  #updateClones(dt, characters, hits) {
+    for (const clone of this.hazards.clones) {
+      const { attack, owner } = clone;
+      if (!attack) continue;
+      const foe = characters.find((c) => c !== owner);
+      this.#pursue(clone, attack, [foe], dt);
+      if (!attack.isHitting) continue;
+      attack.advanceRound();
+      const def = attack.currentHit;
+      if (foe.isAlive && !foe.isProtected && !foe.isInvulnerable && !attack.hitIds.has(foe.id) && this.#reaches(clone, foe)) {
+        attack.hitIds.add(foe.id);
+        hits.push({ attacker: owner, clone, target: foe, def, origin: clone.position });
+      }
+      this.#cut(owner, attack, hits, { def: { ...def, multiplier: def.multiplier * CLONE.damage }, origin: clone.position }, (other) => this.#reaches(clone, other));
+    }
+  }
+
+  #hurtClone({ attacker, target: clone, def, origin, direction: fallback }) {
+    if (!clone.isAlive) return;
+    const direction = this.#direction(attacker, clone, origin, fallback);
+    const damage = Math.min(clone.hp, CLONE.hitCap, computeDamage({ attack: attacker.stats.attack, multiplier: def.multiplier * attacker.bonus.damage * this.#modified(attacker, clone.owner, def) }));
+    clone.receiveHit({ damage, direction, knockback: def.knockback, reaction: def.reaction });
+    this.events.emit('cloneHurt', { attacker, clone, damage, direction, attack: def });
+  }
+
+  /** 分身打中對手：只有傷害與少量削韌，不打斷動作，對手才不會被一群分身定在原地 */
+  #cloneHit({ attacker, clone, target, def, origin }) {
+    if (!target.isAlive) return;
+    const direction = this.#direction(clone, target, origin);
+    const damage = Math.min(target.hp, computeDamage({ attack: clone.stats.attack, multiplier: def.multiplier * CLONE.damage * attacker.bonus.damage * this.#modified(attacker, target, def) }));
+    const staggered = target.receiveHit({ damage, direction, knockback: 0, reaction: 'graze', poise: CLONE.poise });
+    attacker.skills.gainEnergy(CLONE.energy);
+    this.events.emit('cloneHit', { attacker, clone, target, damage, direction, attack: def });
+    if (staggered) this.events.emit('staggered', { attacker, target });
+    this.#afterDamage(attacker, target);
+    this.#checkDefeated(target, attacker);
   }
 
   /**
@@ -102,6 +158,7 @@ export class CombatSystem {
   /** 前搖結束時生效；多波技能依間隔繼續放出 */
   #release(attacker, action, characters) {
     const { def } = action;
+    if (def.rush) this.#scatter(attacker, action, characters);
     const { count, interval } = def.waves ?? { count: 1, interval: 0 };
     if (action.releases >= count || action.elapsed < def.windup + action.releases * interval - 1e-9) return;
     const index = action.releases;
@@ -110,6 +167,11 @@ export class CombatSystem {
     const hit = action.empower(isEarly ? { ...def, ...def.early } : def);
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
     const from = { ...attacker.position };
+    if (def.encore && index > 0) attacker.status.consume(def.encore.status);
+    if (def.rush) {
+      this.#teleport(attacker, target, this.#beside(target, from, def.rush.reach));
+      this.events.emit('rushed', { character: attacker, from, to: { ...attacker.position }, stab: true });
+    }
     if (def.blink && index === 0) this.#blink(attacker, target, def.blink);
     if (def.projectile) this.hazards.spawnProjectile(attacker, hit, def.projectile.spread?.[index]);
     if (def.strike) {
@@ -125,6 +187,46 @@ export class CombatSystem {
     for (const id of def.buffs ?? []) attacker.status.apply(id, attacker, extra);
     if (def.refreshDodge) attacker.cooldowns.start('dodge', 0);
     if (def.slot || def.kind === HIT_KIND.AREA) this.events.emit('skillReleased', { character: attacker, skill: def });
+  }
+
+  /** 連刺大招：每一刺之後，瞬身到離對手一小段距離的隨機位置，下一刺從那裡出發 */
+  #scatter(attacker, action, characters) {
+    const { rush, windup, waves } = action.def;
+    if (action.scatters >= action.releases || action.elapsed < windup + action.scatters * waves.interval + rush.hold) return;
+    action.scatters += 1;
+    const target = characters.find((c) => c !== attacker && c.isAlive);
+    if (!target) return;
+    const angle = this.#roll() * Math.PI * 2;
+    const [near, far] = rush.scatter;
+    const distance = near + (far - near) * this.#roll();
+    const from = { ...attacker.position };
+    this.#teleport(attacker, target, { x: target.position.x + sin(angle) * distance, z: target.position.z + cos(angle) * distance });
+    this.events.emit('rushed', { character: attacker, from, to: { ...attacker.position }, stab: false });
+  }
+
+  /** 0..1 的亂數。由走過的步數推算，伺服器與雙方畫面會得到同樣的結果 */
+  #roll() {
+    let t = (Math.imul(this.#clock, 0x9e3779b1) + Math.imul((this.#rolls += 1), 0x6d2b79f5)) | 0;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /** 從 from 看過去，離目標 distance 公尺的位置；已經更近就留在原地 */
+  #beside(target, from, distance) {
+    const gap = horizontalDistance(from, target.position);
+    if (gap <= distance || gap < 1e-4) return { x: from.x, z: from.z };
+    return { x: target.position.x + ((from.x - target.position.x) / gap) * distance, z: target.position.z + ((from.z - target.position.z) / gap) * distance };
+  }
+
+  #teleport(attacker, target, { x, z }) {
+    const { position } = attacker;
+    Object.assign(position, { x, z });
+    clampToArena(position);
+    separateCharacters(attacker, target);
+    Object.assign(attacker.previousPosition, position);
+    attacker.yaw = attacker.previousYaw = atan2(target.position.x - position.x, target.position.z - position.z);
+    this.onTeleport?.(attacker);
   }
 
   /** 瞬移到目標身後；超過距離時只往目標方向移動 */
@@ -183,7 +285,13 @@ export class CombatSystem {
     return { x: (target.position.x - origin.x) / distance, z: (target.position.z - origin.z) / distance };
   }
 
-  #resolve({ attacker, target, def, record, origin, direction: fallback }) {
+  #resolve(hit) {
+    if (hit.clone) return this.#cloneHit(hit);
+    if (hit.target.owner) return this.#hurtClone(hit);
+    return this.#resolveMain(hit);
+  }
+
+  #resolveMain({ attacker, target, def, record, origin, direction: fallback }) {
     record.hitIds.add(target.id);
     if (!target.isAlive) return;
     const direction = this.#direction(attacker, target, origin, fallback);
@@ -261,6 +369,13 @@ export class CombatSystem {
       if (!ticked) continue;
       if (zone.def.zone.status) target.status.apply(zone.def.zone.status, zone.owner);
       if (damage) this.#damageOverTime(target, damage, zone.owner, 'zone', zone.def);
+    }
+    for (const clone of this.hazards.clones) {
+      if (clone.owner === zone.owner || !clone.isAlive || !circleHits(zone.position, zone.radius, height, clone.position, clone.body)) continue;
+      if (pull) this.#pull(clone, zone.position, pull);
+      if (!ticked || !damage) continue;
+      clone.receiveTick(damage);
+      this.events.emit('cloneHurt', { attacker: zone.owner, clone, damage, direction: { x: 0, z: 0 }, attack: zone.def });
     }
   }
 

@@ -374,6 +374,23 @@ describe('畫面端重現', () => {
     }
   }, 120000);
 
+  it('兩名艾莉絲對打：分身的數量、位置、血量與大招的隨機落點，雙方都和伺服器相同', () => {
+    const picks = ['physical_sword_female', 'physical_sword_female'];
+    const shape = (sim) => sim.clones.list.map(({ id, hp, position, age }) => ({ id, hp, age, ...position }));
+    let most = 0;
+    for (const seed of [3, 4, 5]) {
+      const match = record(picks, 40, seed);
+      const view = replay(picks, match, (v) => (most = Math.max(most, v.simulation.clones.list.length)));
+      const again = replay(picks, match);
+      expect(view.corrections).toBe(0);
+      expect(shape(view.simulation)).toEqual(shape(again.simulation));
+      if (!match.end) expect(view.simulation.characters.map(captureState)).toEqual(match.final);
+      view.simulation.dispose();
+      again.simulation.dispose();
+    }
+    expect(most).toBeGreaterThan(4);
+  }, 60000);
+
   it('就算畫面端算出不同的數值（模擬不同瀏覽器的誤差），HP 與位置每 0.1 秒會被拉回伺服器的結果，且不會自行判定死亡', () => {
     const picks = ['earth_greatsword_male', 'thunder_daggers_female'];
     const match = record(picks, 60, 9);

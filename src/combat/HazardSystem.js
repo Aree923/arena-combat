@@ -24,6 +24,8 @@ export class HazardSystem {
     this.projectiles = [];
     this.zones = [];
     this.strikes = [];
+    /** 場上的分身，由 CloneSystem 管理；沒有人會畫分身時一直是空的 */
+    this.clones = [];
   }
 
   /** @param {number} [angle] 相對面向的偏角，用於扇形射擊 */
@@ -92,6 +94,7 @@ export class HazardSystem {
       p.returning = true;
       p.travelled = 0;
       p.hitIds.clear();
+      p.cloneIds = null;
       p.evadedIds.clear();
     }
     if (!p.returning) return;

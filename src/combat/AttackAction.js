@@ -16,6 +16,10 @@ export class AttackAction {
     this.elapsed = 0;
     this.hitIds = new Set();
     this.evadedIds = new Set();
+    /** 已打中的分身；和 hitIds 分開，「有沒有打中對手」才不會算到分身 */
+    this.cloneIds = null;
+    /** 連刺大招：已經瞬身離開幾次 */
+    this.scatters = 0;
     /** 已放出的波數（投射物、打擊） */
     this.releases = 0;
     /** 多段命中目前的段次 */
@@ -57,6 +61,7 @@ export class AttackAction {
     if (round <= this.round) return false;
     this.round = round;
     this.hitIds.clear();
+    this.cloneIds = null;
     this.evadedIds.clear();
     return true;
   }

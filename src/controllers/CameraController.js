@@ -46,11 +46,15 @@ export class CameraController {
     this.#shake = Math.max(this.#shake, amount);
   }
 
-  /** @param {{x:number,y:number}} look 本幀滑鼠位移（像素 × 靈敏度倍率） */
-  update(dt, { player, target, look }) {
+  /**
+   * @param {{x:number,y:number}} look 本幀滑鼠位移（像素 × 靈敏度倍率）
+   * @param {boolean} [steady] 有人正在連續瞬身：鏡頭不跟著轉，否則畫面會一直甩
+   */
+  update(dt, { player, target, look, steady = false }) {
     const dx = -look.x * CAMERA.sensitivity;
     this.pitch = clamp(this.pitch + look.y * CAMERA.sensitivity, CAMERA.minPitch, CAMERA.maxPitch);
-    if (target) this.#followTarget(dt, player, target, dx);
+    if (steady) this.yaw = wrapAngle(this.yaw + dx);
+    else if (target) this.#followTarget(dt, player, target, dx);
     else {
       this.yaw = wrapAngle(this.yaw + dx);
       this.#lockOffset = 0;

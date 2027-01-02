@@ -551,8 +551,11 @@ export class Game {
       return;
     }
     const target = this.session.lockOn.target;
+    const rushing = ({ attack }) => !!attack?.def.rush && attack.releases > 0;
+    const { local, foe } = this.session;
     this.camera.update(dt, {
-      player: player.position,
+      player: rushing(local) ? this.session.viewOf(foe).position : player.position, // 自己繞著對手連續瞬身時，鏡頭停在對手身上
+      steady: rushing(local) || rushing(foe),
       target: this.session.viewOf(target)?.position,
       look: this.state.is(G.BATTLE) ? this.input.takeLook() : NO_LOOK,
     });

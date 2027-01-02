@@ -95,6 +95,8 @@ export class HUD {
       if (counter && enemies.has(target)) this.announce('反擊！');
     });
     events.on('tick', ({ target, damage }) => this.numbers.show(target, damage, { taken: target === player, small: true }));
+    events.on('cloneHit', ({ target, damage }) => this.numbers.show(target, damage, { taken: target === player, small: true }));
+    events.on('cloneHurt', ({ clone, damage }) => this.numbers.show(clone, damage, { small: true }));
     events.on('burst', ({ character, burst }) => character === player && this.announce(burst.name));
     events.on('escaped', ({ character }) => this.#announceStatus(character === player ? '脫身' : '對手脫身'));
     events.on('staggered', ({ target }) => this.#announceStatus(target === player ? '失去平衡' : '對手失衡'));

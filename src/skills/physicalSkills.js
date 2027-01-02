@@ -46,14 +46,11 @@ export const PHYSICAL_SKILLS = Object.freeze([
     hit('step', '逼近', 'U', { delay: 0.38, radius: 2.1, lead: 0.88, multiplier: 0.4, reaction: 'light', knockback: 0.2, poise: 14 }),
     hit('end', '定生死', 'U', { fx: { falling: true }, delay: 0.55, radius: 3.8, lead: 0.7, multiplier: 1.2, reaction: 'knockback', knockback: 14, poise: 64 }),
   ]),
-  /** 67 艾莉絲：把劍術當成書法 */
-  kit('alice', 'physical', 'sword', ({ Q, E, U, hit }) => [
-    Q('三筆', '三道快速劍氣，如同落筆', 'wave', { multiplier: 0.5, windup: 0.18, active: 0.36, reaction: 'light', knockback: 0.8, poise: 13, steerActive: true, cooldown: 7.5, waves: { count: 3, interval: 0.13 }, projectile: { style: 'blade', speed: 25, halfWidth: 0.7, range: 11, spread: [-0.05, 0.05, 0] } }),
-    E('銀流步', '滑過對手身側，回身補上一劍', 'dash', { multiplier: 0.8, windup: 0.14, active: 0.34, recovery: 0.22, dash: 6, arc: 3.6, reaction: 'light', knockback: 0.4, poise: 17, cooldown: 8, ai: [1, 6], multiHit: { count: 2, interval: 0.2 } }),
-    U('銀色領域', '領域之內處處是劍痕，收筆時同時綻開', 'domain', { zone: { place: 'target', follow: 4, radius: 5.2, duration: 3.6, interval: 0.3, height: 2, eruption: 'line', finale: 'end' } }),
-    hit('line', '銀痕', 'U', { delay: 0.34, radius: 1.6, lead: 0.85, phantom: true, multiplier: 0.25, reaction: 'flinch', knockback: 0.2, poise: 5 }),
-    hit('end', '收筆', 'U', { delay: 0.5, radius: 3, lead: 0.7, multiplier: 1.3, reaction: 'knockback', knockback: 9, poise: 42 }),
-    hit('stroke', '餘筆', 'Q', { delay: 0.16, radius: 1.5, multiplier: 0.36, poise: 13 }),
+  /** 67 艾莉絲：把劍術當成書法。分身與餘墨見 CloneSystem */
+  kit('alice', 'physical', 'sword', ({ Q, E, U }) => [
+    Q('群墨', '一口氣畫出三個分身，場上所有分身一起出現在對手面前', 'self', { pose: 'cast', windup: 0.3, active: 0.1, recovery: 0.28, cooldown: 11, ai: [0, 16], draw: { count: 3, rally: true } }),
+    E('銀流步', '滑向對手並在原地留下分身；沒打中時身旁再畫一個', 'dash', { multiplier: 0.8, windup: 0.14, active: 0.34, recovery: 0.22, dash: 6, arc: 3.6, reaction: 'light', knockback: 0.4, poise: 17, cooldown: 8, ai: [1, 6], multiHit: { count: 2, interval: 0.2 }, draw: { trace: true, onMiss: true } }),
+    U('萬筆歸一', '瞬間刺穿對手再隱入墨中；每一點餘墨追加一刺', 'rain', { pose: 'dash', multiplier: 1.7, windup: 0.6, active: 0.22, recovery: 0.4, knockback: 9, poise: 42, height: 2.4, encore: { status: 'alice_ink', interval: 0.22, worth: 6 }, rush: { reach: 1.3, hold: 0.13, scatter: [2.3, 3.3] }, early: { multiplier: 0.3, reaction: 'flinch', knockback: 0.1, poise: 6 }, strike: { place: 'target', delay: 0.08, radius: 1.5 } }),
   ]),
   /** 68 薇妮：專打你出招的那一瞬間 */
   kit('winnie', 'physical', 'bow', ({ Q, E, U, hit }) => [

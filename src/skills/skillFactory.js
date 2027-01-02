@@ -24,6 +24,9 @@ export const HIT_KIND = Object.freeze({
  *   blast        命中時在目標身上再引爆的衍生技能
  *   trail        投射物沿路留下的區域：skill 與每隔幾公尺一處（寫在 projectile）
  *   attach       區域跟著施放者移動（寫在 zone）；place: 'trace' 為瞬移前的位置（寫在 strike）
+ *   draw         畫出分身（見 CloneSystem）：count 幾個、rally 全體出現在對手面前、trace 起步處留一個、onMiss 沒打中時身旁再畫一個
+ *   encore       大招追加：status 每有一層就多一波，每放出一波扣一層；interval 間隔；worth 為 AI 想等到的層數
+ *   rush         每一波先瞬身到目標面前 reach 公尺，hold 秒後再瞬身到 scatter 範圍內的隨機位置
  *   blink        生效瞬間移動到目標身後；behind 為落點與目標的距離
  *   wants        AI 會等目標身上的狀態疊到指定層數再使用
  *   buffs        施放時給自己的狀態

@@ -242,13 +242,21 @@ export class Character {
   #startSkill(slot) {
     if (!this.state.change(C.CASTING)) return;
     this.#resetCombo();
-    this.attack = new AttackAction(this.skills.spend(slot));
+    this.attack = new AttackAction(this.#encored(this.skills.spend(slot)));
     const { spend } = this.attack.def;
     if (spend) {
       this.attack.spentRatio = this.resource.drain(spend.max) / spend.max;
       this.attack.power = 1 + (spend.damage ?? 0) * this.attack.spentRatio;
     }
     this.events.emit('skillStarted', { character: this, skill: this.attack.def });
+  }
+
+  /** 依身上的層數追加波數：每一層多一波，實際扣層在每一波放出時（CombatSystem） */
+  #encored(def) {
+    if (!def.encore) return def;
+    const { status, interval } = def.encore;
+    const extra = this.status.stacks(status);
+    return { ...def, waves: { count: 1 + extra, interval }, active: def.active + extra * interval };
   }
 
   #startDodge() {
@@ -391,6 +399,14 @@ export class Character {
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0, reelTo = null }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(this.hpFloor, this.hp - damage);
+    if (reaction === 'graze' && this.hp > 0) { // 分身的普攻：不打斷動作，韌性扣光才會失衡
+      this.poiseDelay = this.poiseRule.regenDelay;
+      const steady = this.poise > poise || this.attack?.hasArmor || this.status.has('resolve') || this.state.is(C.STUNNED);
+      if (steady) {
+        this.poise = Math.max(1, this.poise - poise);
+        return false;
+      }
+    }
     if (this.hp > 0 && (this.attack?.hasArmor || this.status.has('resolve'))) return false; // 霸體與不屈：只受傷，不中斷
     // 快速連打會一直重設受擊，永遠等不到它結束，所以在挨打的當下也要檢查
     if (this.hp > 0 && this.state.is(C.HIT) && this.controlTime >= RESOLVE.limit) {
@@ -408,7 +424,7 @@ export class Character {
     if (this.hp > 0 && this.state.is(C.HIT) && this.reaction === 'knockback') return false;
     this.attack = null;
     this.#resetCombo();
-    this.reaction = reaction;
+    this.reaction = reaction === 'graze' ? 'light' : reaction;
     this.reelTo = reelTo;
     this.velocity.x = direction.x * knockback;
     this.velocity.z = direction.z * knockback;

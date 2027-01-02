@@ -6,6 +6,7 @@ import { getLook } from '../effects/skillLooks.js';
 import { CLIP_SPEED, createClips } from './animationClips.js';
 import { ClothFlow, applyFlow } from './ClothFlow.js';
 import { createEntrance } from './entrances.js';
+import { SWING } from '../weapons/weaponDefinitions.js';
 import { Footwork } from './Footwork.js';
 import { Settle } from './Settle.js';
 
@@ -98,6 +99,7 @@ export class AnimationController {
     switch (state.current) {
       case C.ATTACKING:
       case C.CASTING:
+        if (attack.def.rush && attack.releases > 0) return this.#stab(attack);
         return { name: attack.def.id, time: attack.elapsed, fade: 30 };
       case C.DODGING:
         return { name: this.#dodgeClip(state.time), time: state.time, fade: 35 };
@@ -110,6 +112,22 @@ export class AnimationController {
       default:
         return this.#selectGrounded(Math.hypot(velocity.x, velocity.z));
     }
+  }
+
+  /** 連刺大招：每一刺都播一次刺擊，瞬身離開後立刻收劍蓄勢，下一刺剛好刺到底 */
+  #stab({ def, elapsed }) {
+    const clip = this.character.weapon.attacks.find((a) => a.swing === SWING.THRUST) ?? this.character.weapon.attacks[0];
+    const { interval, count } = def.waves;
+    const wave = Math.min(count - 1, Math.floor((elapsed - def.windup) / interval + 1e-6));
+    const since = elapsed - def.windup - wave * interval;
+    const last = wave === count - 1;
+    const own = last ? `${def.id}_end` : def.id.replace(/_u$/, '_stab'); // 專屬動作：每一刺一段，最後一刺接收尾
+    if (this.actions[own]) return { name: own, time: since, fade: 60 };
+    const reach = clip.windup + clip.active * 0.6;
+    const land = def.strike.delay; // 現身後多久刺到
+    if (since < land) return { name: clip.id, time: clip.windup * 0.6 + (reach - clip.windup * 0.6) * (since / land), fade: 60 };
+    if (since < def.rush.hold || last) return { name: clip.id, time: reach + (since - land) * (last ? 1 : 0.3), fade: 60 };
+    return { name: clip.id, time: clip.windup * (0.35 + 0.65 * ((since - def.rush.hold) / (interval - def.rush.hold))), fade: 60 };
   }
 
   /** 閃避開始時決定往哪個方向，整段不再改變。沒有分方向動作的角色一律用原本的片段 */
