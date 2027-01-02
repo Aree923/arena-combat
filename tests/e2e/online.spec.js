@@ -313,6 +313,54 @@ test('加入 80±30 毫秒單向延遲（來回約 160 毫秒）仍同步，不�
 });
 
 /** Firefox 在無畫面模式下常沒有 WebGL，有虛擬螢幕（DISPLAY）時改用一般視窗 */
+/** 每 10 步記下雙方本體與所有分身，以及是否放過大招 */
+const recordClones = (page) => page.evaluate(() => {
+  const { online, session } = window.__arena;
+  const sim = session.simulation;
+  const log = (window.__clones = { steps: {}, most: 0, ultimate: false });
+  const step = sim.step.bind(sim);
+  sim.step = (dt) => {
+    step(dt);
+    if (!online.playback || online.playback.isOver) return;
+    const { tick } = online.playback;
+    log.most = Math.max(log.most, sim.clones.list.length);
+    log.ultimate ||= sim.characters.some((c) => c.attack?.def.id === 'alice_u');
+    if (tick % 10 === 0) log.steps[tick] = [sim.characters.map((c) => [c.position.x, c.position.z, c.hp]), sim.clones.list.map((c) => [c.id, c.position.x, c.position.z, c.hp, c.age])];
+  };
+});
+/** 雙方都用艾莉絲互打，直到分身成群、也放過大招；兩邊畫面上的每個分身都必須相同 */
+async function cloneBattle(a, b) {
+  await privateRoom(a, b);
+  await fight(a, b, ['physical_sword_female', 'physical_sword_female']);
+  await Promise.all([recordClones(a), recordClones(b)]);
+  const until = Date.now() + FIGHT;
+  const seen = (page) => page.evaluate(() => window.__clones.most >= 4 && window.__clones.ultimate);
+  const play = async (page) => {
+    await page.keyboard.down('KeyW');
+    while (Date.now() < until && (await view(page)).flow === 'BATTLE' && !(await Promise.all([a, b].map(seen))).every(Boolean)) {
+      await Promise.all([page.mouse.down(), page.mouse.up()]);
+      await page.keyboard.press('KeyQ');
+      await page.keyboard.press('KeyE');
+      await Promise.all([page.mouse.down({ button: 'right' }), page.mouse.up({ button: 'right' })]);
+      await page.waitForTimeout(120);
+    }
+    await page.keyboard.up('KeyW');
+  };
+  await Promise.all([play(a), play(b)]);
+  const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => window.__clones)));
+  expect([x.most >= 4, x.ultimate, y.most >= 4, y.ultimate]).toEqual([true, true, true, true]);
+  const shared = Object.keys(x.steps).filter((t) => y.steps[t]);
+  const crowded = shared.filter((t) => x.steps[t][1].length > 0);
+  expect(crowded.length).toBeGreaterThan(10);
+  for (const t of shared) expect(y.steps[t], `第 ${t} 步`).toEqual(x.steps[t]);
+  expect([(await view(a)).corrections, (await view(b)).corrections]).toEqual([0, 0]);
+  console.log(`比對 ${shared.length} 個時刻，其中 ${crowded.length} 個有分身，最多同時 ${x.most} 個，全部相同`);
+}
+
+test('兩名艾莉絲對打：雙方畫面上的分身與大招完全一致', async ({ browser }) => {
+  await cloneBattle(await open(browser, PC, '小甲'), await open(browser, PC, '小乙'));
+});
+
 for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）', webkit]]) {
   test(`不同瀏覽器：Chrome 對 ${label}`, async ({ browser }) => {
     test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
@@ -336,6 +384,16 @@ for (const [label, engine] of [['Firefox', firefox], ['Safari 核心（WebKit）
       expect(corrections).toBe(0);
       const [ea, eb] = [await view(a), await view(b)];
       expect([eb.left.hp, eb.right.hp]).toEqual([ea.left.hp, ea.right.hp]);
+    } finally {
+      await other.close();
+    }
+  });
+
+  test(`不同瀏覽器：艾莉絲的分身，Chrome 對 ${label}`, async ({ browser }) => {
+    test.skip(!process.env.E2E_ENGINES, '需要安裝 Firefox 與 WebKit，由 CI 執行');
+    const other = await engine.launch({ args: [], executablePath: undefined, ...(engine === firefox && { headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true } }) });
+    try {
+      await cloneBattle(await open(browser, PC, 'Chrome'), await open(other, PC, '另一種'));
     } finally {
       await other.close();
     }

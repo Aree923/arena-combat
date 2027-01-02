@@ -1,6 +1,6 @@
 {
   "name": "arena-combat",
-  "version": "0.35.2",
+  "version": "0.36.0",
   "private": true,
   "type": "module",
   "description": "3D anime-inspired real-time arena combat game",
