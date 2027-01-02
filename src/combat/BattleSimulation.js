@@ -5,6 +5,7 @@ import { Character } from '../entities/Character.js';
 import { separateCharacters } from '../physics/CollisionManager.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
 import { PassiveSystem } from '../characters/passives.js';
+import { CloneSystem } from './CloneSystem.js';
 import { CombatSystem } from './CombatSystem.js';
 
 export const OUTCOME = Object.freeze({ VICTORY: 'victory', DEFEAT: 'defeat' });
@@ -39,6 +40,7 @@ export class BattleSimulation {
     this.report = { damageDealt: 0, damageTaken: 0, hits: 0, evades: 0 };
     this.#listen();
     this.passives = new PassiveSystem(this.events, this.characters, this.combat.hazards);
+    this.clones = new CloneSystem({ events: this.events, characters: this.characters, hazards: this.combat.hazards });
   }
 
   #listen() {
@@ -48,6 +50,9 @@ export class BattleSimulation {
         this.report.damageDealt += damage;
         this.report.hits += 1;
       } else this.report.damageTaken += damage;
+    });
+    this.events.on('cloneHit', ({ attacker, damage }) => {
+      this.report[attacker === this.viewer ? 'damageDealt' : 'damageTaken'] += damage;
     });
     this.events.on('tick', ({ attacker, damage }) => {
       if (attacker === this.viewer) this.report.damageDealt += damage;
@@ -67,6 +72,7 @@ export class BattleSimulation {
         Object.assign(c.previousPosition, c.position);
         c.previousYaw = c.yaw;
       }
+      this.clones.freeze();
       return;
     }
     if (!this.outcome) this.elapsed += dt;
@@ -80,11 +86,13 @@ export class BattleSimulation {
       c.applyGrounding(this.physics.moveCharacter(c.id, c.position, { x: x * dt, y: y * dt, z: z * dt }));
     }
     separateCharacters(this.player, this.enemy);
+    this.clones.update(dt);
     for (const c of this.characters) this.physics.syncCharacter(c.id, c.position);
     this.physics.step();
     if (!this.outcome) {
       this.combat.update(dt, this.characters);
       this.passives.update(dt);
+      this.clones.settle();
     }
     this.#checkOutcome();
   }

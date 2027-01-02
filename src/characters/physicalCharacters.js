@@ -57,12 +57,12 @@ export const PHYSICAL_CHARACTERS = {
     look: look('glen', '#c85a4a', '4c4a4d 2b2a2d 3a2626 b23a30 1b1517 3a3032 2a2224 9a9497 7a2a28', { skin: 0xd3a07e, glow: 0xffb8a4, face: { jawWidth: 1.2, chinLength: 0.149, browThickness: 0.0084, browHeight: 0.036, eyeOpen: 0.036, browTilt: 0.18, mouthCurve: 0 } }),
   }),
   physical_sword_female: entry('physical_sword_female', 'alice', 67, '白銀・艾莉絲', {
-    personality: '安靜的書法家，字和劍都一筆到底。', description: '銀白長髮、白黑制服、銀色飾帶。', role: '連段補筆', difficulty: '中等',
-    playstyle: '連段收尾後接技能，命中會再補三筆；三筆能在中距離起手，銀流步負責貼近。',
+    personality: '安靜的書法家，字和劍都一筆到底。', description: '銀白長髮、白黑制服、銀色飾帶。', role: '分身圍攻', difficulty: '中等',
+    playstyle: '把連段打完、用重攻擊與銀流步不斷畫出分身，群墨讓它們一起圍住對手；餘墨越多，大招追加的刺擊越多。',
     stats: { maxHp: 4640, attack: 77.9 },
     combo: melee('alice', 'sword', [['attack2', 0.56, 0.14, 0.1, 0.25, 2.35, 130], ['attack1', 0.58, 0.13, 0.1, 0.25, 2.35, 130], ['lunge', 0.62, 0.14, 0.09, 0.26, 2.7, 56], ['attack2', 0.34, 0.15, 0.22, 0.28, 2.4, 240, { multiHit: { count: 2, interval: 0.11 }, energyGain: 3, poise: 9 }], ['attack1', 1.15, 0.27, 0.12, 0.46, 2.6, 200, { reaction: 'heavy', knockback: 5 }]]),
     dodge: { name: '留白', distance: 4.3, duration: 0.41, invulnerableTo: 0.31, cooldown: 0.86 },
-    passive: { id: 'alice_ink', name: '餘墨', description: '打完整套連段後，下一個命中的技能會在對手身上補上三筆。' },
+    passive: { id: 'alice_ink', name: '餘墨', description: '連段最後一擊或重攻擊命中會畫出分身（最多五個）。每畫出一個累積一點餘墨，最多十點，大招每點追加一刺。' },
     look: look('alice', '#9aa6be', 'eef0f5 bcc3d2 f3f4f7 20232b 1a1c22 26282f 1c1e25 d8dee8 aab4c6', { face: { eyeTilt: 0.02, browTilt: -0.02, eyeOpen: 0.048, mouthCurve: 0 } }),
   }),
   physical_bow_female: entry('physical_bow_female', 'winnie', 68, '蒼隼・薇妮', {

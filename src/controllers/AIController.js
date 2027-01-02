@@ -8,6 +8,7 @@ import * as exact from '../core/exactMath.js';
 import { clamp, horizontalDistance, yawOf } from '../core/math.js';
 
 const CHASE_THINK = 0.4; // 追擊時每隔多久考慮一次往前閃避
+const CLONE_NEAR = 3; // 分身多近時值得先處理
 const CROWDED = 3; // 遠程角色覺得被貼身的距離
 const INTERCEPT = 0.45; // 追擊時預判對手移動多久之後的位置（秒）
 
@@ -235,9 +236,10 @@ export class AIController {
       machine.change(A.HIT);
     } else if (character.state.is(C.STUNNED)) machine.change(A.STUNNED);
 
-    this.distance = horizontalDistance(character.position, target.position);
+    const { position } = this.#nearestClone() ?? target;
+    this.distance = horizontalDistance(character.position, position);
     if (this.distance > 0.2) {
-      this.yaw = yawOf(target.position.x - character.position.x, target.position.z - character.position.z);
+      this.yaw = yawOf(position.x - character.position.x, position.z - character.position.z);
     }
     character.command.faceYaw = this.yaw ?? character.yaw;
     if (this.sensor.update(dt) && character.canDodge) {
@@ -249,6 +251,21 @@ export class AIController {
       machine.update(dt);
       this.#leaveFire();
     }
+  }
+
+  /** 對手的分身貼到身邊、本體卻還在遠處時，先轉頭清掉最近的分身 */
+  #nearestClone() {
+    const { character, target } = this;
+    if (character.weapon.keepDistance) return null; // 射擊會穿過分身，遠程角色照樣瞄準本體
+    const reach = Math.min(character.weapon.preferredRange * 1.2, CLONE_NEAR);
+    if (horizontalDistance(character.position, target.position) < reach + 1) return null;
+    let near = null;
+    let best = reach;
+    for (const clone of this.sensor.hazards?.clones ?? []) {
+      const gap = clone.owner === character ? Infinity : horizontalDistance(character.position, clone.position);
+      if (gap < best) [near, best] = [clone, gap];
+    }
+    return near;
   }
 
   /** 近戰被遠程拉開：在對方的射程內、自己卻打不到。這時停在原地或後退都只是挨打 */

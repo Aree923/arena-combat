@@ -44,6 +44,8 @@ function averageDamage(kit, evade, runs = 24) {
     place(sim, caster, 0, 0, 0);
     place(sim, target, 0, 2 + random() * 2.2, Math.PI);
     caster.skills.gainEnergy(100);
+    const { encore } = caster.skills.skills.ultimate;
+    if (encore) for (let i = 0; i < encore.worth; i++) caster.status.apply(encore.status, caster); // 靠層數追加的大招，以平常施放的層數計算
     let total = 0;
     sim.events.on('hit', (e) => (total += e.damage));
     sim.events.on('tick', (e) => (total += e.damage));

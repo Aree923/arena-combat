@@ -64,8 +64,9 @@ describe('72 名角色逐項檢查（程式指令）', () => {
       const distance = def.projectile?.spread ? Math.min(7, (near + far) / 2) : Math.min(3, Math.max(1.4, near + 0.4), far - 0.2);
       setup(id, distance);
       let damage = 0;
-      for (const event of ['hit', 'tick']) sim.events.on(event, (e) => e.attacker === sim.player && (damage += e.damage));
+      for (const event of ['hit', 'tick', 'cloneHit']) sim.events.on(event, (e) => e.attacker === sim.player && (damage += e.damage));
       if (slot === 'ultimate') sim.player.skills.gainEnergy(100);
+      if (def.encore) for (let i = 0; i < def.encore.worth; i++) sim.player.status.apply(def.encore.status, sim.player); // 靠層數追加的大招，以平常施放的層數計算
       run(sim, slot === 'ultimate' ? 6 : 3.5, (i) => {
         place(sim, sim.enemy, 0, distance, Math.PI); // 對手固定在原地，只檢查招式本身
         setCommand(sim.player, { [slot]: i === 0, faceYaw: 0 });

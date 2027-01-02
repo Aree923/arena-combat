@@ -84,6 +84,12 @@ export const ENERGY = Object.freeze({ max: 100, onHit: 5, onHurt: 4, onEvade: 12
 /** 成功閃避後的反擊機會：時限內的下一次命中強化傷害與削韌 */
 export const COUNTER = Object.freeze({ window: 1.4, multiplier: 1.6 });
 
+/**
+ * 分身（艾莉絲）：limit 同時存在的上限、life 存在秒數、hp 血量（固定值，不隨本體變動）、
+ * speed 跑速是本體的幾成，hitCap 一擊最多扣多少（再重的武器也要三下），damage 普攻傷害是本體的幾成、poise 每次命中的削韌、rest 打完一套後喘息的秒數、energy 每次命中替本體累積的大招能量。
+ */
+export const CLONE = Object.freeze({ limit: 5, life: 12, hp: 220, hitCap: 80, speed: 0.8, damage: 0.13, poise: 3, rest: 0.9, energy: 0.5 });
+
 export const STATUS_EFFECTS = Object.freeze({
   resolve: Object.freeze({ name: '不屈', duration: 1.6, buff: true }),
   burn: Object.freeze({ name: '燃燒', duration: 4, interval: 0.5, damage: 9 }),
@@ -129,7 +135,7 @@ export const STATUS_EFFECTS = Object.freeze({
   vik_vengeance: Object.freeze({ name: '以牙還牙', duration: 5, buff: true }),
   eve_overload: Object.freeze({ name: '滿載', duration: 8, buff: true }),
   arthur_form: Object.freeze({ name: '劍勢', duration: 8, buff: true }),
-  alice_ink: Object.freeze({ name: '餘墨', duration: 8, buff: true }),
+  alice_ink: Object.freeze({ name: '餘墨', duration: Infinity, maxStacks: 10, buff: true }),
   freya_surge: Object.freeze({ name: '迴雷', duration: 5, maxStacks: 2, buff: true }),
   winnie_spot: Object.freeze({ name: '看破', duration: 0.12, buff: true }),
   nor_lock: Object.freeze({ name: '標定', duration: 6 }),

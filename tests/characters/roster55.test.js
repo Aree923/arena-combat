@@ -60,6 +60,8 @@ describe('新增的 55 名角色：每一個技能都確實有效', () => {
       let damage = 0;
       sim.events.on('hit', (e) => e.attacker === sim.player && (damage += e.damage));
       sim.events.on('tick', (e) => e.attacker === sim.player && (damage += e.damage));
+      sim.events.on('cloneHit', (e) => e.attacker === sim.player && (damage += e.damage));
+      if (def.encore) for (let i = 0; i < def.encore.worth; i++) sim.player.status.apply(def.encore.status, sim.player); // 靠層數追加的大招，以平常施放的層數計算
       cast(slot, slot === 'ultimate' ? 6 : 3.5, distance);
       if (def.buffs && !damage) for (const buff of def.buffs) expect(sim.player.status.has(buff), `${id} ${buff}`).toBe(true);
       else expect(damage, id).toBeGreaterThan(30);
@@ -120,7 +122,7 @@ const PASSIVES = {
   silo: () => { evade(); evade(); settle(); expect(sim.player.bonus.damage).toBeCloseTo(1.14); },
   nor: () => { sim.enemy.status.apply('nor_lock', sim.player); hit(5); expect(pending('nor_tap')).toBe(5); expect(sim.enemy.status.has('nor_lock')).toBe(false); settle(); expect(sim.player.bonus.damage).toBeCloseTo(1.15); },
   glen: () => { strike(sim.player.weapon.heavy); expect(sim.player.resource.value).toBeGreaterThanOrEqual(20); sim.player.hp = sim.player.stats.maxHp * 0.1; settle(); expect(sim.player.stats.attackSpeed).toBeGreaterThan(1.15); },
-  alice: () => { finish(); strike(SKILLS.alice_q); expect(pending('alice_stroke')).toBe(3); strike(SKILLS.alice_q); expect(pending('alice_stroke')).toBe(3); },
+  alice: () => { finish(); expect(sim.clones.of(sim.player)).toHaveLength(1); expect(sim.player.status.stacks('alice_ink')).toBe(1); hit(); expect(sim.player.status.stacks('alice_ink')).toBe(1); },
   winnie: () => { hit(); expect(pending('winnie_weak')).toBe(0); settle(); run(sim, 0.1, (i) => setCommand(sim.enemy, { attack: i === 0 })); hit(); expect(pending('winnie_weak')).toBe(1); },
   carrie: () => { sim.player.hp -= 1000; const { hp } = sim.player; sim.events.emit('staggered', { attacker: sim.player, target: sim.enemy }); expect(sim.player.hp).toBeGreaterThan(hp + 150); settle(); expect(sim.player.stats.attackSpeed).toBeCloseTo(1.15); },
   mirei: () => { evade(); hit(6); expect(pending('mirei_counter')).toBe(4); },

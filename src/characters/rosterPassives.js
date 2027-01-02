@@ -434,12 +434,7 @@ export const ROSTER_PASSIVES = {
     },
   }),
   /** 67 艾莉絲：打完整套連段後，下一個技能命中多補三筆 */
-  alice_ink: () => ({
-    onHit({ owner, target, def, hazards }) {
-      if (isFinisher(owner, def)) owner.status.apply('alice_ink', owner);
-      else if (def.slot && isDirect(def) && owner.status.remove('alice_ink')) chainAt(hazards, owner, 'alice_stroke', target.position, 3, 0.14);
-    },
-  }),
+  alice_ink: () => ({}), // 餘墨：每畫出一個分身累積一點，由 CloneSystem 處理
   /** 68 薇妮：打中正在出招的對手時命中要害 */
   winnie_weak: () => ({
     onHit({ owner, target, def, hazards }) {

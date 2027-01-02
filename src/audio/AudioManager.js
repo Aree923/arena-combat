@@ -200,6 +200,9 @@ export class AudioManager {
       if (own && this.bank.has(own)) this.#extra(own, { pitch: vary() * (big ? 0.92 : 1), gain: big ? 1.2 : 1 });
       else this.play(light ? 'hit_light' : 'hit_heavy', { pitch: vary(0.08) });
     });
+    // 分身的攻擊又多又密，只留一點輕的打擊聲
+    events.on('cloneHit', ({ attacker }) => this.play('hit_light', { pitch: 1.25 * vary(0.1), volume: 0.5, gain: 0.35 * near(attacker) }));
+    events.on('cloneHurt', () => this.play('hit_light', { pitch: vary(0.1), volume: 0.6, gain: 0.5 }));
     events.on('zoneShown', ({ zone }) => this.play(`${zone.owner.config.element}_sustain`, { volume: 0.55 }));
     events.on('dodged', ({ character }) => {
       this.#cancelSwing(character);

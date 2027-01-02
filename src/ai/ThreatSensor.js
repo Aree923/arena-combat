@@ -30,6 +30,7 @@ export class ThreatSensor {
     this.#noticeAttack();
     this.#noticeProjectiles();
     this.#noticeStrikes();
+    this.#noticeClones();
     if (!this.#pending) return false;
     this.#pending.delay -= dt;
     if (this.#pending.delay > 0) return false;
@@ -72,6 +73,15 @@ export class ThreatSensor {
       if (s.owner === this.character || this.#seen.has(s) || s.remaining > 0.5) continue;
       if (horizontalDistance(s.position, this.character.position) > s.radius + 0.4) continue;
       this.#notice(s, this.profile.dodgeSkillChance, Math.max(0, s.remaining - DODGE_LEAD));
+    }
+  }
+
+  /** 分身的每一劍都不重，和普通射擊一樣不必每下都躲 */
+  #noticeClones() {
+    for (const { owner, attack, position } of this.hazards?.clones ?? []) {
+      if (owner === this.character || !attack || this.#seen.has(attack) || attack.elapsed > attack.def.windup) continue;
+      if (horizontalDistance(this.character.position, position) > attack.def.range + 0.5) continue;
+      this.#notice(attack, this.profile.dodgeShotChance * 0.5, Math.max(lerp(...this.profile.dodgeReaction, this.random()), attack.def.windup - attack.elapsed - DODGE_LEAD));
     }
   }
 

@@ -39,6 +39,8 @@ export class VFXManager {
     this.nature = new NatureVFX(scene, views, hazards, this.particles, this.emitter);
     this.stages = views.filter((v) => v.model.createStage).map((v) => v.model.createStage(scene, v, hazards, { particles: this.particles, emitter: this.emitter, mark: (...m) => this.#mark(...m), foeOf: (owner) => views.find((w) => w.character !== owner)?.character }));
     events.on('hit', (e) => this.#onHit(e));
+    events.on('cloneHit', ({ attacker, target, direction }) => this.#onCloneHit(attacker, target.position, direction, 0.5));
+    events.on('cloneHurt', ({ attacker, clone, direction }) => this.#onCloneHit(attacker, clone.position, direction, 0.6));
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));
     events.on('skillReleased', (e) => this.#onSkillReleased(e));
@@ -77,6 +79,13 @@ export class VFXManager {
     this.particles.spawn({ position: p, velocity: this.#v.set(0, 0, 0), color: 0xfffbef, life: 0.07, size: heavy ? 1.1 : 0.7 }); // 命中瞬間的白光，所有元素相同
     this.emitter.burst(attacker, p, (heavy ? 30 : 16) * (form ? 0.45 : 1), { direction, power: heavy ? 1.15 : 0.85 });
     if (heavy) this.#dust(target.position, 8, 3);
+  }
+
+  /** 分身打中人、或分身被打中：小一號的命中，才不會蓋過本體的攻擊 */
+  #onCloneHit(attacker, at, direction, size) {
+    const p = this.#p.set(at.x - direction.x * 0.3, at.y + 1.1, at.z - direction.z * 0.3);
+    this.#mark(attacker, p, { form: 'round', size, life: 0.16 });
+    this.emitter.burst(attacker, p, 5, { direction, power: 0.6 });
   }
 
   #onSkillReleased({ character, skill }) {

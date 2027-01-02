@@ -54,9 +54,15 @@ export class AIDecisionSystem {
     const { skills } = this.character;
     const holdUltimate = this.profile.savesUltimate && !this.#targetIsVulnerable;
     const usable = (slot) => skills.isReady(slot) && this.#inRange(slot, distance);
-    if (!holdUltimate && usable('ultimate')) return 'ultimate';
+    if (!holdUltimate && usable('ultimate') && this.#hasStacked()) return 'ultimate';
     const options = ['skill1', 'skill2'].filter((slot) => usable(slot) && (this.#isFar(slot, distance) || this.#worthSpending(slot)));
     return options.length ? options[Math.floor(this.random() * options.length)] : null;
+  }
+
+  /** 依自己的層數追加的大招：懂得資源管理的 AI 會先疊到 worth 層 */
+  #hasStacked() {
+    const { encore } = this.character.skills.skills.ultimate;
+    return !encore || this.character.status.stacks(encore.status) >= encore.worth || !this.chance(this.profile.resourceSense);
   }
 
   /** 消耗型技能：懂得資源管理的 AI 會等資源累積過半 */
@@ -113,7 +119,7 @@ export class AIDecisionSystem {
   /** 連段打中後要不要接技能 */
   comboSkill(distance) {
     const { skills } = this.character;
-    if (this.profile.comboUltimate && skills.isReady('ultimate') && this.#inRange('ultimate', distance)) return 'ultimate';
+    if (this.profile.comboUltimate && skills.isReady('ultimate') && this.#inRange('ultimate', distance) && this.#hasStacked()) return 'ultimate';
     if (!this.chance(this.profile.comboSkillChance)) return null;
     const options = ['skill1', 'skill2'].filter((slot) => {
       const def = skills.skills[slot];

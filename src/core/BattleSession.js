@@ -4,6 +4,7 @@ import { LockOnSystem } from '../combat/LockOnSystem.js';
 import { FighterSpacing } from '../animation/BodyClearance.js';
 import { AIController } from '../controllers/AIController.js';
 import { PlayerController } from '../controllers/PlayerController.js';
+import { InkClones } from '../effects/InkClones.js';
 import { VFXManager } from '../effects/VFXManager.js';
 import { CharacterView } from '../entities/CharacterView.js';
 
@@ -33,6 +34,7 @@ export class BattleSession {
     this.views = [this.local, this.foe].map((c) => new CharacterView(c, scene));
     this.spacing = new FighterSpacing(...this.views);
     this.vfx = new VFXManager(scene, events, this.views, this.simulation.combat.hazards);
+    this.inkClones = new InkClones(scene, this.simulation, this.views);
     /**
      * 場上所有角色，以 ID 辨識；HUD、鎖定與鏡頭都從這裡取得，不假設只有兩個人。
      * faction 以本機玩家的角度區分：self 自己、ally 隊友、enemy 敵人
@@ -71,10 +73,12 @@ export class BattleSession {
   updateViews(dt, alpha) {
     for (const view of this.views) view.update(dt, alpha);
     this.spacing.update(dt);
+    this.inkClones.update(dt, alpha, this.cameraController?.camera);
   }
 
   dispose() {
     this.vfx.dispose();
+    this.inkClones.dispose();
     for (const view of this.views) view.dispose();
     this.simulation.dispose();
   }
