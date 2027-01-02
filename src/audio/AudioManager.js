@@ -1,8 +1,12 @@
 import { getSound } from './soundDefinitions.js';
 import { playRecipe } from './synth.js';
+import { SampleBank, packsFor } from './sampleBank.js';
 
 const STORAGE_KEY = 'arena-combat.volume';
 const MIN_GAP = 0.035; // 同一音效的最短間隔，避免多段命中疊成爆音
+const SAMPLE_LEVEL = 1; // 音效檔相對於音樂的音量
+const MAX_VOICES = 24; // 同時播放的音效檔上限，超過時停掉最早的
+const FOE = 0.75; // 對手的動作稍微小聲，自己的手感優先
 const RANGED_SHOT = Object.freeze({ bow: 'shot_bow', pistol: 'shot_pistol' });
 
 /** 音效播放與戰鬥事件對應。瀏覽器要求在使用者手勢後才能發聲，因此延後建立 AudioContext。 */
@@ -10,8 +14,13 @@ export class AudioManager {
   #context = null;
   #master = null;
   #last = new Map();
+  #samples = null; // 音效檔的輸出；與合成音效分開限幅
+  #voices = new Set();
+  #swings = new Map(); // 角色 -> 已排定但還沒揮出的揮擊聲
 
-  constructor() {
+  constructor({ bank = new SampleBank() } = {}) {
+    this.bank = bank;
+    bank.use([]);
     this.volume = this.#load();
   }
 
@@ -34,6 +43,11 @@ export class AudioManager {
       this.#master = this.#context.createGain();
       this.#master.gain.value = this.volume;
       this.#master.connect(limiter).connect(this.#context.destination);
+      this.#samples = this.#context.createGain();
+      this.#samples.gain.value = this.volume * SAMPLE_LEVEL;
+      const peak = this.#context.createDynamicsCompressor();
+      for (const [key, value] of Object.entries({ threshold: -12, knee: 8, ratio: 5, attack: 0.002, release: 0.12 })) peak[key].value = value;
+      this.#samples.connect(peak).connect(this.#context.destination);
     }
     if (this.#context.state === 'suspended') this.#context.resume().catch(() => {});
   }
@@ -51,6 +65,7 @@ export class AudioManager {
   setVolume(value) {
     this.volume = value;
     if (this.#master) this.#master.gain.value = value;
+    if (this.#samples) this.#samples.gain.value = value * SAMPLE_LEVEL;
     try {
       localStorage.setItem(STORAGE_KEY, String(value));
     } catch {
@@ -60,34 +75,115 @@ export class AudioManager {
 
   play(name, options) {
     const recipe = getSound(name);
-    if (!this.#context || this.volume === 0) return;
+    if (!this.#ready(name)) return;
+    if (!this.#sample(name, options)) playRecipe(this.#context, this.#master, recipe, options);
+  }
+
+  /** 只有音效檔版本才有的聲音；沒有就回傳 null，由呼叫端決定替代 */
+  #extra(name, options) {
+    return this.bank.has(name) && this.#ready(name) ? this.#sample(name, options) : null;
+  }
+
+  #ready(name) {
+    if (!this.#context || this.volume === 0) return false;
     const now = this.#context.currentTime;
-    if (now - (this.#last.get(name) ?? -1) < MIN_GAP) return;
+    if (now - (this.#last.get(name) ?? -1) < MIN_GAP) return false;
     this.#last.set(name, now);
-    playRecipe(this.#context, this.#master, recipe, options);
+    return true;
+  }
+
+  /** at：聲音最重的一點要落在幾秒後；角色專屬的聲音已經調好音高，不再套用技能的倍率 */
+  #sample(name, { pitch = 1, gain = 1, at = 0 } = {}) {
+    const take = this.bank.take(name);
+    if (!take) return null;
+    const rate = take.own ? 0.98 + Math.random() * 0.04 : pitch;
+    const source = this.#context.createBufferSource();
+    source.buffer = take.buffer;
+    source.playbackRate.value = rate;
+    const level = this.#context.createGain();
+    level.gain.value = gain;
+    source.connect(level).connect(this.#samples);
+    const wait = at - take.lead / rate;
+    const skip = Math.max(0, -wait) * rate; // 來不及從頭播時，跳過開頭讓重點準時
+    source.start(this.#context.currentTime + Math.max(0, wait), take.at + (at > 0 ? skip : 0), take.length);
+    this.#voices.add(source);
+    source.onended = () => {
+      this.#voices.delete(source);
+      level.disconnect();
+    };
+    if (this.#voices.size > MAX_VOICES) {
+      const [oldest] = this.#voices;
+      this.#voices.delete(oldest);
+      oldest.stop();
+    }
+    return source;
+  }
+
+  /** 揮擊聲對準出手瞬間，不是按下的瞬間；揮出前被打斷就不出聲 */
+  #swing(character, attack, options) {
+    const name = `swing_${character.weapon.id}`;
+    if (!this.bank.has(name)) return false;
+    const at = Math.max(0.001, (attack.def.windup - attack.elapsed) / attack.speed);
+    const source = this.#extra(name, { ...options, at });
+    if (source) this.#swings.set(character, { source, attack, due: this.#context.currentTime + at });
+    return true;
+  }
+
+  #cancelSwing(character) {
+    const swing = this.#swings.get(character);
+    if (!swing || character.attack === swing.attack) return;
+    this.#swings.delete(character);
+    if (this.#context.currentTime < swing.due) swing.source.stop();
   }
 
   /** 訂閱一場戰鬥的事件；事件匯流排隨戰鬥一起釋放，不需手動取消 */
-  bind({ events, viewer: player }) {
+  bind({ events, viewer: player, characters }) {
+    this.bank.use(characters.flatMap((c) => packsFor(c.config)));
+    this.#swings.clear();
+    const vary = (spread = 0.06) => 1 + (Math.random() * 2 - 1) * spread;
+    const near = (character) => (character === player ? 1 : FOE);
+
     events.on('attackStarted', ({ character, attack }) => {
       const { def } = attack;
+      if (def.heavy) return; // 蓄力放開時才出聲
+      if (this.#swing(character, attack, { pitch: vary(), gain: near(character) })) return;
       const shot = RANGED_SHOT[character.weapon.id];
-      const weight = def.windup > 0.24 || def.heavy ? 'swing_heavy' : 'swing_light';
-      if (!def.heavy) this.play(shot ?? weight, { pitch: 0.94 + Math.random() * 0.12, volume: 0.8 });
+      this.play(shot ?? (def.windup > 0.24 ? 'swing_heavy' : 'swing_light'), { pitch: vary(), volume: 0.8 });
     });
-    events.on('heavyReleased', ({ character }) => this.play(RANGED_SHOT[character.weapon.id] ?? 'swing_heavy', { pitch: 0.85 }));
+    events.on('heavyReleased', ({ character }) => {
+      if (this.#swing(character, character.attack, { pitch: 0.88, gain: 1.25 * near(character) })) return;
+      this.play(RANGED_SHOT[character.weapon.id] ?? 'swing_heavy', { pitch: 0.85 });
+    });
     events.on('charged', ({ character }) => character === player && this.play('charge_full'));
     events.on('burst', () => this.play('burst'));
-    events.on('skillStarted', ({ skill }) => this.play(skill.sound.cast, { pitch: skill.sound.pitch }));
-    events.on('skillReleased', ({ skill }) => skill.sound && this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7 }));
-    events.on('strikeLanded', ({ strike }) => this.play(strike.def.sound.impact, { pitch: strike.def.sound.pitch, volume: 0.6 }));
+    events.on('skillStarted', ({ character, skill }) => this.play(skill.sound.cast, { pitch: skill.sound.pitch, gain: near(character) }));
+    events.on('skillReleased', ({ skill }) => {
+      // 專屬音效已經包含出手，落地與命中另有自己的聲音
+      if (skill.sound && !(this.bank.has(`land:${skill.id}`) || this.bank.has(`hit:${skill.id}`))) this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7, gain: 0.8 });
+    });
+    events.on('strikeLanded', ({ strike: { def, owner } }) => {
+      const options = { gain: near(owner) };
+      const last = def.waves && def.reaction === 'knockback' && this.bank.has(`final:${def.id}`); // 多段的最後一擊
+      if (this.bank.has(`land:${def.id}`)) this.#extra(`${last ? 'final' : 'land'}:${def.id}`, options);
+      else this.play(def.sound.impact, { pitch: def.sound.pitch, volume: 0.6, gain: 0.7 * near(owner) });
+    });
     events.on('hit', ({ attacker, target, attack }) => {
       if (target === player) this.play('hurt');
-      this.play(`${attacker.config.element}_hit`, { pitch: 0.92 + Math.random() * 0.16, volume: attack.reaction === 'knockback' ? 0.9 : 0.55 }); // 元素的質地疊在共用的打擊聲上
-      this.play(attack.reaction === 'light' || attack.reaction === 'flinch' ? 'hit_light' : 'hit_heavy', { pitch: 0.92 + Math.random() * 0.16 });
+      this.#cancelSwing(target);
+      if (this.#extra(`hit:${attack.id}`)) return;
+      const big = attack.reaction === 'knockback';
+      const light = attack.reaction === 'light' || attack.reaction === 'flinch';
+      this.play(`${attacker.config.element}_hit`, { pitch: vary(0.08), volume: big ? 0.9 : 0.55, gain: big ? 1 : 0.65 }); // 元素的質地疊在打擊聲上
+      const weapon = attacker.weapon.id;
+      const own = attack.slot ? null : big && this.bank.has(`slam_${weapon}`) ? `slam_${weapon}` : `hit_${weapon}`;
+      if (own && this.bank.has(own)) this.#extra(own, { pitch: vary() * (big ? 0.92 : 1), gain: big ? 1.2 : 1 });
+      else this.play(light ? 'hit_light' : 'hit_heavy', { pitch: vary(0.08) });
     });
     events.on('zoneShown', ({ zone }) => this.play(`${zone.owner.config.element}_sustain`, { volume: 0.55 }));
-    events.on('dodged', ({ character }) => this.play('dodge', { pitch: 0.42 / character.dodge.duration }));
+    events.on('dodged', ({ character }) => {
+      this.#cancelSwing(character);
+      this.play('dodge', { pitch: 0.42 / character.dodge.duration, gain: near(character) });
+    });
     events.on('evaded', ({ target }) => target === player && this.play('evade'));
     events.on('escaped', () => this.play('escape'));
     events.on('staggered', () => this.play('stagger'));
