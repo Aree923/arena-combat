@@ -250,7 +250,12 @@ describe('對戰', () => {
     for (let i = 0; i < 20; i++) { a.input({ ...press('attack', 'ultimate'), x: 99, y: -99 }); await new Promise((r) => setTimeout(r, 16)); }
     expect(casts).toEqual([]); // 沒有能量
     expect(enemy.hp).toBe(enemy.stats.maxHp); // 距離 12 公尺，揮空
-    expect(Math.hypot(player.velocity.x, player.velocity.z)).toBeLessThanOrEqual(player.stats.moveSpeed + 0.01);
+    // 普攻本身會往前衝，比走路快；放開攻擊、等收招後再量移動速度，慢機器上才不會剛好量到前衝
+    const speed = () => Math.hypot(player.velocity.x, player.velocity.z);
+    for (let i = 0; i < 300 && (player.attack || speed() < 1); i++) { a.input({ ...press(), x: 99, y: -99 }); await new Promise((r) => setTimeout(r, 16)); }
+    expect(player.attack).toBeFalsy();
+    expect(speed()).toBeGreaterThan(1); // 確實在移動
+    expect(speed()).toBeLessThanOrEqual(player.stats.moveSpeed + 0.01);
     expect(player.config.id).toBe('fire_sword_male');
     expect(match.ended).toBe(false);
     expect(a.closed).toBeNull();
