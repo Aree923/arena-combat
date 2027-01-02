@@ -11,7 +11,7 @@ const make = (element, weapon, gender) => new Character({ id: 'a', config: creat
 const CASES = [
   ...['sword', 'greatsword', 'axe', 'daggers', 'bow', 'pistol'].map((w) => [w, undefined, make('earth', w, 'female')]),
   ['sword', 'alder', make('fire', 'sword', 'male')], ['daggers', 'lise', make('wind', 'daggers', 'female')], ['bow', 'ethan', make('thunder', 'bow', 'male')], ['pistol', 'amy', make('water', 'pistol', 'female')],
-  ['greatsword', 'dorn', make('earth', 'greatsword', 'male')], ['axe', 'leia', make('physical', 'axe', 'female')], ['bow', 'phil', make('fire', 'bow', 'female')], ['greatsword', 'nata', make('water', 'greatsword', 'female')],
+  ['greatsword', 'dorn', make('earth', 'greatsword', 'male')], ['axe', 'leia', make('physical', 'axe', 'female')], ['bow', 'phil', make('fire', 'bow', 'female')], ['greatsword', 'nata', make('water', 'greatsword', 'female')], ['sword', 'kyle', make('wind', 'sword', 'male')],
 ];
 
 describe.each(CASES)('登場演出 %s %s', (weapon, design, character) => {
