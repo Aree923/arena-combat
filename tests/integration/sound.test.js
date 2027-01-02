@@ -71,6 +71,7 @@ test('72 名角色的武器、屬性與三招都有音效檔，而且每人的�
 
 test('技能聲的出手瞬間和技能資料一致；改了前搖要重做音效檔', () => {
   for (const [pack, sounds] of Object.entries(INDEX)) if (pack.split('_').length === 3) for (const [name, { lead }] of Object.entries(sounds)) {
+    if (name.startsWith('land:')) { expect(SKILLS[name.slice(5)]?.strike, name).toBeDefined(); continue; } // 落地聲由打擊觸發，沒有前搖
     const skill = Object.values(SKILLS).find((s) => s.sound.cast === name && !s.derived);
     if (!/_(cast|impact)$/.test(name)) expect(skill, name).toBeDefined();
     if (!skill || lead === undefined) continue;
