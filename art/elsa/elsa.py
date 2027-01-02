@@ -16,7 +16,6 @@ HEAD, LIFT, VOL = .905, -.004, .46
 # 稜鏡色：冰白 → 水青 → 藍 → 淡紫，玻璃切面才有折光的感覺
 PRISM = [(0, 0xf2f8ff), (.30, 0xc2e6fb), (.58, 0x7fbdf0), (.80, 0x8a9cf0), (1, 0xc9b4fa)]
 FROST = [(0, 0xe9f1fb), (.5, 0xf6fafe), (1, 0xbfdcf6)]
-MIRROR = [(0, 0x7ea6f0), (.30, 0xa6e0fb), (.52, 0xf4fdff), (.70, 0x9fd6fa), (1, 0xb7a2f6)]
 def plate(m, K, c, u, v, h=.006, bevel=.72, mat=0, stops=None, n=V(0, 0, 0)):
     """一片切邊玻璃：K 為輪廓（u、v 平面），正反兩面都有斜邊"""
     w = norm(np.cross(u, v)); K = np.asarray(K, float); mid = K.mean(0); R = []
@@ -79,14 +78,18 @@ def skirt():
     m.build('晶裙_外', ['玻璃', '內襯'], '裙', core=axis, sharp=12, solid=(.0040, -1, 1, 0), even=False, tint=True); cut('晶裙_外'); m = Mesh()
     for az, Q in spine: u = norm(V(math.sin(math.radians(az)), .25, math.cos(math.radians(az)))); t = np.cross(u, (0, 1, 0)); m.grid([[q-t*w, q+u*.0034, q+t*w] for q, w in zip(np.array(Q)+u*.0004, (.0032, .0032, .0030, .0024, .0006))])
     m.build('晶裙_鉛條', ['銀'], '裙', core=axis, sharp=0)
-def mirrors():
-    """身後六面水鏡：由後腰往兩側展開成扇形；大招時就是這六面飛出去排成鏡陣"""
-    m, g = Mesh(), Mesh()
+HALO = (V(0, 1.555, -.235), .375, .365, (29, 82, 135))   # 中心（頭的高度、在頭後方）、橫向與縱向半徑、由正上方往兩側的角度
+def crystals():
+    """背後六塊水晶石：以頭為中心環繞，尖端朝外；下方留缺口，六塊從正面都看得到。大招時就是這六塊飛出去排成鏡陣"""
+    O, rx, ry, angles = HALO; m, g = Mesh(), Mesh(); ICE = np.array([0, .16, .50, .80, 1]); col = [(0, 0x5a7fe0), (.25, 0x6fb6f2), (.55, 0xa8e8ff), (.80, 0xd9f6ff), (1, 0xcdb8fb)]
     for s in (1, -1):
-        for i, (el, l, w, r0) in enumerate(((34, .290, .046, .120), (-2, .320, .050, .130), (-38, .285, .044, .135))):
-            a = math.radians(el); d = norm(V(s*math.cos(a), math.sin(a), -.34)); o = V(.026*s, 1.050-.026*i, -.158-.010*i); nrm = norm(np.cross(d, norm(np.cross(V(.18*s, .0, -1), d)))); v = norm(np.cross(nrm, d)); K = np.array([(0, -l*.34), (w, -l*.10), (w*.82, l*.34), (w*.10, l*.50), (-w*.72, l*.22), (-w, -l*.14)]); c = o+d*(r0+l*.34)
-            plate(g, K, c, v, d, .0052, .86); plate(m, K*V(.80, .84)[:2], c, v, d, .0078, .80, stops=MIRROR)
-    g.build('水鏡框', ['銀'], '水鏡', sharp=15); m.build('水鏡面', ['鏡面'], '水鏡', sharp=15, tint=True)
+        for i, a in enumerate(angles):
+            a = math.radians(a); d = V(s*math.sin(a), math.cos(a), 0); c = O+d*V(rx, ry, 0); u = V(d[1], -d[0], 0); w = V(0, 0, 1); l, r = (.220, .0520) if i != 1 else (.240, .0560)
+            K = [(-.46, .22), (-.28, .86), (.10, 1), (.26, .84), (.54, .03)]   # 內端短、外端長的尖；六角柱，轉半格讓正面是一個大平面
+            m.grid([[c+d*(l*y)+(u*math.cos(q)+w*math.sin(q)*.82)*r*k for q in AZ(6)] for y, k in K], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, ICE), 6, 0))
+            for q0, h, k in ((.5, .50, .46), (3.6, .36, .40)):   # 基部長出的小晶，才像礦石而不是一塊牌子
+                e = norm(d+u*math.cos(q0)*.16+w*.05); b = c-d*l*.24+u*math.cos(q0)*r*.92+w*math.sin(q0)*r*.3; m.grid([[b+e*(l*h*y)+(np.cross(e, w)*math.cos(q)+w*math.sin(q))*r*k*x for q in AZ(5)] for y, x in ((-.25, .5), (.35, 1), (1, .04))], wrap=True, ends=(True, True)); m.tint(np.repeat(grade(col, np.array([.1, .45, .9])), 5, 0))
+    m.build('水晶石', ['玻璃'], '水鏡', sharp=12, tint=True)
     m = Mesh(); c = on(0, 1.020, .018, True); plate(m, [(.026*math.sin(i*TAU/6), .030*math.cos(i*TAU/6)) for i in range(6)], c, V(1, 0, 0), V(0, 1, 0), .009, .6); m.build('後腰水晶', ['水晶'], '水鏡', sharp=15)
 # ── 手臂：過肘白手套、稜角護腕 ──
 def arms():
@@ -173,7 +176,7 @@ def bow():
 
 if __name__ == '__main__':
     data = json.load(open(sys.argv[1])); out = sys.argv[2]; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.system = 'METRIC'; armature(data['bones']); bpy.data.objects['阿爾骨架'].name = '艾莎骨架'
-    for f in (lambda: L.face(data), hair, crown, lambda: borrow(L.torso, '頸'), dress, choker, shawl, skirt, mirrors, arms, legs, bow): f()
+    for f in (lambda: L.face(data), hair, crown, lambda: borrow(L.torso, '頸'), dress, choker, shawl, skirt, crystals, arms, legs, bow): f()
     scale_head(HEAD); dg = bpy.context.evaluated_depsgraph_get(); count = {}
     for o in bpy.data.objects:
         if o.type == 'MESH': e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); count.setdefault(o.users_collection[0].name, {})[o.name] = len(me.loop_triangles); e.to_mesh_clear()
