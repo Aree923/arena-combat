@@ -112,6 +112,8 @@ export const SOUNDS = Object.freeze({
   ...VOICES, // 風、雷、水、土、物理角色的起手音
   // 介面
   ui_click: [t('triangle', [660, 880], 0.06, 0.16)],
+  ui_confirm: [t('triangle', [660, 880], 0.06, 0.16)],
+  ui_back: [t('triangle', [660, 880], 0.06, 0.16)],
   count_tick: [t('triangle', [330, 330], 0.12, 0.2)],
   battle_start: [t('triangle', [330, 330], 0.14, 0.2), t('triangle', [495, 495], 0.3, 0.22, { at: 0.13 })],
   victory: [t('triangle', [523, 523], 0.16, 0.2), t('triangle', [659, 659], 0.16, 0.2, { at: 0.14 }), t('triangle', [784, 784], 0.5, 0.24, { at: 0.28 })],

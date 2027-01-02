@@ -7,23 +7,27 @@ import { createLiseBlades, createLiseClips } from '../animation/liseClips.js';
 import { FeatherShot } from '../effects/FeatherShot.js';
 import { StormShot } from '../effects/StormShot.js';
 import { GunShot } from '../effects/GunShot.js';
-import { featherArrow, flameArrow, rainDrop } from '../effects/projectileShapes.js';
+import { crystalArrow, featherArrow, flameArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
 import { createNataBlades, createNataClips } from '../animation/nataClips.js';
 import { createKyleBlades, createKyleClips } from '../animation/kyleClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
+import { ELSA_STEPS, createElsaClips } from '../animation/elsaClips.js';
 import { PHIL_STEPS, createPhilClips } from '../animation/philClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { KYLE_BONES } from './designs/kyleBones.js';
 import { LEIA } from './designs/leia.js';
 import { PHIL } from './designs/phil.js';
+import { ELSA_BONES } from './designs/elsaBones.js';
 import { NATA_BONES } from './designs/nataBones.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
 import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { PhantomStage } from '../effects/PhantomStage.js';
+import { MirrorStage } from '../effects/MirrorStage.js';
+import { PrismShot } from '../effects/PrismShot.js';
 import { PhoenixStage } from '../effects/PhoenixStage.js';
 import { AbyssStage } from '../effects/AbyssStage.js';
 import { GaleStage } from '../effects/GaleStage.js';
@@ -152,4 +156,13 @@ export const KYLE_ART = Object.freeze({
   stage: Object.freeze({ Effect: GaleStage, owns: new Set(['kyle_u', 'kyle_slash', 'kyle_end', 'kyle_rift']), phantom: Object.freeze({ color: 0x14735a, light: 0xdcfff0 }) }),
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, kyle: KYLE_ART });
+/** 弓綁在左手骨；六塊水晶石各一根骨，由動作帶著換隊形；披肩是半透明的獨立網格 */
+export const ELSA_ART = Object.freeze({
+  bones: [...ELSA_BONES, ...BOW_BONES], flow: [{ bones: ['mane1', 'mane2', 'mane3', 'mane4'], gain: 0.5, offset: 0.7, avoid: 'back' }], scale: 1.03, held: false, veil: true, brow: true,
+  ink: Object.freeze({ body: 0x1d2f55, face: 0x7a3a30, hair: 0x3f6a98 }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.27, -0.06), hemPad: 0.065, rival: CORAL, slashTint: null, slashSlim: [1, 1],
+  shot: Object.freeze({ Effect: PrismShot, style: 'arrow', shape: crystalArrow, height: 1.43 }),
+  steps: ELSA_STEPS, createClips: createElsaClips, createBladePath: () => () => undefined,
+  stage: Object.freeze({ Effect: MirrorStage, owns: new Set(['elsa_u']) }),
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, elsa: ELSA_ART, kyle: KYLE_ART });

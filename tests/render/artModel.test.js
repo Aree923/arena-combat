@@ -38,6 +38,7 @@ describe.each([
   ['焰心・阿爾', 'alder', { element: 'fire', weapon: 'sword', gender: 'male' }, 1200],
   ['幻風・莉絲', 'lise', { element: 'wind', weapon: 'daggers', gender: 'female' }, 1400],
   ['雷羽・伊森', 'ethan', { element: 'thunder', weapon: 'bow', gender: 'male' }, 1600],
+  ['水鏡・艾莎', 'elsa', { element: 'water', weapon: 'bow', gender: 'female' }, 600],
   ['鳳羽・菲爾', 'phil', { element: 'fire', weapon: 'bow', gender: 'female' }, 1300],
   ['雨星・艾米', 'amy', { element: 'water', weapon: 'pistol', gender: 'female' }, 1200],
   ['戰歌・蕾雅', 'leia', { element: 'physical', weapon: 'axe', gender: 'female' }, 1300],

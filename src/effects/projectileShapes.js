@@ -56,6 +56,17 @@ export function flameArrow() {
   merged.computeVertexNormals();
   return merged;
 }
+/** 水鏡・艾莎的箭：實際尺寸（公尺），一支削成六面的長水晶，箭尾三片直邊玻璃 */
+export function crystalArrow() {
+  const fin = [[0, -0.1], [0.055, -0.22], [0.055, -0.44], [0, -0.34]];
+  const parts = [
+    lathe([[0, -0.46], [0.014, -0.42], [0.016, 0.24], [0.05, 0.34], [0.042, 0.46], [0, 0.78]], 6),
+    ...[0, 1, 2].map((i) => lying(fin, 0.008).rotateZ((i * Math.PI * 2) / 3 + Math.PI / 2)),
+  ].map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (k !== 'position') flat.deleteAttribute(k); return flat; });
+  const merged = mergeGeometries(parts);
+  merged.computeVertexNormals();
+  return merged;
+}
 /** 雨星・艾米的子彈：實際尺寸（公尺），一顆拉長的雨滴拖著兩顆小水珠，外圈有星芒 */
 export function rainDrop() {
   const bead = (r, z) => new THREE.IcosahedronGeometry(r, 1).translate(0, 0, z);
