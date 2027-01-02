@@ -76,7 +76,7 @@ const HIT_AT = 0.08;
 export const FLICK_AT = 0.45;
 const TAU = Math.PI * 2;
 const away = (p) => pose(p, { spin: [Math.PI] }); // 背對對手
-const stab = (coil, hit, next) => [[0, coil], [HIT_AT, hit], [0.13, hit], [STAB_TIME, next]];
+const stab = (coil, hit, next) => [[0, coil], [HIT_AT, hit], [0.12, hit], [STAB_TIME, next]];
 
 const SKILLS = {
   alice_q: ({ windup: w, active: v, recovery: r }) => [[0, READY], [w * 0.16, DRAW], [w * 0.36, DIP], [w * 0.46, DIP], [w * 0.62, SCOOP], [w * 0.82, SWOOP], [w + 0.02, DOT], [w + v + r * 0.4, DOT], [w + v + r, READY]],

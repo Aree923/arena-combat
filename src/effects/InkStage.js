@@ -124,7 +124,7 @@ export class InkStage extends UltimateStage {
     dir.divideScalar(span);
     const grow = Math.min(index, 10);
     this.#center.set(x, 1.15, z);
-    this.#strokes[Math.min(index, STABS - 1)] = { at: new THREE.Vector3(x + dir.x * 0.35, 1.15 + [0.05, 0.3, -0.25][index % 3], z + dir.z * 0.35), dir: new THREE.Vector3(dir.x, [0.03, -0.14, 0.2][index % 3], dir.z).normalize(), long: 3.3 + grow * 0.16, wide: 0.27 + grow * 0.012, age: 0 };
+    this.#strokes[Math.min(index, STABS - 1)] = { at: new THREE.Vector3(x + dir.x * 0.35, 1.15 + [-0.1, 0.5, -0.42][index % 3], z + dir.z * 0.35), dir: new THREE.Vector3(dir.x, [0.03, -0.14, 0.2][index % 3], dir.z).normalize(), long: 3.3 + grow * 0.16, wide: 0.27 + grow * 0.012, age: 0 };
     this.#pool.at.lerp(this.#p.set(x, 0, z), index ? 0.5 : 1);
     if (!index) this.#pool.size = 0.5;
     Object.assign(this.#pool, { goal: 1.3 + grow * 0.13 + (last ? 0.4 : 0), dry: 0 });

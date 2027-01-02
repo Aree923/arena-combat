@@ -20,7 +20,7 @@
 
 ## 技能與大招的畫面
 - 動作在 `src/animation/aliceActs.js`：`alice_q`、`alice_e`、`alice_u`（跪地蘸墨），`alice_stab`／`2`／`3` 由 `AnimationController.#stab` 輪流播，最後一刺接 `alice_u_end`。
-- 場景是 `src/effects/InkStage.js`：大招的墨池、每一刺的一筆、最後一大筆與朱印；Q 的大圓；E 地上的一筆與打中時濺開的墨；分身爆開（`cloneBurst` 事件，radius 就是傷害半徑）的墨花與墨漬。一共最多 5 次繪製。
+- 場景是 `src/effects/InkStage.js`：大招的墨池、每一刺的一筆、纏在對手身上的墨（foe.bound）、最後全部筆跡引爆（`inkBurst` 事件，時間要等於 `aliceActs.js` 的 FLICK_AT）；Q 的大圓；E 地上的一筆與打中時濺開的墨；分身爆開（`cloneBurst` 事件，radius 就是傷害半徑）的墨花與墨漬。一共最多 5 次繪製。
 - `stage.hush`：起手與施放時共用的白色徽記也不畫，不然疊在墨上會亂。落點的預警圈保留。
 - `slashPaint`：刀光是一筆墨、刃口一道銀。E 沒有指定揮法，共用程式會把它當直刺，所以用 `slashBeats` 加 `sweep: true` 畫成兩道橫斬。
 - 分身整個人壓成淡墨（`inkClone.js` 的 `opaque_fragment`），從背後看也不會和本人搞混。
