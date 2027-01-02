@@ -70,7 +70,7 @@ const LOW_COIL = pose(COIL, { at: [0, -0.24, -0.06], hips: [0.2, -0.7, 0], hand:
 const DEEP = pose(LUNGE, { at: [0, -0.33, 0.17], hips: [0.24, 0.5, 0], hand: [0.06, -0.12, 0.42], blade: [0.03, 0.16, 1], left: [-1.1, 0.25, 0, 0.1] });
 /** 甩墨：側身站直，劍往右下方甩開 */
 const FLICK = held({ at: [0, -0.03, -0.02], hips: [0, -0.75, 0], spine: [-0.03, -0.08, 0], chest: [-0.05, -0.12, 0], look: [-0.04, 0.05], hand: [-0.34, -0.25, 0.14], blade: [-0.75, -0.35, 0.5], edge: [0, 1, 0], elbow: [-0.5, -0.5, -0.6], left: HIP, footL: foot(0.1, 0.16, 0.1), footR: foot(-0.11, -0.12, -0.9) });
-export const STAB_TIME = 0.22;
+export const STAB_TIME = 0.2;
 const HIT_AT = 0.08;
 /** 最後一刺之後多久甩劍：空中所有筆畫在這一刻引爆 */
 export const FLICK_AT = 0.45;

@@ -73,6 +73,7 @@ describe('大招很難完全躲開', () => {
     const { average, least } = averageDamage(kit, true);
     expect(least).toBeGreaterThan(0);
     expect(average / full).toBeGreaterThan(0.3);
-    expect(average / full).toBeLessThan(0.95); // 閃避仍然有意義
+    if (kit.name === '白銀・艾莉絲') expect(average).toBeCloseTo(full, 6); // 使用者指定必中：放出來就躲不掉
+    else expect(average / full).toBeLessThan(0.95); // 閃避仍然有意義
   });
 });

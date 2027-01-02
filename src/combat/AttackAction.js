@@ -20,6 +20,9 @@ export class AttackAction {
     this.cloneIds = null;
     /** 連刺大招：已經瞬身離開幾次 */
     this.scatters = 0;
+    /** 連刺大招：繞行方向，以及對手是否已被定住 */
+    this.turn = 0;
+    this.caught = false;
     /** 已放出的波數（投射物、打擊） */
     this.releases = 0;
     /** 多段命中目前的段次 */

@@ -78,6 +78,8 @@ export class Character {
     /** 連續被控的時間，以及最近一次脫離後自由活動的時間（見 RESOLVE） */
     this.controlTime = 0;
     this.freeTime = 0;
+    /** 被大招定在原地的剩餘秒數：不能行動、掙脫或移動，也不計入連續被控 */
+    this.bound = 0;
     this.dodgeDirection = { x: 0, z: 1 };
   }
 
@@ -127,6 +129,7 @@ export class Character {
   get canEscape() {
     return (
       this.grounded &&
+      this.bound === 0 &&
       this.state.is(C.HIT) &&
       this.reaction !== 'knockback' &&
       this.state.time >= ESCAPE.delay &&
@@ -168,7 +171,8 @@ export class Character {
     this.counterTimer = Math.max(0, this.counterTimer - dt);
     this.modifiers?.tick(dt);
     this.dashTimer = Math.max(0, this.dashTimer - dt);
-    this.#trackControl(dt);
+    this.bound = Math.max(0, this.bound - dt);
+    if (this.bound === 0) this.#trackControl(dt);
     if (!this.attack) {
       this.comboTimer = Math.max(0, this.comboTimer - dt);
       if (this.comboTimer === 0) this.comboIndex = 0;
@@ -293,7 +297,7 @@ export class Character {
     } else if (state.is(C.DODGING) && state.time >= this.dodge.duration) {
       this.dashTimer = DASH_ATTACK.window;
       state.change(C.IDLE);
-    } else if (state.is(C.HIT) && state.time >= HIT_REACTIONS[this.reaction].duration) {
+    } else if (this.bound === 0 && state.is(C.HIT) && state.time >= HIT_REACTIONS[this.reaction].duration) {
       this.protection = HIT_REACTIONS[this.reaction].protection;
       state.change(C.IDLE);
       if (this.controlTime >= RESOLVE.limit) this.#resolve();
@@ -332,6 +336,10 @@ export class Character {
       const speed = ((2 * this.dodge.distance) / this.dodge.duration) * (1 - progress);
       velocity.x = this.dodgeDirection.x * speed;
       velocity.z = this.dodgeDirection.z * speed;
+      return;
+    }
+    if (this.bound > 0) {
+      velocity.x = velocity.z = 0;
       return;
     }
     if (state.is(C.HIT, C.STUNNED, C.DEFEATED)) {
@@ -399,6 +407,7 @@ export class Character {
   receiveHit({ damage, direction, knockback, reaction = 'light', poise = 0, reelTo = null }) {
     if (!this.isAlive) return false;
     this.hp = Math.max(this.hpFloor, this.hp - damage);
+    if (this.bound > 0 && this.hp > 0) return false; // 定住期間只受傷，反應等引爆時再算
     if (reaction === 'graze' && this.hp > 0) { // 分身的普攻：不打斷動作，韌性扣光才會失衡
       this.poiseDelay = this.poiseRule.regenDelay;
       const steady = this.poise > poise || this.attack?.hasArmor || this.status.has('resolve') || this.state.is(C.STUNNED);
@@ -448,6 +457,18 @@ export class Character {
     return true;
   }
 
+  /** 定在原地 seconds 秒，中斷任何動作，包括霸體、不屈與閃避 */
+  bind(seconds) {
+    if (!this.isAlive) return;
+    this.attack = null;
+    this.#resetCombo();
+    this.reaction = 'light';
+    this.reelTo = null;
+    this.velocity.x = this.velocity.z = 0;
+    this.state.change(C.HIT);
+    this.bound = seconds;
+  }
+
   /** @returns {number} 實際回復量 */
   heal(amount) {
     const before = this.hp;
@@ -463,6 +484,7 @@ export class Character {
 
   #die() {
     this.attack = null;
+    this.bound = 0;
     this.status.clear();
     this.state.change(C.DEFEATED);
   }

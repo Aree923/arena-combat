@@ -167,46 +167,72 @@ describe('分身本身', () => {
   });
 });
 
-describe('大招：餘墨追加', () => {
-  for (const stacks of [0, 4, 10]) it(`${stacks} 點餘墨刺 ${stacks + 1} 次，用掉全部餘墨`, () => {
-    setup(7);
-    for (let i = 0; i < stacks; i++) sim.player.status.apply('alice_ink', sim.player);
-    sim.player.skills.gainEnergy(100);
-    const [hits, left] = [count('hit'), []];
+describe('大招：必中、定身、引爆筆跡', () => {
+  const ready = (stacks, distance = 7, enemy) => { setup(distance, enemy); for (let i = 0; i < stacks; i++) sim.player.status.apply('alice_ink', sim.player); sim.player.skills.gainEnergy(100); };
+  const cast = (i) => ({ ultimate: i === 0 });
+  for (const stacks of [0, 4, 10]) it(`${stacks} 點餘墨刺 ${stacks + 1} 次再引爆，用掉全部餘墨；筆跡越多引爆越痛`, () => {
+    ready(stacks);
+    const [hits, bursts, left] = [count('hit'), count('inkBurst'), []];
     sim.events.on('rushed', (e) => e.stab && left.push(ink()));
-    play(5, (i) => ({ ultimate: i === 0 }));
-    expect(hits).toHaveLength(stacks + 1);
+    play(5, cast);
+    expect(hits.map((h) => h.attack.id)).toEqual([...Array(stacks + 1).fill('alice_u'), 'alice_bloom']);
+    expect(hits.at(-1).attack.multiplier).toBeCloseTo(SKILLS.alice_bloom.multiplier + stacks * SKILLS.alice_u.encore.finale.perWave, 9);
     expect(left).toEqual(Array.from({ length: stacks + 1 }, (_, i) => stacks - i));
+    expect(bursts).toHaveLength(1);
+    expect(bursts[0]).toMatchObject({ character: sim.player, strokes: stacks + 1 });
   });
-  it('刺完會瞬身到離對手一小段距離的不同位置', () => {
-    setup(7);
-    for (let i = 0; i < 6; i++) sim.player.status.apply('alice_ink', sim.player);
-    sim.player.skills.gainEnergy(100);
-    const spots = [];
-    let stabbed = true;
-    sim.events.on('rushed', (e) => { stabbed ||= e.stab; });
-    play(4, (i) => {
-      const gap = Math.hypot(sim.player.position.x - sim.enemy.position.x, sim.player.position.z - sim.enemy.position.z);
-      if (stabbed && sim.player.attack?.scatters > spots.length) { spots.push({ gap, yaw: faceFoe() }); stabbed = false; }
-      return { ultimate: i === 0 };
-    });
-    expect(spots).toHaveLength(7);
-    for (const { gap } of spots) { expect(gap).toBeGreaterThan(1.5); expect(gap).toBeLessThan(3.8); }
-    expect(new Set(spots.map((s) => s.yaw.toFixed(1))).size).toBeGreaterThan(4);
+  it('第一刺躲不掉：任何時機閃避、站在多遠都一樣', () => {
+    for (let at = 24; at <= 44; at += 2) for (const distance of [2, 18]) {
+      ready(2, distance);
+      const hits = count('hit');
+      play(3, cast, (i) => ({ dodge: i === at, moveX: 1 }));
+      expect(hits, `第 ${at} 步閃避，${distance} 公尺`).toHaveLength(4);
+      sim.dispose();
+    }
+    setup();
+  });
+  it('從第一刺到引爆，對手不能移動、出招、閃避或掙脫；霸體與不屈也一樣。引爆後恢復', () => {
+    for (const before of ['none', 'resolve', 'armor']) {
+      ready(10);
+      if (before === 'resolve') sim.enemy.status.apply('resolve', sim.enemy);
+      if (before === 'armor') sim.enemy.skills.gainEnergy(100);
+      let caught = null, free = null, held = 0;
+      sim.events.on('caught', () => { caught = { ...sim.enemy.position }; });
+      sim.events.on('inkBurst', () => { free = { ...sim.enemy.position }; });
+      play(4.5, (i) => cast(i - 12), (i) => {
+        if (caught && !free) { held += 1; expect(sim.enemy.bound).toBeGreaterThan(0); expect(sim.enemy.state.current).toBe('Hit'); expect(sim.enemy.attack).toBeNull(); }
+        return { ultimate: i === 0 && before === 'armor', dodge: i > 20, attack: i % 7 === 0, skill1: i % 11 === 0, moveX: 1 };
+      });
+      expect(held / 60).toBeGreaterThan(2);
+      expect(held / 60).toBeLessThan(3.5);
+      expect(Math.hypot(free.x - caught.x, free.z - caught.z)).toBeLessThan(0.05);
+      expect(sim.enemy.bound).toBe(0);
+      sim.dispose();
+    }
+    setup();
+  });
+  it.each([['場地中央', 0], ['貼著牆', ARENA.radius - 0.5]])('每次瞬身都換到明顯不同的方向，而且都在場內（%s）', (_, x) => {
+    ready(10);
+    place(sim, sim.enemy, x, 0, 0);
+    const angles = [];
+    sim.events.on('rushed', ({ to, stab }) => { if (!stab) { angles.push(Math.atan2(to.x - sim.enemy.position.x, to.z - sim.enemy.position.z)); expect(Math.hypot(to.x, to.z)).toBeLessThanOrEqual(ARENA.radius); } });
+    play(4.5, cast);
+    expect(angles).toHaveLength(11);
+    const turns = angles.slice(1).map((a, i) => Math.abs(Math.atan2(Math.sin(a - angles[i]), Math.cos(a - angles[i]))) * 57.3);
+    expect(Math.min(...turns)).toBeGreaterThan(x ? 60 : 110);
+    if (!x) expect(new Set(angles.map((a) => Math.floor((a + Math.PI) / (Math.PI / 3)))).size).toBeGreaterThanOrEqual(5); // 六個方位至少到過五個
   });
   it('過程不會被打斷', () => {
-    setup(1.6);
-    for (let i = 0; i < 5; i++) sim.player.status.apply('alice_ink', sim.player);
-    sim.player.skills.gainEnergy(100);
+    ready(5);
     const stabs = count('rushed');
-    play(3, (i) => ({ ultimate: i === 0 }), () => ({}));
-    const calm = stabs.length;
-    setup(1.6);
-    for (let i = 0; i < 5; i++) sim.player.status.apply('alice_ink', sim.player);
-    sim.player.skills.gainEnergy(100);
-    const again = count('rushed');
-    play(3, (i) => { if (i % 12 === 5) sim.player.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 9, reaction: 'knockback', poise: 200 }); return { ultimate: i === 0 }; });
-    expect(again.length).toBe(calm);
+    play(3.5, (i) => { if (i % 12 === 5) sim.player.receiveHit({ damage: 1, direction: { x: 0, z: 1 }, knockback: 9, reaction: 'knockback', poise: 200 }); return cast(i); });
+    expect(stabs).toHaveLength(12);
+  });
+  it('滿餘墨的大招明顯比滿分身的 Q 痛', () => {
+    setup();
+    const ultimate = SKILLS.alice_u;
+    const total = ultimate.multiplier * 11 + SKILLS.alice_bloom.multiplier + ultimate.encore.finale.perWave * 10;
+    expect(total).toBeGreaterThan(SKILLS.alice_burst.multiplier * CLONE.limit * 1.15);
   });
 });
 

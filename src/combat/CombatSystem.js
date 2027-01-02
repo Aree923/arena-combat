@@ -1,4 +1,5 @@
 import { CLONE, COUNTER, ENERGY, PURSUIT } from '../config/balanceConfig.js';
+import { ARENA } from '../config/gameConfig.js';
 import { horizontalDistance } from '../core/math.js';
 import { HIT_KIND, SKILLS } from '../skills/skillDefinitions.js';
 import { clampToArena, separateCharacters } from '../physics/CollisionManager.js';
@@ -73,7 +74,10 @@ export class CombatSystem {
       },
       (zone, ticked) => this.#updateZone(zone, ticked, characters),
       (strike) => {
+        const prey = strike.def.certain && characters.find((c) => c !== strike.owner && c.isAlive);
+        if (prey) Object.assign(strike.position, { x: prey.position.x, z: prey.position.z }); // 必中：落點就是對手現在的位置
         this.events.emit('strikeLanded', { strike });
+        if (strike.def.strokes) this.events.emit('inkBurst', { character: strike.owner, position: { ...strike.position }, radius: strike.radius, strokes: strike.def.strokes });
         if (strike.def.strike.zone) this.hazards.spawnZone(strike.owner, typeof strike.def.strike.zone === 'string' ? SKILLS[strike.def.strike.zone] : strike.def.strike.zone, strike.position);
         for (const target of characters) {
           const inside = circleHits(strike.position, strike.radius, strike.def.height, target.position, target.body);
@@ -163,6 +167,7 @@ export class CombatSystem {
     if (action.releases >= count || action.elapsed < def.windup + action.releases * interval - 1e-9) return;
     const index = action.releases;
     action.releases += 1;
+    if (def.encore?.finale && index === count - 1) this.#sign(attacker, action, characters);
     const isEarly = def.early && def.waves && index < count - 1;
     const hit = action.empower(isEarly ? { ...def, ...def.early } : def);
     const target = characters.find((c) => c !== attacker && c.isAlive) ?? attacker;
@@ -196,12 +201,35 @@ export class CombatSystem {
     action.scatters += 1;
     const target = characters.find((c) => c !== attacker && c.isAlive);
     if (!target) return;
-    const angle = this.#roll() * Math.PI * 2;
     const [near, far] = rush.scatter;
     const distance = near + (far - near) * this.#roll();
     const from = { ...attacker.position };
-    this.#teleport(attacker, target, { x: target.position.x + sin(angle) * distance, z: target.position.z + cos(angle) * distance });
+    this.#teleport(attacker, target, this.#around(target, from, distance, action));
     this.events.emit('rushed', { character: attacker, from, to: { ...attacker.position }, stab: false });
+  }
+
+  /** 從 from 繞著對手轉約 137 度（前後 20 度），所以連續幾刺會散在四周；會落到場外時改找場內最近的角度 */
+  #around(target, from, distance, action) {
+    action.turn ||= this.#roll() < 0.5 ? -1 : 1;
+    const { x, z } = target.position;
+    const start = atan2(from.x - x, from.z - z);
+    const turn = start + action.turn * (2.4 + (this.#roll() - 0.5) * 0.7);
+    for (let k = 0; k < 12; k++) {
+      const angle = turn + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.26;
+      const point = { x: x + sin(angle) * distance, z: z + cos(angle) * distance };
+      if (hypot(point.x, point.z) < ARENA.radius - 0.6) return point;
+    }
+    return { x: x + sin(turn) * distance, z: z + cos(turn) * distance };
+  }
+
+  /** 收尾：最後一刺之後引爆留在空中的所有筆跡，刺得越多越痛 */
+  #sign(attacker, action, characters) {
+    const { finale } = action.def.encore;
+    const target = characters.find((c) => c !== attacker && c.isAlive);
+    if (!target) return;
+    const base = SKILLS[finale.skill];
+    const strokes = action.def.waves.count;
+    this.hazards.spawnStrike(attacker, { ...base, strokes, multiplier: base.multiplier + finale.perWave * (strokes - 1), strike: { ...base.strike, delay: action.def.strike.delay + finale.after } }, target.position);
   }
 
   /** 0..1 的亂數。由走過的步數推算，伺服器與雙方畫面會得到同樣的結果 */
@@ -263,7 +291,9 @@ export class CombatSystem {
 
   /** @param {{def:object, hitIds:Set, evadedIds:Set}} record 攻擊或投射物，用來避免重複結算 */
   #connects(attacker, target, record) {
-    if (target === attacker || !target.isAlive || target.isProtected || record.hitIds.has(target.id)) return false;
+    if (target === attacker || !target.isAlive || record.hitIds.has(target.id)) return false;
+    if (record.def.certain || target.bound > 0) return true;
+    if (target.isProtected) return false;
     if (record.def.dodgeable && target.isInvulnerable) {
       if (!record.evadedIds.has(target.id)) {
         record.evadedIds.add(target.id);
@@ -306,9 +336,11 @@ export class CombatSystem {
       }),
     );
     const { knockback, reaction, poise } = def;
+    if (def.unbinds) target.bound = 0;
     const staggered = target.receiveHit({
       damage, direction, knockback, reaction, reelTo: def.reel ? this.#reelPoint(attacker, target, def.reel) : null, poise: poise * (counter ? COUNTER.multiplier : 1) * attacker.bonus.poise * (target.modifiers?.poiseTaken ?? 1),
     });
+    if (def.rush) this.#catch(attacker, target, def.rush.bind);
     const status = def.status ?? (basic ? attacker.status.basicStatus : null);
     if (status && target.isAlive) target.status.apply(status, attacker);
     attacker.skills.gainEnergy(def.energyGain ?? ENERGY.onHit);
@@ -318,6 +350,15 @@ export class CombatSystem {
     this.#afterDamage(attacker, target);
     if (def.blast) this.#detonate(attacker, target, def);
     this.#checkDefeated(target, attacker);
+  }
+
+  /** 連刺打中：定住對手，直到引爆 */
+  #catch(attacker, target, seconds) {
+    const { attack } = attacker;
+    if (!attack?.def.rush) return;
+    if (!attack.caught) this.events.emit('caught', { attacker, target });
+    attack.caught = true;
+    target.bind(seconds);
   }
 
   /** 拉到施放者面前 reel 公尺處；已經更近就留在原地 */

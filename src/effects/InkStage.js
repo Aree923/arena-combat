@@ -283,7 +283,7 @@ export class InkStage extends UltimateStage {
   /** 墨纏在對手身上：中第一刺開始，引爆的瞬間崩開 */
   #drawBind(dt, attack) {
     const foe = this.foeOf(this.owner);
-    const held = Boolean(attack && foe?.isAlive && this.#boom < 0 && this.#held(attack, foe));
+    const held = Boolean(attack && foe?.isAlive && foe.bound > 0);
     const goal = held ? Math.min(4, 1.4 + this.beats * 0.5) : 0;
     this.#turns = held ? this.#turns + (goal - this.#turns) * Math.min(1, dt * 14) : this.#turns;
     const { uniforms } = this.bind.material;
@@ -298,10 +298,6 @@ export class InkStage extends UltimateStage {
     uniforms.turns.value = this.#turns;
     uniforms.time.value = this.time;
     uniforms.fade.value = 1;
-  }
-
-  #held(attack, foe) {
-    return this.beats > 0 && attack.releases > 0; // TEMP
   }
 
   #drawPool(dt, attack) {

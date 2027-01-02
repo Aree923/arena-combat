@@ -56,7 +56,10 @@ describe('分身的畫面', () => {
     for (let i = 0; i < 5; i++) sim.player.status.apply('alice_ink', sim.player);
     sim.player.skills.gainEnergy(100);
     const clips = [];
-    sim.events.on('hit', () => { views[0].update(1 / 60, 1); clips.push(views[0].animation.current); });
+    sim.events.on('hit', ({ attack }) => {
+      if (attack.id !== 'alice_u') return; // 引爆不是刺擊
+      views[0].update(1 / 60, 1); clips.push(views[0].animation.current);
+    });
     run(sim, 3, (i) => { setCommand(sim.player, { ultimate: i === 0, faceYaw: 0 }); setCommand(sim.enemy); });
     expect(clips).toEqual(Array(6).fill('alice_3'));
   });

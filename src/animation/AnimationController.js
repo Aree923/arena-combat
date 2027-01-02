@@ -104,7 +104,7 @@ export class AnimationController {
       case C.DODGING:
         return { name: this.#dodgeClip(state.time), time: state.time, fade: 35 };
       case C.HIT:
-        return { name: `hit_${this.character.reaction}`, time: state.time, fade: 45 };
+        return { name: `hit_${this.character.reaction}`, time: this.character.bound > 0 ? Math.min(state.time, 0.12) : state.time, fade: 45 };
       case C.STUNNED:
         return { name: 'stunned', time: this.#dazed(state.time), fade: 30 };
       case C.DEFEATED:

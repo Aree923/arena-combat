@@ -50,8 +50,9 @@ export const PHYSICAL_SKILLS = Object.freeze([
   kit('alice', 'physical', 'sword', ({ Q, E, U, hit }) => [
     Q('群墨', '畫出三個分身，場上所有分身出現在對手面前，隨即引爆噴出墨水', 'self', { pose: 'cast', windup: 0.3, active: 0.1, recovery: 0.28, cooldown: 9, ai: [0, 16], draw: { count: 3, rally: true, burst: { skill: 'alice_burst', fuse: 0.5, gap: 0.05 } } }),
     E('銀流步', '滑向對手並在原地留下分身；沒打中時身旁再畫一個', 'dash', { multiplier: 0.8, windup: 0.14, active: 0.34, recovery: 0.22, dash: 6, arc: 3.6, reaction: 'light', knockback: 0.4, poise: 17, cooldown: 8, ai: [1, 6], multiHit: { count: 2, interval: 0.2 }, draw: { trace: true, onMiss: true } }),
-    U('萬筆歸一', '瞬間刺穿對手再隱入墨中；每一點餘墨追加一刺', 'rain', { pose: 'dash', multiplier: 1.7, windup: 0.6, active: 0.22, recovery: 0.4, knockback: 9, poise: 42, height: 2.4, encore: { status: 'alice_ink', interval: 0.22, worth: 6 }, rush: { reach: 1.3, hold: 0.13, scatter: [2.3, 3.3] }, early: { multiplier: 0.3, reaction: 'flinch', knockback: 0.1, poise: 6 }, strike: { place: 'target', delay: 0.08, radius: 1.5 } }),
-    hit('burst', '墨爆', 'Q', { delay: 0.5, radius: 2.3, multiplier: 0.9, reaction: 'light', knockback: 1.2, poise: 9 }),
+    U('萬筆歸一', '必中的一刺定住對手，每點餘墨從不同方向追加一刺，最後引爆所有筆跡', 'rain', { pose: 'dash', multiplier: 0.2, windup: 0.6, active: 0.5, recovery: 0.35, reaction: 'flinch', knockback: 0.1, poise: 6, height: 2.4, encore: { status: 'alice_ink', interval: 0.2, worth: 6, finale: { skill: 'alice_bloom', after: 0.37, perWave: 0.08 } }, rush: { reach: 1.3, hold: 0.11, scatter: [2.3, 3.3], bind: 0.5 }, certain: true, strike: { place: 'target', delay: 0.08, radius: 1.5 } }),
+    hit('bloom', '筆跡引爆', 'U', { delay: 0.45, radius: 2.8, multiplier: 0.8, reaction: 'knockback', knockback: 9, poise: 42, height: 2.4, unbinds: true }),
+    hit('burst', '墨爆', 'Q', { delay: 0.5, radius: 2.3, multiplier: 0.5, reaction: 'light', knockback: 1.2, poise: 9 }),
   ]),
   /** 68 薇妮：專打你出招的那一瞬間 */
   kit('winnie', 'physical', 'bow', ({ Q, E, U, hit }) => [
