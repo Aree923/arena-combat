@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { LIMITS, jointsOf } from '../../art/kyle/joints.js';
 import { CLIP_SPEED, createClips } from '../../src/animation/animationClips.js';
+import { createEntrance } from '../../src/animation/entrances.js';
 import { createKyleBlades, createKyleClips } from '../../src/animation/kyleClips.js';
 import { createCharacterConfig } from '../../src/characters/characterFactory.js';
 import { Character } from '../../src/entities/Character.js';
@@ -56,13 +58,24 @@ describe('凱爾的專屬動作', () => {
     }
   });
 
-  it('全程反手握：手骨的前方永遠是柄尾，直刺時劍尖指向正前方', () => {
-    for (const def of [attacks[2], dash]) {
-      const { grip, blade } = path(def.id)(def.windup + def.active * 0.6);
-      expect(blade.z, def.id).toBeGreaterThan(0.97);
-      expect(grip.z, def.id).toBeGreaterThan(0.4);
-    }
+  it('全程反手握：手骨的前方永遠是柄尾，第三段由上往下刺向正前方，衝刺攻擊橫切過正前方', () => {
+    const at60 = (def) => path(def.id)(def.windup + def.active * 0.6);
+    const hook = at60(attacks[2]), rush = at60(dash);
+    expect(Math.abs(Math.atan2(hook.blade.x, hook.blade.z))).toBeLessThan(0.3);
+    expect(hook.blade.y).toBeLessThan(-0.15);
+    expect(hook.grip.z).toBeGreaterThan(0.4);
+    expect(Math.abs(Math.atan2(rush.blade.x, rush.blade.z))).toBeLessThan(0.7);
     for (const name of ['idle', 'walk', 'run']) frames(clips[name], (bones) => { expect(onBlade(bones, TIP).z, name).toBeLessThan(at(bones.handR).z - 0.7); });
+  });
+
+  it('真人做得出來：手腕、前臂、肩膀、手肘的角度都在活動範圍內', () => {
+    const entrance = createEntrance('sword', 'kyle').clip;
+    for (const clip of [...Object.values(clips), entrance]) frames(clip, (bones, t) => {
+      for (const [name, angle] of Object.entries(jointsOf(bones))) {
+        expect(angle, `${clip.name} ${t.toFixed(2)} ${name}`).toBeGreaterThan(LIMITS[name][0]);
+        expect(angle, `${clip.name} ${t.toFixed(2)} ${name}`).toBeLessThan(LIMITS[name][1]);
+      }
+    });
   });
 
   it('劍不會穿過自己的前臂：刀身和前臂至少張開 28 度', () => {
@@ -90,12 +103,12 @@ describe('凱爾的專屬動作', () => {
     } });
   });
 
-  it('大招先壓到最低、再跳到最高，前搖結束時劍指向對手', () => {
+  it('大招先壓到最低、再跳到最高，拳頭舉過頭頂', () => {
     const def = skills.kyle_u;
     let low = 9, high = 0;
-    frames(clips.kyle_u, (bones, t) => { if (t < def.windup * 0.4) low = Math.min(low, at(bones.hips).y); if (t < def.windup) high = Math.max(high, onBlade(bones, TIP).y); });
+    frames(clips.kyle_u, (bones, t) => { if (t < def.windup * 0.4) low = Math.min(low, at(bones.hips).y); if (t < def.windup) high = Math.max(high, at(bones.handR).y); });
     expect(low).toBeLessThan(0.62);
-    expect(high).toBeGreaterThan(2.7);
+    expect(high).toBeGreaterThan(1.95);
   });
 
   it('腳不會踩進地面', () => {
