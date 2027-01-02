@@ -26,6 +26,7 @@ import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { PhantomStage } from '../effects/PhantomStage.js';
 import { PhoenixStage } from '../effects/PhoenixStage.js';
 import { AbyssStage } from '../effects/AbyssStage.js';
+import { GaleStage } from '../effects/GaleStage.js';
 import { StarStage } from '../effects/StarStage.js';
 import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
@@ -148,6 +149,7 @@ export const KYLE_ART = Object.freeze({
   bones: KYLE_BONES, flow: KYLE_FLOW, scale: 1.06, held: false, veil: false, brow: false,
   ink: Object.freeze({ body: 0x12241f, hair: 0x35594d }), loose: () => 0, hemTip: new THREE.Vector3(0, -0.06, -0.03), rival: VIOLET, slashTint: null, slashSlim: [0.8, 0.9],
   createClips: createKyleClips, createBladePath: createKyleBlades,
+  stage: Object.freeze({ Effect: GaleStage, owns: new Set(['kyle_u', 'kyle_slash', 'kyle_end', 'kyle_rift']), phantom: Object.freeze({ color: 0x14735a, light: 0xdcfff0 }) }),
 });
 
 export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART, kyle: KYLE_ART });
