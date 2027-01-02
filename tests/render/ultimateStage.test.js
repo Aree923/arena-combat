@@ -7,7 +7,7 @@ import { ART_SPECS } from '../../src/models/artSpecs.js';
 import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { createBattle, place, run, setCommand } from '../helpers.js';
 
-const CAST = [['alder', 'fire_sword_male', 3], ['amy', 'water_pistol_female', 4], ['lise', 'wind_daggers_female', 3], ['phil', 'fire_bow_female', 5], ['nata', 'water_greatsword_female', 3]];
+const CAST = [['alder', 'fire_sword_male', 3], ['amy', 'water_pistol_female', 4], ['lise', 'wind_daggers_female', 3], ['phil', 'fire_bow_female', 5], ['nata', 'water_greatsword_female', 3], ['elsa', 'water_bow_female', 5]];
 beforeAll(initPhysics);
 let sim;
 afterEach(() => { sim?.dispose(); sim = null; });

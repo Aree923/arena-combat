@@ -17,7 +17,7 @@
     requestAnimationFrame(tick);
     const b = add('button', 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#8c1420;border:1px solid #f0b050;border-radius:999px;opacity:.92;cursor:pointer;white-space:nowrap', old ? '載入中…' : '正在下載新模型…');
     // 一打開就是這次要試的角色，還沒解鎖也能用，能量自動補滿（只有這個試玩頁這樣，正式遊戲照舊）
-    const TRY = [['深淵・娜塔', { element: 'water', weapon: 'greatsword', gender: 'female' }]];
+    const TRY = [['水鏡・艾莎', { element: 'water', weapon: 'bow', gender: 'female' }]];
     const choose = (who) => { for (const [k, v] of Object.entries(who)) document.querySelector(`input[name="${k}"][value="${v}"]`)?.click(); };
     const pick = add('div', 'position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);z-index:9999;display:none;gap:8px', '');
     for (const [name, who] of TRY) { const e = add('button', 'padding:8px 14px;font:600 14px/1.3 system-ui,sans-serif;color:#fff;background:#2b2350;border:1px solid #b9a5ff;border-radius:999px;cursor:pointer;white-space:nowrap', `試 ${name}`); e.onclick = () => choose(who); pick.append(e); }
@@ -32,10 +32,10 @@
       const hero = g.session.simulation.player;
       if (g.state.current === 'BATTLE' && !hero.attack) hero.skills.gainEnergy(999);
       b.style.display = /BATTLE/.test(g.state.current) ? 'none' : '';
-      const c = g.session.simulation.player.config, ready = ['alder', 'lise', 'ethan', 'amy', 'dorn', 'leia', 'phil', 'nata'].includes(c.appearance.design);
+      const c = g.session.simulation.player.config, ready = ['alder', 'lise', 'ethan', 'amy', 'dorn', 'leia', 'phil', 'nata', 'elsa'].includes(c.appearance.design);
       const [text, next] = old ? ['目前：原本的模型（點此換成新版）', () => go(false)]
         : view.model.createClips ? ['目前：新模型（點此換回原本）', () => go(true)]
-          : !ready ? [`${c.name}還沒有新模型，請選菲爾、娜塔、蕾雅、多恩、艾米、伊森、莉絲或阿爾`, null]
+          : !ready ? [`${c.name}還沒有新模型，請選艾莎、菲爾、娜塔、蕾雅、多恩、艾米、伊森、莉絲或阿爾`, null]
             : ['新模型沒有載入成功（點此重試）', () => go(false)];
       if (b.textContent !== text) b.textContent = text;
       act = next;

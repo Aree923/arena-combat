@@ -6,6 +6,8 @@ import { READY as DORN_READY, clearWaist, fall, one, ready } from './dornPoses.j
 import { GUARD as ETHAN_GUARD, bowPose, draw, loose } from './ethanPoses.js';
 import { CARRY, READY as LEIA_READY, axePose, chop as heave } from './leiaPoses.js';
 import { CROSSED, GUARD as LISE_GUARD, OPEN, foot, pose } from './lisePoses.js';
+import { GUARD as ELSA_GUARD, HOME, arrange, bakeElsa, formation, hexagon } from './elsaPoses.js';
+import { KNEEL as ELSA_KNEEL } from './elsaActs.js';
 import { EMBRACE, UNFOLD } from './philActs.js';
 import { GUARD as PHIL_GUARD } from './philPoses.js';
 import { READY as NATA_READY, trail } from './nataPoses.js';
@@ -126,7 +128,19 @@ const nata = () => ({
   keys: [[0, SINKING(0)], [0.34, SINKING(1)], [0.54, SINKING(1)], [0.68, SETTLE], [0.84, SETTLE], [1.12, SLEEPY], [1.55, SLEEPY], [1.95, NATA_READY]],
 });
 
-const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata };
+// ── 水鏡・艾莎：六塊水晶石先到、轉成一圈，她筆直地從中間降下來；站定後水晶石一起歸位，抬手扶正頭冠 ─────────
+const DESCEND = bowPose(ELSA_GUARD, { at: [0, 0.05, 0], hips: [0.02, -0.05, 0], spine: [-0.03, 0, 0], chest: [-0.06, 0, 0], look: [0.12, 0], footL: foot(0.035, 0.0, 0, 1.25, 0.14), footR: foot(-0.035, -0.06, 0, 1.3, 0.16) });
+const CROWN = bowPose(ELSA_GUARD, { at: [0, 0.005, 0], hips: [0, -0.3, 0], look: [-0.06, 0.1], hand: [0.03, 0.27, 0.2], blade: [0.35, 0.9, 0], edge: [0, 0, 1], elbow: [-0.9, -0.3, 0.2], hold: [0], arrow: [0] });
+const elsa = () => {
+  const wide = (turn) => hexagon([0, 1.35, -0.1], 0.95, turn, 1.05);
+  return {
+    bake: (name, duration, sample) => bakeElsa(name, duration, sample, arrange([[0, wide(0)], [0.5, wide(1.6)], [0.72, formation((s, row, i, [x, y, z]) => [x * 1.35, y + row * 0.12, z - 0.1])], [0.95, HOME], [duration, HOME]])),
+    path: [[0, [0, 1.6, 0]], [0.55, GROUND]], cues: [[0.55, 0.7], [0.95, 0.5]],
+    keys: [[0, DESCEND], [0.42, DESCEND], [0.66, bowPose(ELSA_KNEEL, { at: [0, -0.2, 0], look: [0.24, 0] })], [0.98, ELSA_GUARD], [1.2, CROWN], [1.55, bowPose(CROWN, { look: [-0.1, 0.04] })], [1.95, ELSA_GUARD]],
+  };
+};
+
+const OWN = { alder, lise, ethan, amy, dorn, leia, phil, nata, elsa };
 
 /** 沿路徑的位置。下降段越來越快（落下），其餘先快後慢（煞住）；even 為等速，用在連續小跳 */
 function follow(path, even) {

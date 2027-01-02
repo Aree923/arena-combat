@@ -1,4 +1,4 @@
-"""水鏡・艾莎 粗模。執行：python3 elsa.py <遊戲資料.json> <輸出資料夾> [--bangs] [--no-paint]
+"""水鏡・艾莎 正式版。執行：python3 elsa.py <遊戲資料.json> <輸出資料夾> [--no-paint]
 一句話：完美主義的玻璃工匠，連失手都有角度。全身只有直線、切面與平切；圓弧留給別的水系角色。
 共用阿爾的建模工具、莉絲的女性體型與臉、艾米的瀏海束、菲爾的看圖姿勢。座標直接寫成品尺寸。"""
 import sys, json, os
@@ -8,7 +8,7 @@ import alder as A, lise as L, amy as M, ethan as E, phil as P_
 from lise import AZ, axis, around, on, girth, hoop, arm_ring, leg_ring, on_leg, legcore, lx, grade, fall, H, wisp, C0
 from amy import borrow, strip, drop, bang, cut
 from phil import remat, comb, scale_head, show, armcore
-WARP.clear(); BANGS = '--bangs' in sys.argv
+WARP.clear()
 COLORS.update(皮膚=0xffe9e0, 頭髮=0xa9d4f0, 霧白=0xf3f6fb, 冰藍=0xc4def2, 靛藍=0x35508c, 深靛=0x26396a, 銀=0xdfe6f0, 暗銀=0x9fb0c8, 水晶=0x8fe0ff, 虹紫=0xb9a8f5, 玻璃=0xffffff, 薄紗=0xd6ecff, 內襯=0x6f8fc4, 鏡面=0xe6f6ff, 靴子=0xeef3fa, 鞋底=0x9fb8dc, 手套=0xf3f6fb, 弦光=0xdffaff, 握把=0x35508c, 鞋藍=0x6f97dc)
 A.SWATCH[:] = [linear(h) for h in (0x5f93c4, 0x8dbfe2, 0xb9def3, 0xe4f6fd)]
 L.EYE.update(top=0x2c3c98, mid=0x5d8ff0, low=0xb8ecff, rim=0x28306e, pupil=0x1b2258, glow=0xe6f7ff)
@@ -47,7 +47,7 @@ FOLD = 9
 def mantle(s, t, off=0.):
     a = math.radians(lerp(38, 322, s/FOLD)); left = .5+.5*math.sin(a); back = max(0, -math.cos(a)); k = s-math.floor(s) if s < FOLD else 0.; mid = 1-abs(2*k-1)
     drop_ = lerp(.120, .240, left)+.030*back; y = 1.340-drop_*t*(1+.24*mid*t); r = .066+(.118+.062*left*t)*math.sin(min(1, t*1.15)*math.pi/2)**.9; r += .010*mid*t+off
-    return V(math.sin(a)*r*1.06, y, math.cos(a)*r*(.70 if math.cos(a) > 0 else .80)-.010)
+    return V(math.sin(a)*r*1.06, y, math.cos(a)*r*(.70 if math.cos(a) > 0 else .70-.15*back)-.010)
 def shawl():
     S = np.linspace(0, FOLD, FOLD*2+1); T = np.array([0, .28, .55, .80, 1]); m = Mesh(); core = lambda p: V(0, p[1]-.10, 0)
     m.grid([[mantle(s, t) for s in S] for t in T]); m.tint(np.repeat(grade([(0, 0xf6fbff), (.45, 0xbfe2fb), (.8, 0x86a8f4), (1, 0xbfa6f8)], T), len(S), 0)); m.build('雨披', ['薄紗'], '披帶', core=core, sharp=12, tint=True)
@@ -122,15 +122,13 @@ def slab(m, P, w, n=12, thick=.30, root=.55, dark=0., end=.96):
 def hair():
     A.VOL = VOL; HUB = A.HUB; done = lambda m, name, ball=(HUB+V(0, .02, 0), .5): m.build(name, ['頭髮'], '頭髮', core=(lambda p: HUB) if name == '頭皮' else None, ball=ball, sharp=0, tint=True)
     m = Mesh(); N = 24; az = np.linspace(0, 360, N, endpoint=False)
-    def low(i): d = abs((az[i]+180) % 360-180); return lerp(66 if BANGS else 47, -26, float(smooth(46 if BANGS else 30, 112 if BANGS else 100, d)))-12*max(0, -math.cos(math.radians(d)))**.5
+    def low(i): d = abs((az[i]+180) % 360-180); return lerp(66, -26, float(smooth(46, 112, d)))-12*max(0, -math.cos(math.radians(d)))**.5
     m.grid([[H(a, max(e, low(i)), 1.035) for i, a in enumerate(az)] for e in (90, 74, 58, 38, 14, -12, -46)], wrap=True); m.tint(A.shade([.10])[0]); done(m, '頭皮')
-    if BANGS:
-        top = lambda a: (a*.72, 85-abs(a)*.08); m = Mesh()
-        for a in (-48, -32, -16, 0, 16, 32, 48): slab(m, fall(top(a), (a, 8), 1.15, R=1.25, k0=1.18, wind=0), .0235, n=7, thick=.34, dark=.34)
-        done(m, '髮_瀏海底'); m = Mesh()
-        for k, a in enumerate((-56, -40, -24, -8, 8, 24, 40, 56)): slab(m, fall(top(a), (a, 2.5-6*(abs(a)/56)**3), 1.225+.008*(k % 2), R=1.325+.012*(k % 2), k0=1.30, wind=0), .0235, n=11, thick=.44, dark=(.05, .0)[k % 2])
-        done(m, '髮_瀏海', (HUB+V(0, .01, 0), .12))
-    else: P_.parted(done)
+    top = lambda a: (a*.72, 85-abs(a)*.08); m = Mesh()
+    for a in (-48, -32, -16, 0, 16, 32, 48): slab(m, fall(top(a), (a, 8), 1.15, R=1.25, k0=1.18, wind=0), .0235, n=7, thick=.34, dark=.34)
+    done(m, '髮_瀏海底'); m = Mesh()
+    for k, a in enumerate((-56, -40, -24, -8, 8, 24, 40, 56)): slab(m, fall(top(a), (a, 2.5-6*(abs(a)/56)**3), 1.225+.008*(k % 2), R=1.325+.012*(k % 2), k0=1.30, wind=0), .0235, n=11, thick=.44, dark=(.05, .0)[k % 2])
+    done(m, '髮_瀏海', (HUB+V(0, .01, 0), .12))
     m = Mesh()
     for s in (1, -1):
         bang(m, 90*s, -40, .038, (76*s, 82), r=1.20, R=1.295, bend=.03*s, n=10, sharp=2.4, belly=.55, dark=.12)
@@ -138,18 +136,18 @@ def hair():
         slab(m, fall((54*s, 62), (66*s, -14), 1.27, R=1.36, k0=1.22, wind=0)+[V(.1085*s, 1.455, .064), V(.1060*s, 1.410, .068), V(.1040*s, 1.360, .070)], .0235, n=14, thick=.40, root=.30, dark=-.04)
         slab(m, fall((72*s, 60), (84*s, -14), 1.25, R=1.33, k0=1.2, wind=0)+[V(.1165*s, 1.455, .034), V(.1140*s, 1.410, .036), V(.1120*s, 1.345, .038)], .0210, n=13, thick=.40, root=.35, dark=.12)
     done(m, '髮_側面', (HUB, .45))
-    def long(m, a, yend, w, lift, dark, n=14, root=84):
-        q = math.radians(a); x, b = math.sin(q), max(0, -math.cos(q)); P = [H(180+(a-180)*.5, root, 1.24), H(a, 54, 1.33), H(a, 20, 1.34), H(a, -14, 1.30)]
+    def long(m, a, yend, w, lift, dark, n=14, root=84, k=1.):
+        q = math.radians(a); x, b = math.sin(q), max(0, -math.cos(q)); P = [H(180+(a-180)*.5, root, 1.24*k), H(a, 54, 1.33*k), H(a, 20, 1.34*k), H(a, -14, 1.30*k)]
         for y in np.linspace(1.425, yend, 7): t = (1.425-y)/.5; P.append(V(x*(.108+.030*t), y, -.052-.064*b-lift-.042*t))
-        slab(m, P, w, n=n, dark=dark)
+        slab(m, P, w, n=n, dark=dark, root=.86)
     m = Mesh()
-    for a in (116, 142, 168, 192, 218, 244): long(m, a, .925, .040, -.022, .42, n=9)
+    for a in (116, 142, 168, 192, 218, 244): long(m, a, .925, .040, -.018, .42, n=9, k=.86)
     done(m, '髮_長髮內', None); m = Mesh()
-    for k, a in enumerate((102, 122, 142, 161, 180, 199, 218, 238, 258)): long(m, a, .885, .0365, .008+.005*(k % 2), (.10, .0)[k % 2])
+    for k, a in enumerate((102, 120, 137, 152, 166, 180, 194, 208, 223, 240, 258)): long(m, a, .885, .0345, .016+.005*(k % 2), (.10, .0)[k % 2], n=16)
     done(m, '髮_長髮', None)
 def crown():
     """水晶頭冠：銀環上七支切面水晶，中間最高；右側第二支故意斜了一個角度"""
-    P = lambda a: H(a, lerp(44 if BANGS else 34, 32, abs(a)/80), lerp(1.66 if BANGS else 1.26, 1.72, float(smooth(8, 55, abs(a))) if not BANGS else abs(a)/80)); m = Mesh(); m.grid(tube([P(a) for a in np.linspace(-74, 74, 13)], lambda t: (.0062, .0042), lambda c: c-C0, [(-1, -.5), (-.7, .9), (.7, .9), (1, -.5)], 20), wrap=True, ends=(True, True)); m.build('頭冠', ['銀'], '髮飾', sharp=28); m = Mesh()
+    P = lambda a: H(a, lerp(44, 32, abs(a)/80), lerp(1.66, 1.72, abs(a)/80)); m = Mesh(); m.grid(tube([P(a) for a in np.linspace(-74, 74, 13)], lambda t: (.0062, .0042), lambda c: c-C0, [(-1, -.5), (-.7, .9), (.7, .9), (1, -.5)], 20), wrap=True, ends=(True, True)); m.build('頭冠', ['銀'], '髮飾', sharp=28); m = Mesh()
     for a, h, w, tl in ((0, .118, .0165, 0), (20, .070, .0120, .14), (-20, .070, .0120, -.14), (38, .092, .0140, .28), (-38, .092, .0140, -.28), (58, .060, .0115, .42), (-58, .060, .0115, -.75)):
         c = P(a); u = norm((c-C0)*V(1, .35, 1)); s = norm(np.cross(V(0, 1, 0), u)); v = norm(V(0, 1, 0)+s*tl-u*.10); s = norm(np.cross(v, u)); m.grid([[c+v*(y*h-.010)+(s*x+u*z)*w*k for x, z in ((1, 0), (.35, .75), (-.65, .65), (-1, 0), (0, -.7))] for y, k in ((0, .55), (.30, 1), (.62, .86), (1, .04))], wrap=True, ends=(True, True)); m.tint(np.repeat(grade([(0, 0x7fb4f2), (.5, 0xbdebff), (1, 0xf6fdff)], np.array([0, .3, .62, 1])), 5, 0))
     m.build('頭冠水晶', ['玻璃'], '髮飾', sharp=12, tint=True); m = Mesh()
