@@ -68,6 +68,7 @@ describe.each(SHOOTERS)('邊移動邊射擊：%s', (_who, art, choice) => {
     expect(slips.sort((a, b) => a - b)[slips.length >> 1]).toBeLessThan(speed * 0.35);
   });
 
+  // 前 0.12 秒是從待機銜接到出手（AnimationController 的 SETTLE_TIME），箭都還沒離弦；之後必須在 1 度以內
   it('瞄準不受腳步影響：胸口與雙手的方向和站定時相同', () => {
     for (const [, way] of ways) {
       const [a, b] = [actor(), actor()];
@@ -75,7 +76,7 @@ describe.each(SHOOTERS)('邊移動邊射擊：%s', (_who, art, choice) => {
         const still = [];
         a.shoot(def, {}, () => still.push(['chest', 'handL', 'handR', 'head'].map((n) => turned(a.bones[n]))));
         let i = 0;
-        b.shoot(def, { speed: 2, way }, () => { ['chest', 'handL', 'handR', 'head'].forEach((n, k) => expect(THREE.MathUtils.radToDeg(turned(b.bones[n]).angleTo(still[i][k])), `${def.id} ${n}`).toBeLessThan(1)); i += 1; });
+        b.shoot(def, { speed: 2, way }, () => { ['chest', 'handL', 'handR', 'head'].forEach((n, k) => expect(THREE.MathUtils.radToDeg(turned(b.bones[n]).angleTo(still[i][k])), `${def.id} ${n}`).toBeLessThan(i * DT < 0.12 ? 2 : 1)); i += 1; });
       }
     }
   });
