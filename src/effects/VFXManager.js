@@ -37,7 +37,7 @@ export class VFXManager {
     this.exclusive = new CharacterVFX(scene, events, views, hazards, this.particles);
     this.fire = new FireVFX(scene, views, hazards, this.particles, this.emitter);
     this.nature = new NatureVFX(scene, views, hazards, this.particles, this.emitter);
-    this.stages = views.filter((v) => v.model.createStage).map((v) => v.model.createStage(scene, v, hazards, { particles: this.particles, emitter: this.emitter, mark: (...m) => this.#mark(...m) }));
+    this.stages = views.filter((v) => v.model.createStage).map((v) => v.model.createStage(scene, v, hazards, { particles: this.particles, emitter: this.emitter, mark: (...m) => this.#mark(...m), foeOf: (owner) => views.find((w) => w.character !== owner)?.character }));
     events.on('hit', (e) => this.#onHit(e));
     events.on('evaded', ({ target }) => this.#onEvaded(target));
     events.on('staggered', ({ target }) => this.#onStaggered(target));

@@ -13,7 +13,7 @@ let sim;
 afterEach(() => { sim?.dispose(); sim = null; });
 
 /** 用原本的模型加上正式模型的大招場景；staged 為 false 時只有共用特效 */
-function play(name, id, distance, { staged = true, seconds = 8, each } = {}) {
+function play(name, id, distance, { staged = true, seconds = 8, slot = 'ultimate', each } = {}) {
   const [element, weapon, gender] = id.split('_');
   sim = createBattle({ player: { element, weapon, gender } });
   place(sim, sim.player, 0, 0, 0);
@@ -31,7 +31,7 @@ function play(name, id, distance, { staged = true, seconds = 8, each } = {}) {
   sim.events.on('hit', (e) => hits.push([Math.round(sim.time * 60) || hits.length, e.attack.id, e.damage]));
   sim.player.skills.gainEnergy(100);
   run(sim, seconds, (i) => {
-    setCommand(sim.player, { ultimate: i === 0, faceYaw: 0 });
+    setCommand(sim.player, { [slot]: i === 0, faceYaw: 0 });
     for (const v of views) v.update(1 / 60, 1);
     vfx.update(1 / 60, camera);
     each?.(vfx.stages[0], i);
@@ -80,5 +80,22 @@ describe('大招的專屬場景', () => {
     } });
     expect(draws).toBeLessThanOrEqual(6);
     expect(faces).toBeLessThan(1500);
+  });
+
+  it.each([2, 5, 12])('娜塔「水壓牽引」：對手在 %d 公尺外，觸手出現後會收起來，也不影響判定', (distance) => {
+    const options = { slot: 'skill1', seconds: 2.5 };
+    let shown = 0, last = 0, starts = 0;
+    const { hits } = play('nata', 'water_greatsword_female', distance, { ...options, each: ({ ropes }) => {
+      if (ropes.visible && !last) starts += 1;
+      last = ropes.visible ? 1 : 0;
+      shown += last;
+      expect([...ropes.position, ...ropes.quaternion, ropes.material.uniforms.span.value].every(Number.isFinite)).toBe(true);
+    } });
+    sim.dispose();
+    expect(shown).toBeGreaterThan(15);
+    expect(starts).toBe(1);
+    expect(last).toBe(0);
+    expect(hits).toHaveLength(distance < 8 ? 1 : 0);
+    expect(hits).toEqual(play('nata', 'water_greatsword_female', distance, { ...options, staged: false }).hits);
   });
 });
