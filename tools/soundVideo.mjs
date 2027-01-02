@@ -1,6 +1,6 @@
 /**
  * 音效試聽素材：固定操作錄一段對戰，畫面逐格截圖，聲音由遊戲自己的 AudioManager／MusicPlayer 接到離線 context 算出。
- * 先啟動 vite preview（4173）。用法：node tools/soundVideo.mjs <輸出資料夾> <dorn|lise|ui> <new|old> [nomusic] [noshots] [nosfx]
+ * 先啟動 vite preview（4173）。用法：node tools/soundVideo.mjs <輸出資料夾> <dorn|lise|ui|角色id> <new|old> [nomusic] [noshots] [nosfx]
  * 輸出 <段>_<新舊>.wav 與 <段>/00000.jpg（30 fps）。
  */
 import fs from 'node:fs';
@@ -34,6 +34,8 @@ await page.waitForFunction(() => window.__arena?.session && window.__arena.state
 await page.evaluate(({ old, nosfx }) => {
   const g = window.__arena; g.loop.stop(); g.scene.adaptive = false; g.scene.ratio = 1; g.scene.resize(); g.input.requestLock = () => {};
   let s = 11; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const synth = window.__synth = []; // 沒有音效檔而退回合成的聲音
+  if (!old) { const play = g.audio.play.bind(g.audio); g.audio.play = (n, o) => { if (!g.audio.bank.has(n)) synth.push(n); return play(n, o); }; }
   if (old) { g.audio.bank.take = () => null; g.audio.bank.has = () => false; }
   if (nosfx) g.audio.setVolume(0);
   const cap = document.createElement('div'); cap.id = 'cap'; cap.style.cssText = 'position:fixed;left:0;right:0;top:14px;text-align:center;font:700 26px sans-serif;color:#fff;text-shadow:0 0 6px #000,0 2px 3px #000;z-index:9999;pointer-events:none'; document.body.append(cap);
@@ -80,10 +82,10 @@ if (scene === 'ui') {
   await page.evaluate(() => { const g = window.__arena, s = g.session.simulation; s.controllers.length = 0; s.__scripted = true; s.enemy.hp = 1; s.enemy.position.z = s.player.position.z + 2; s.enemy.position.x = s.player.position.x; s.physics.syncCharacter(s.enemy.id, s.enemy.position); });
   await advance(95, { player: { attack: 'tap' } });
 } else {
-  const [me, foe] = scene === 'dorn' ? ['earth_greatsword_male', 'wind_daggers_female'] : ['wind_daggers_female', 'earth_greatsword_male'];
+  const [me, foe] = scene === 'dorn' ? ['earth_greatsword_male', 'wind_daggers_female'] : scene === 'lise' ? ['wind_daggers_female', 'earth_greatsword_male'] : [scene, 'earth_greatsword_male'];
   await page.evaluate(([me, foe]) => {
     const g = window.__arena, parse = (id) => { const [element, weapon, gender] = id.split('_'); return { element, weapon, gender }; };
-    g.audio.unlock(); g.openSelect(); const r = document.querySelector('#character'); r.value = me; r.dispatchEvent(new Event('change', { bubbles: true })); g.rival = parse(foe); g.startBattle(); g.countdown.finish();
+    g.audio.unlock(); g.choice = parse(me); g.rival = parse(foe); g.startBattle(); g.countdown.finish();
     const s = g.session.simulation; s.controllers.length = 0; s.__scripted = true;
     for (const c of s.characters) { c.hp = c.stats.maxHp = 1e6; }
     for (const n of ['attackStarted', 'released', 'strikeLanded', 'hit', 'skillStarted', 'dodged', 'evaded', 'burst', 'charged']) s.events.on(n, (e) => window.__log.push([n, +s.elapsed.toFixed(3), (e.attack?.def ?? e.attack ?? e.skill ?? e.strike?.def)?.id ?? '']));
@@ -100,6 +102,11 @@ if (scene === 'ui') {
     await act('石柱牢籠', 5, 50, [[2, { player: { skill1: 'tap' } }], [26, {}]]);
     await act('負岳突進', 5, 30, [[2, { player: { skill2: 'tap' } }], [26, {}]]);
     await act('大招 擎天群岳', 5, 48, [[2, { player: { ultimate: 'tap' } }], [84, {}]]);
+  } else if (scene !== 'lise') {
+    const { name, skills, far, hits, ends } = await page.evaluate(() => { const p = window.__arena.session.simulation.player, k = p.skills.skills; return { name: p.config.name, skills: ['skill1', 'skill2', 'ultimate'].map((slot) => [slot, k[slot].name]), far: /bow|pistol/.test(p.config.weapon), hits: p.weapon.attacks.reduce((t, a) => t + a.windup + a.active + (a.chainAfter ?? a.recovery), 0), ends: ['skill1', 'skill2', 'ultimate'].map((slot) => { const d = k[slot]; return d.windup + Math.max(d.active, (d.waves?.count ?? 1) * (d.waves?.interval ?? 0)) + (d.strike?.delay ?? 0) + Math.min(d.zone?.duration ?? 0, slot === 'ultimate' ? 5 : 1.5); }) }; });
+    const short = name.split('・').at(-1);
+    if (!has('brief')) await act(`${short} 普攻`, far ? 5 : 2.2, 14, [[Math.ceil(hits * FPS), atk]]);
+    for (const [i, [slot, skill]] of skills.entries()) if (!has('brief') || slot === 'ultimate') await act(`${short} ${slot === 'ultimate' ? '大招 ' : ''}${skill}`, far ? 5 : 2.8, slot === 'ultimate' ? 38 : 24, [[2, { player: { [slot]: 'tap' } }], [Math.ceil(ends[i] * FPS), {}]]);
   } else {
     await act('匕首普攻六段', 1.7, 16, [[62, atk]]);
     await act('完美閃避對手的大劍，再反擊', 2, 16, [[8, { enemy: { attack: 'tap' } }], [3, { player: { dodge: 'tap', moveX: 1, moveZ: 1 } }], [14, {}], [30, atk]]);
@@ -113,5 +120,6 @@ const pcm = Buffer.from(result.data, 'base64').subarray(0, Math.round((frame / F
 const head = Buffer.alloc(44); head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22); head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(pcm.length, 40);
 fs.writeFileSync(`${out}/${scene}_${mode}${has('nomusic') ? '_sfx' : ''}${has('nosfx') ? '_music' : ''}.wav`, Buffer.concat([head, pcm]));
 fs.writeFileSync(`${out}/${scene}_${mode}.log.json`, JSON.stringify(await page.evaluate(() => window.__log)));
-console.log(scene, mode, flags.join(' '), frame, '格', '峰值', result.peak.toFixed(2));
+const missing = await page.evaluate(() => [...new Set(window.__synth)]);
+console.log(scene, mode, missing.length ? `合成：${missing}` : '', flags.join(' '), frame, '格', '峰值', result.peak.toFixed(2));
 await browser.close();

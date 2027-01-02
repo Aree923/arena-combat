@@ -7,6 +7,8 @@ const MIN_GAP = 0.035; // 同一音效的最短間隔，避免多段命中疊成
 const SAMPLE_LEVEL = 1; // 音效檔相對於音樂的音量
 const MAX_VOICES = 24; // 同時播放的音效檔上限，超過時停掉最早的
 const FOE = 0.75; // 對手的動作稍微小聲，自己的手感優先
+const CROWD = { within: 0.3, gain: 0.7 }; // 連續落下的打擊，後面的小聲一點才不會糊成一片
+const FINALE_GAP = 0.6; // 大招收尾的重音最短間隔
 const RANGED_SHOT = Object.freeze({ bow: 'shot_bow', pistol: 'shot_pistol' });
 
 /** 音效播放與戰鬥事件對應。瀏覽器要求在使用者手勢後才能發聲，因此延後建立 AudioContext。 */
@@ -16,7 +18,7 @@ export class AudioManager {
   #last = new Map();
   #samples = null; // 音效檔的輸出；與合成音效分開限幅
   #voices = new Set();
-  #swings = new Map(); // 角色 -> 已排定但還沒揮出的揮擊聲
+  #swings = new Map(); // 角色 -> 已排定但還沒出手的揮擊聲或技能聲
 
   constructor({ bank = new SampleBank() } = {}) {
     this.bank = bank;
@@ -136,6 +138,15 @@ export class AudioManager {
     if (this.#context.currentTime < swing.due) swing.source.stop();
   }
 
+  /** 大招最後一擊的重音；同一次收尾可能同時有落地與命中，只響一次 */
+  #finale({ config }, def, gain) {
+    if (def.slot !== 'ultimate' || def.reaction !== 'knockback' || this.bank.has(`land:${def.id}`)) return false;
+    const name = `${config.element}_finale`;
+    if (!this.bank.has(name)) return false;
+    if (this.#context.currentTime - (this.#last.get(name) ?? -1) < FINALE_GAP) return false;
+    return !!this.#extra(name, { gain });
+  }
+
   /** 訂閱一場戰鬥的事件；事件匯流排隨戰鬥一起釋放，不需手動取消 */
   bind({ events, viewer: player, characters }) {
     this.bank.use(characters.flatMap((c) => packsFor(c.config)));
@@ -156,21 +167,31 @@ export class AudioManager {
     });
     events.on('charged', ({ character }) => character === player && this.play('charge_full'));
     events.on('burst', () => this.play('burst'));
-    events.on('skillStarted', ({ character, skill }) => this.play(skill.sound.cast, { pitch: skill.sound.pitch, gain: near(character) }));
-    events.on('skillReleased', ({ skill }) => {
-      // 專屬音效已經包含出手，落地與命中另有自己的聲音
-      if (skill.sound && !(this.bank.has(`land:${skill.id}`) || this.bank.has(`hit:${skill.id}`))) this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7, gain: 0.8 });
+    events.on('skillStarted', ({ character, skill }) => {
+      const options = { pitch: skill.sound.pitch, gain: near(character) };
+      if (!this.bank.owns(skill.sound.cast)) return this.play(skill.sound.cast, options);
+      const source = this.#extra(skill.sound.cast, options);
+      if (source) this.#swings.set(character, { source, attack: character.attack, due: this.#context.currentTime + skill.windup });
+    });
+    events.on('skillReleased', ({ character, skill }) => {
+      // 專屬音效已經包含第一下出手；多段範圍技能之後的每一段仍各自有衝擊聲
+      const owned = skill.sound && this.bank.owns(skill.sound.cast);
+      if (skill.sound && !(owned && !character.attack?.round)) this.play(skill.sound.impact, { pitch: skill.sound.pitch, volume: 0.7, gain: owned ? 0.55 : 0.8 });
     });
     events.on('strikeLanded', ({ strike: { def, owner } }) => {
       const options = { gain: near(owner) };
       const last = def.waves && def.reaction === 'knockback' && this.bank.has(`final:${def.id}`); // 多段的最後一擊
       if (this.bank.has(`land:${def.id}`)) this.#extra(`${last ? 'final' : 'land'}:${def.id}`, options);
-      else this.play(def.sound.impact, { pitch: def.sound.pitch, volume: 0.6, gain: 0.7 * near(owner) });
+      else if (!this.#finale(owner, def, near(owner))) {
+        const crowded = this.#context && this.#context.currentTime - (this.#last.get(def.sound.impact) ?? -1) < CROWD.within;
+        this.play(def.sound.impact, { pitch: def.sound.pitch, volume: 0.6, gain: 0.7 * near(owner) * (crowded ? CROWD.gain : 1) });
+      }
     });
     events.on('hit', ({ attacker, target, attack }) => {
       if (target === player) this.play('hurt');
       this.#cancelSwing(target);
       if (this.#extra(`hit:${attack.id}`)) return;
+      this.#finale(attacker, attack, near(attacker));
       const big = attack.reaction === 'knockback';
       const light = attack.reaction === 'light' || attack.reaction === 'flinch';
       this.play(`${attacker.config.element}_hit`, { pitch: vary(0.08), volume: big ? 0.9 : 0.55, gain: big ? 1 : 0.65 }); // 元素的質地疊在打擊聲上

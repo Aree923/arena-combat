@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { AudioManager } from '../../src/audio/AudioManager.js';
 import { SampleBank, packsFor } from '../../src/audio/sampleBank.js';
+import { CHARACTER_DATABASE } from '../../src/characters/characterDatabase.js';
+import { SKILLS } from '../../src/skills/skillDefinitions.js';
 import { EventBus } from '../../src/core/EventBus.js';
 
 const DIR = new URL('../../src/audio/sfx/', import.meta.url);
@@ -45,12 +47,48 @@ test('每個索引都有檔案，位置不重疊，總量小', () => {
     spans.reduce((end, [at, length]) => { expect(at).toBeGreaterThan(end); return at + length; }, 0);
   }
   expect(readdirSync(DIR).filter((f) => f.endsWith('.mp3'))).toHaveLength(Object.keys(INDEX).length);
-  expect(total).toBeLessThan(900_000);
+  expect(total).toBeLessThan(5_000_000);
 });
 
-test('還沒製作音效檔的角色不下載多餘的包', () => {
-  expect(packsFor({ element: 'fire', weapon: 'sword', gender: 'male' })).toEqual([]);
-  expect(packsFor(DORN)).toEqual(['weapon_greatsword', 'element_earth', 'dorn']);
+test('72 名角色的武器、屬性與三招都有音效檔，而且每人的三招都是自己的', () => {
+  const seen = new Set();
+  for (const id of Object.keys(CHARACTER_DATABASE)) {
+    const [element, weapon, gender] = id.split('_');
+    const packs = packsFor({ element, weapon, gender });
+    expect(packs, id).toHaveLength(3);
+    const has = (name) => ['core', ...packs].some((p) => INDEX[p][name]);
+    for (const name of [`swing_${weapon}`, `hit_${weapon}`, ...['hit', 'cast', 'impact', 'sustain', 'finale'].map((k) => `${element}_${k}`)]) expect(has(name), `${id} ${name}`).toBe(true);
+    for (const key of Object.values(CHARACTER_DATABASE[id].skills)) {
+      const { sound } = SKILLS[key];
+      expect(INDEX[packs[2]][sound.cast], `${id} ${sound.cast}`).toBeDefined();
+      expect(has(sound.impact), `${id} ${sound.impact}`).toBe(true);
+      expect(seen.has(sound.cast)).toBe(false);
+      seen.add(sound.cast);
+    }
+  }
+  expect(seen.size).toBe(216);
+});
+
+test('技能聲的出手瞬間和技能資料一致；改了前搖要重做音效檔', () => {
+  for (const [pack, sounds] of Object.entries(INDEX)) if (pack.split('_').length === 3) for (const [name, { lead }] of Object.entries(sounds)) {
+    const skill = Object.values(SKILLS).find((s) => s.sound.cast === name && !s.derived);
+    if (!/_(cast|impact)$/.test(name)) expect(skill, name).toBeDefined();
+    if (!skill || lead === undefined) continue;
+    expect(lead, name).toBeCloseTo(Math.max(0.08, skill.windup), 2);
+  }
+});
+
+test('技能在出手前被打斷就停止；大招收尾重音同一瞬間只響一次', async () => {
+  const { events, dorn, lise, heard } = await battle();
+  lise.attack = {};
+  events.emit('skillStarted', { character: lise, skill: SKILLS.lise_blink });
+  lise.attack = null;
+  events.emit('hit', { attacker: dorn, target: lise, attack: { id: 'y', reaction: 'light' } });
+  expect(heard('mirage_blink')[0].stopped).toBe(true);
+  const def = { id: 'other', slot: 'ultimate', reaction: 'knockback', sound: { impact: 'earth_impact', pitch: 1 } };
+  events.emit('strikeLanded', { strike: { owner: dorn, def } });
+  events.emit('hit', { attacker: dorn, target: lise, attack: def });
+  expect(heard('earth_finale')).toHaveLength(1);
 });
 
 test('換一場戰鬥會釋放用不到的包，下載失敗時沿用合成音效', async () => {
