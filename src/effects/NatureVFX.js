@@ -36,6 +36,7 @@ export class NatureVFX {
 
   constructor(scene, views, hazards, particles, emitter) {
     Object.assign(this, { hazards, particles, emitter });
+    this.staged = new Set(views.flatMap((v) => [...(v.model?.stageOwns ?? [])])); // 由專屬場景演出的招式
     const skills = views.flatMap((v) => v.character.skills.list);
     const uses = (style, zone) => skills.some((s) => s.projectile?.style === style || (zone && s.fx?.zone === zone));
     this.funnels = uses('tornado', 'tornado') ? this.#createFunnels() : [];
@@ -114,7 +115,7 @@ export class NatureVFX {
     };
     for (const p of this.hazards.projectiles) if (p.def.projectile.style === 'tornado') put(p.owner, p.position, p.def.projectile.halfWidth * 1.05, 2.9, 0.8);
     for (const z of this.hazards.zones) {
-      if (z.def.fx?.zone !== 'tornado') continue;
+      if (z.def.fx?.zone !== 'tornado' || this.staged.has(z.def.id)) continue;
       const { duration, attach } = z.def.zone;
       const grow = Math.min(1, (duration - z.remaining) / 0.35, z.remaining / 0.25);
       // 以自身為風眼時把漏斗撐大、調淡，才看得到裡面的人

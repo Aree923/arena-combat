@@ -10,17 +10,20 @@ import { GunShot } from '../effects/GunShot.js';
 import { featherArrow, flameArrow, rainDrop } from '../effects/projectileShapes.js';
 import { BOW_BONES } from '../animation/bowBones.js';
 import { DORN_SHOULDER, createDornBlades, createDornClips } from '../animation/dornClips.js';
+import { createNataBlades, createNataClips } from '../animation/nataClips.js';
 import { ETHAN_STEPS, createEthanClips } from '../animation/ethanClips.js';
 import { PHIL_STEPS, createPhilClips } from '../animation/philClips.js';
 import { AMY } from './designs/amy.js';
 import { ETHAN } from './designs/ethan.js';
 import { LEIA } from './designs/leia.js';
 import { PHIL } from './designs/phil.js';
+import { NATA_BONES } from './designs/nataBones.js';
 import { poundTimes } from '../animation/leiaAnthem.js';
 import { mountainBeats, MountainSlash } from '../effects/MountainSlash.js';
 import { anthemBeats, AnthemSlash } from '../effects/AnthemSlash.js';
 import { PhantomStage } from '../effects/PhantomStage.js';
 import { PhoenixStage } from '../effects/PhoenixStage.js';
+import { AbyssStage } from '../effects/AbyssStage.js';
 import { StarStage } from '../effects/StarStage.js';
 import { FlameStage } from '../effects/FlameStage.js';
 import { LISE } from './designs/lise.js';
@@ -128,4 +131,13 @@ export const PHIL_ART = Object.freeze({
   stage: Object.freeze({ Effect: PhoenixStage, owns: new Set(['phil_phoenix', 'phil_dive', 'phil_blaze', 'phil_ash']) }),
 });
 
-export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART });
+/** 大劍綁在右手骨，和身體一起畫；及膝雙馬尾各四節 */
+const NATA_FLOW = ['L', 'R'].map((s, i) => Object.freeze({ bones: [1, 2, 3, 4].map((k) => `twin${s}${k}`), gain: 0.7, offset: 0.4 + i * 0.9, avoid: 'back' }));
+export const NATA_ART = Object.freeze({
+  bones: NATA_BONES, flow: NATA_FLOW, scale: 1.05, held: false, veil: false, brow: true,
+  ink: Object.freeze({ body: 0x0f1834, face: 0x7a3a30, hair: 0x16265c }), loose: () => 0, hemTip: new THREE.Vector3(-0.04, -0.3, -0.1), hemPad: 0.06, rival: CORAL, slashTint: [0.35, 0.55, 0.95], slashSlim: [1, 0.92],
+  createClips: createNataClips, createBladePath: createNataBlades,
+  stage: Object.freeze({ Effect: AbyssStage, owns: new Set(['nata_u', 'nata_press', 'nata_end']) }),
+});
+
+export const ART_SPECS = Object.freeze({ alder: ALDER_ART, lise: LISE_ART, ethan: ETHAN_ART, amy: AMY_ART, dorn: DORN_ART, leia: LEIA_ART, phil: PHIL_ART, nata: NATA_ART });
