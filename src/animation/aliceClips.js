@@ -1,19 +1,16 @@
 import { SWING } from '../weapons/weaponDefinitions.js';
 import { TAU, foot, pose } from './alderPoses.js';
-import { aliceReactions } from './aliceActs.js';
-import { COIL, HIP, LUNGE, OPEN, PASS, READY, hang, held, slash } from './alicePoses.js';
+import { aliceReactions, aliceSkills, aliceStabs } from './aliceActs.js';
+import { COIL, DRAW, HIP, LUNGE, OPEN, PASS, READY, hang, held, slash } from './alicePoses.js';
 import { stride } from './gait.js';
 import { bakeReach, choreograph, solve } from './reachRig.js';
 
 /**
- * 白銀・艾莉絲的專屬動作：待機、走、跑、五段普攻、重攻擊、衝刺攻擊。閃避與受擊在 aliceActs.js。
+ * 白銀・艾莉絲的專屬動作：待機、走、跑、五段普攻、重攻擊、衝刺攻擊。閃避、受擊與技能在 aliceActs.js。
  * 五段像寫一個字：挑、撇、點（直刺）、轉鋒一圈、最後一捺。水墨分身播的也是同一組普攻。
  * 只換畫面，前搖、有效、後搖全部讀自攻擊定義，揮劍角度由判定的扇形推導。
  */
 const mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * u);
-
-/** 從右側提到左腰的途中：手先抬到身前，劍尖才不會翻面 */
-const DRAW = held({ at: [0, -0.05, 0.01], hips: [0.02, -0.1, 0], hand: [-0.04, -0.33, 0.19], blade: [0.3, -0.2, 0.93], edge: [0, 1, 0.3], left: [-0.2, 0.4, 0.5, 0.9] });
 
 /** 一段橫斬：起手 → 判定區間內掃過扇形 → 餘勢 → 備戰。bow：途中往下兜的幅度 */
 function strokeKeys(def, from, { wind, trail, rise, fall, bow = 0.2, feet, stepFeet, open = HIP, ...style }) {
@@ -107,18 +104,22 @@ export const _keys = ({ attacks: [a, b, c, d, e], heavy, dash }) => [[a, strokeK
 const moves = (weapon) => _keys(weapon).map(([def, keys]) => [def, choreograph(keys, { lead: 0.5 })]);
 
 /** 刀光用：某一招在時間 t 時握劍的位置與劍的方向（已含模型放大倍率）；沒有專屬動作的招式回傳 undefined */
-export function createAliceBlades(weapon, scale) {
-  const paths = new Map(moves(weapon).map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
+export function createAliceBlades(weapon, scale, skills = []) {
+  const step = skills.filter((def) => def.id === 'alice_e').map((def) => [def, choreograph(aliceSkills(def), { lead: 0.5 })]); // 銀流步也沿著劍畫
+  const paths = new Map([...moves(weapon), ...step].map(([def, sample]) => [def.id, (t) => { const { grip, blade } = solve(sample(t)); return { grip: grip.multiplyScalar(scale), blade }; }]));
   return (id) => paths.get(id);
 }
 
 /** @returns {import('three').AnimationClip[]} 與原本片段同名，用來取代它們 */
-export function createAliceClips({ weapon, dodge }, { run: fast, walk: slow, scale }) {
+export function createAliceClips({ weapon, skills, dodge }, { run: fast, walk: slow, scale }) {
+  const whole = (def) => def.windup + def.active + def.recovery;
   return [
     bakeReach('idle', IDLE_TIME, idle),
     bakeReach('walk', WALK_TIME, (t) => walk(t / WALK_TIME, slow / scale)),
     bakeReach('run', RUN_TIME, (t) => run(t / RUN_TIME, fast / scale)),
     ...Object.entries(aliceReactions(dodge)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
-    ...moves(weapon).map(([def, sample]) => bakeReach(def.id, def.windup + def.active + def.recovery, sample)),
+    ...skills.list.filter(aliceSkills).map((def) => bakeReach(def.id, whole(def), choreograph(aliceSkills(def), { lead: 0.5 }))),
+    ...Object.entries(aliceStabs(0.62)).map(([name, keys]) => bakeReach(name, keys.at(-1)[0], choreograph(keys))),
+    ...moves(weapon).map(([def, sample]) => bakeReach(def.id, whole(def), sample)),
   ];
 }
