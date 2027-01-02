@@ -9,6 +9,7 @@ import { NOISE } from './elementShaders.js';
 const DRAW_TIME = 0.32; // 由腳往上畫完
 const FADE_TIME = 0.34;
 const CELL = 0.042; // 簡化時每一格的大小（公尺）
+const CROWD = 6; // 全場分身超過這麼多個時收起描邊，面數才不會超過上限
 const CLEAR = 3; // 離鏡頭多近（公尺）時變稀疏
 const STROKES = 14;
 const STROKE_LIFE = 0.36;
@@ -59,7 +60,7 @@ export function coarsen(geometry, cell = CELL) {
 
 /** 水墨畫成的身體：濃墨、淡墨兩階，輪廓發亮；受傷越重缺口越多 */
 function inkMaterial(rim) {
-  const uniforms = { rim: { value: new THREE.Color(rim) }, wash: { value: new THREE.Color(WASH) }, drawn: { value: 0 }, worn: { value: 0 }, flash: { value: 0 }, seed: { value: 0 }, floorY: { value: 0 } };
+  const uniforms = { rim: { value: new THREE.Color(rim) }, wash: { value: new THREE.Color(WASH) }, drawn: { value: 0 }, worn: { value: 0 }, flash: { value: 0 }, seed: { value: 3.1 } };
   const material = new THREE.MeshBasicMaterial({ color: INK });
   material.customProgramCacheKey = () => 'ink-clone';
   material.onBeforeCompile = (shader) => {
@@ -71,9 +72,9 @@ function inkMaterial(rim) {
         vFace = normalMatrix * normal;
       #endif
       vAt = ( modelMatrix * vec4( transformed, 1. ) ).xyz;`);
-    shader.fragmentShader = `varying vec3 vFace; varying vec3 vAt; uniform vec3 rim; uniform vec3 wash; uniform float drawn; uniform float worn; uniform float flash; uniform float seed; uniform float floorY;
+    shader.fragmentShader = `varying vec3 vFace; varying vec3 vAt; uniform vec3 rim; uniform vec3 wash; uniform float drawn; uniform float worn; uniform float flash; uniform float seed;
       ${NOISE}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-      float h = vAt.y - floorY;
+      float h = vAt.y;
       float grain = noise( vec2( ( vAt.x + vAt.z ) * 7. + seed, h * 5. - seed ) );
       float front = drawn * 2.5 - .25 - h; // 畫到哪裡
       if ( front + ( grain - .5 ) * .5 < 0. || grain < worn ) discard;
@@ -123,14 +124,24 @@ export class InkClones {
       const b = this.#shown.get(clone);
       if (b) b.drawn = 0; // 在新的位置重新畫出來
     });
-    events.on('rushed', ({ character, from, to, stab }) => this.#stroke(from, to, character, stab ? 0.36 : 0.1)); // 刺是濃墨一筆，隱入墨中只留一絲
+    const staged = new Set(views.filter((v) => v.model.stageOwns?.has('alice_u')).map((v) => v.character)); // 大招由專屬場景演出
+    events.on('rushed', ({ character, from, to, stab }) => !staged.has(character) && this.#stroke(from, to, character, stab ? 0.36 : 0.1)); // 刺是濃墨一筆，隱入墨中只留一絲
   }
 
   get active() {
     return this.pools.size > 0;
   }
 
+  /** 正式模型有自己的水墨分身；沒有（還沒下載好，或用舊模型）時，由本體的網格簡化而來 */
   #createBody(view, rim) {
+    const made = view.model.createClone?.({ rival: rim === RIM.foe });
+    const body = made || this.#simplified(view, rim);
+    body.group.visible = false;
+    this.scene.add(body.group);
+    return { view, rim, body, group: body.group, clone: null, animation: null, drawn: 0, fade: 0, flash: 0, height: view.height };
+  }
+
+  #simplified(view, rim) {
     const { model } = view;
     const group = copyModel(model.group);
     const { material, uniforms } = inkMaterial(rim);
@@ -142,10 +153,19 @@ export class InkClones {
       else Object.assign(o, { material, castShadow: false, receiveShadow: false, frustumCulled: false, visible: true }, { geometry: model.ghost ?? shapes.get(o.geometry) });
     });
     drop.forEach((o) => o.removeFromParent());
-    group.visible = false;
-    this.scene.add(group);
     const bones = Object.fromEntries(Object.keys(model.bones).map((name) => [name, group.getObjectByName(model.bones[name].name)]));
-    return { view, rim, group, material, uniforms, body: { group, bones, flow: model.flow ?? [], createClips: model.createClips }, clone: null, animation: null, drawn: 0, fade: 0, flash: 0, height: view.height };
+    return {
+      group, bones, flow: model.flow ?? [], createClips: model.createClips,
+      setReveal: (value) => { uniforms.drawn.value = value; },
+      setWorn: (value) => { uniforms.worn.value = value; },
+      setFlash: (value) => { uniforms.flash.value = value; },
+      setOutline() {}, // 沒有描邊
+      dispose() {
+        group.removeFromParent();
+        group.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose());
+        material.dispose();
+      },
+    };
   }
 
   /** 同一名艾莉絲的分身共用一份簡化網格 */
@@ -194,7 +214,6 @@ export class InkClones {
     if (b.animation) b.animation.character = clone;
     else b.animation = new AnimationController(b.body, clone);
     Object.assign(b, { clone, drawn: 0, fade: 0, flash: 0 });
-    b.uniforms.seed.value = (clone.slot + 1) * 3.1;
     this.#shown.set(clone, b);
     return b;
   }
@@ -207,6 +226,7 @@ export class InkClones {
   update(dt, alpha, camera) {
     if (!this.active) return;
     for (const clone of this.clones.list) if (!this.#shown.has(clone)) this.#take(clone);
+    const crowded = this.#shown.size > CROWD;
     for (const [clone, b] of [...this.#shown]) {
       if (b.fade > 0) {
         b.fade -= dt;
@@ -226,9 +246,10 @@ export class InkClones {
       const health = Math.max(0, clone.hp / clone.stats.maxHp);
       const near = camera ? camera.position.distanceTo(this.#p.copy(b.group.position).setY(b.group.position.y + 1)) : 9;
       const gone = b.fade > 0 ? 1 - b.fade / FADE_TIME : 0;
-      Object.assign(b.uniforms.drawn, { value: b.drawn });
-      b.uniforms.worn.value = Math.max((1 - health) * 0.3, gone, near < CLEAR ? 0.62 : 0); // 擋在鏡頭前面時變得稀疏，看得到後面
-      b.uniforms.flash.value = b.flash * 0.8;
+      b.body.setReveal(b.drawn);
+      b.body.setOutline(!crowded);
+      b.body.setWorn(Math.max((1 - health) * 0.3, gone, near < CLEAR ? 0.62 : 0)); // 擋在鏡頭前面時變得稀疏，看得到後面
+      b.body.setFlash(b.flash * 0.8);
       if (b.fade === 0) b.animation.update(dt);
       b.bar.visible = b.fade === 0 && b.drawn === 1;
       if (!b.bar.visible) continue;
@@ -258,9 +279,7 @@ export class InkClones {
     for (const pool of this.pools.values()) {
       for (const b of pool) {
         b.animation?.dispose();
-        b.group.removeFromParent();
-        b.group.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose());
-        b.material.dispose();
+        b.body.dispose();
         b.bar.removeFromParent();
         b.bar.material.dispose();
       }

@@ -158,9 +158,6 @@ export async function enableArt({ base = 'models/', wait = WAIT } = {}) {
   } finally { clearTimeout(timer); }
 }
 
-/** 某名角色的水墨分身；還沒下載好或沒有分身時回傳 null。@param {{rival?:boolean}} [options] */
-export const createCloneModel = (name, options) => (ready.get(name)?.geometry.clone ? createInkClone(ready.get(name), options) : null);
-
 /** 眉毛淡淡地透出瀏海：往鏡頭方向提前幾公分畫，因此從背後看不會穿過頭 */
 function throughHair(material) {
   const [base, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
@@ -176,7 +173,8 @@ function throughHair(material) {
 }
 
 /** rival：雙方是同一名角色時，對手換成另一組配色。@param {ReturnType<typeof prepareArt>} art 幾何與貼圖由多個角色共用，dispose 只釋放自己的材質與骨架 */
-export function createArtModel({ geometry, shells, textures, spec }, { rival = false } = {}) {
+export function createArtModel(art, { rival = false } = {}) {
+  const { geometry, shells, textures, spec } = art;
   const { skeleton, bones, root } = createSkeleton({ extra: spec.bones, shoulder: spec.shoulder });
   const look = { rival: rival && (spec.rival ?? true), vertexColors: false, rimStrength: 0.09 };
   const body = createToonMaterial({ map: textures.body, mask: textures.mask, ...look });
@@ -236,6 +234,8 @@ export function createArtModel({ geometry, shells, textures, spec }, { rival = f
     group, bones, weapons, flow: spec.flow, sway,
     /** 分身用的簡化網格：完整身體一次三個會超過面數預算 */
     ghost: geometry.ghost,
+    /** 水墨分身；只有會畫分身的角色才有 */
+    createClone: geometry.clone && ((options) => createInkClone(art, options)),
     slashTint: spec.slashTint,
     slashSlim: spec.slashSlim,
     slashBeats: spec.slashBeats,
