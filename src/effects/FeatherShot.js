@@ -15,11 +15,11 @@ export class FeatherShot extends BowShot {
     if (!SILENT.has(attack?.def.id)) { super.update(dt, view); return; }
     if (attack.def.id !== 'phil_bath' || attack.elapsed > attack.def.windup + attack.def.active + 0.12) return;
     const { glow, light } = config.appearance;
-    this.#owed = Math.min(8, this.#owed + dt * 180);
+    this.#owed = Math.min(4, this.#owed + dt * 55);
     for (; this.#owed >= 1; this.#owed -= 1) {
       const side = Math.random() < 0.5 ? 'L' : 'R';
       view.model.bones[`fore${side}`].localToWorld(this.#p.set(0, -0.3 * Math.random(), -0.35 * Math.random()));
-      this.particles.spawn({ position: this.#p, velocity: this.#v.set(0, 0.7, 0), shape: SHAPE.FLAME, color: Math.random() < 0.35 ? light : glow, life: 0.18 + Math.random() * 0.16, size: 0.12 + Math.random() * 0.12, drag: 2, gravity: -2, aspect: 0.75 });
+      this.particles.spawn({ position: this.#p, velocity: this.#v.set(0, 0.7, 0), shape: SHAPE.FLAME, color: Math.random() < 0.35 ? light : glow, life: 0.18 + Math.random() * 0.16, size: 0.08 + Math.random() * 0.08, drag: 2, gravity: -2, aspect: 0.75 });
     }
   }
 }

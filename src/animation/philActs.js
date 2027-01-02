@@ -73,7 +73,7 @@ export function volleyKeys(def, drawn, { nock, long = 0.28, short = 0.2, after =
 const fan = (pull, i) => draw({ cant: [-0.7, -0.05, 0.5][i], pull, at: [0.02 * (1 - i), -0.03, 0.03], hips: [0.03, -0.7, 0.04 * (i - 1)], footL: foot(0.06, 0.24, -0.2), footR: foot(-0.08, -0.2, -1, 0.3), high: 1.38 });
 
 /** E 浴火：低頭把火焰抱進懷裡，再踮腳轉一圈、雙臂像翅膀一樣張開 */
-export const EMBRACE = bowPose(GUARD, { ...FREE, at: [0, -0.16, 0], hips: [0.2, 0.35, 0], spine: [0.16, 0.08, 0], chest: [0.16, 0.08, 0], look: [0.42, 0.1], grip: [0.05, 1.05, 0.34], aim: [-0.5, -0.3, 0.8], up: [0.3, 0.85, 0.42], hand: [0.2, -0.16, 0.24], blade: [0.75, 0.5, 0.3], edge: [0, 0.5, -1], elbow: [-0.7, -0.5, 0.2], footL: foot(0.08, 0.12, 0.2), footR: foot(-0.09, -0.12, -0.4, 0.6) });
+export const EMBRACE = bowPose(GUARD, { ...FREE, at: [0, -0.16, 0], hips: [0.2, 0.35, 0], spine: [0.16, 0.08, 0], chest: [0.16, 0.08, 0], look: [0.42, 0.1], grip: [0.3, 1.0, 0.3], aim: [0.3, -0.4, 0.86], up: [0.72, 0.6, 0.35], hand: [0.2, -0.16, 0.24], blade: [0.75, 0.5, 0.3], edge: [0, 0.5, -1], elbow: [-0.7, -0.5, 0.2], footL: foot(0.08, 0.12, 0.2), footR: foot(-0.09, -0.12, -0.4, 0.6) });
 const WINGS = { grip: [0.58, 1.5, 0.05], aim: [0.9, 0.3, 0.2], up: [-0.3, 0.8, -0.35], hand: [-0.38, 0.2, 0.03], blade: [0.3, 0.75, -0.6], edge: [0, 0.3, 1], elbow: [-0.3, -0.5, -0.7], elbowL: [0.3, -0.5, -0.7] };
 export const UNFOLD = bowPose(GUARD, { ...FREE, ...WINGS, at: [0, 0.045, 0], hips: [-0.04, 0, 0], spine: [-0.07, 0, 0], chest: [-0.12, 0, 0], look: [-0.12, 0], spin: [TAU], footL: foot(0.05, 0.05, 0.05, 0.65), footR: foot(-0.05, -0.07, -0.3, 0.9) });
 function bathKeys({ windup: w, active: v, recovery: r }) {

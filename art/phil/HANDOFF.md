@@ -1,11 +1,23 @@
-# 鳳羽・菲爾（56 號，火・弓・女）正式模型交接
+# 56 鳳羽・菲爾（火、弓、女）
 
-2027-01-01：使用者指定下一位做菲爾。分支 `art/phil`，從 main 0.32.0（e20883a）開。**目前只有粗模，等使用者確認方向**；新大招版（約 0.33.0）上線後要同步一次 main，大招照 `art/ULTIMATES.md`。
+分支 `art/phil`，底是 0.33.0。**使用者試玩同意前不上線。** 使用者選了沒有瀏海的版本（中分），不要再加瀏海。
 
-- 核心：溫柔莊重的鳳凰巫女，相信火焰能帶來新生。剪影主特徵是前臂外側收起的羽翼與三枚帶眼紋的鳳尾；次特徵是鳳冠、及腰大波浪、前短後長的羽裙。
-- 和其他人的差別：伊森是左肩羽披（左重右輕），她左右對稱、羽毛在前臂與腰後；蕾雅是黑直髮與鎧甲；阿爾是黑衣紅髮。
-- 配色：緋紅、米白、金，羽毛由米白燒到緋紅。瀏海平齊（女角規則），髮量服貼。
-- 瀏海二選一：預設平齊瀏海；`--no-bangs` 是中分露額頭（使用者 2027-01-01 要求「菲爾做個沒瀏海版讓我看看」），本體 23,942 面。並排圖：`bangs_sheet.py`。選定後刪掉另一種。
-- 弓的握把、弓梢、弦位置和伊森相同，可共用 `bowBones.js`／`bowRig.js`。弓不重，站直；邊走邊射時腳要走（`steps`）。
-- 骨架：共用 25 根＋長髮 4、鬢髮 4、弓 4＝37 根（上限 40）。本體 23,640 面（上限 24,000）、弓 1,050 面（箭還沒做）。
-- 重建：`node art/phil/export_game_data.mjs out/phil/data.json && python3 art/phil/phil.py out/phil/data.json out/phil --no-paint`；看圖：`node art/alder/shoot.mjs art/phil/shots.json <資料夾> out/phil/blockout.glb && python3 art/phil/sheets.py <資料夾> <輸出>`。
+## 檔案
+- 模型：`phil.py`（形狀、UV）→ `texture.py`（貼圖）→ `rig.py`（骨架、權重、glb）。
+  `python3 art/phil/phil.py out/phil/data.json out/phil && python3 art/phil/rig.py out/phil && cp out/phil/phil.glb public/models/`
+- 檢查：`check_model.py`、`art/alder/check_face.mjs`、`art/alder/check_paint.py`；穿模 `CTL=-1.1 WHO=… node art/alder/motion_audit.mjs`（她走路時手臂離身體遠，對照組要轉多一點）。
+- 動作：`src/animation/philPoses.js`、`philActs.js`（閃避、受擊、技能）、`philClips.js`（走跑、普攻）。登場在 `entrances.js` 的 `phil`。
+- 特效：`src/effects/FeatherShot.js`（弓光）、`PhoenixStage.js`（大招）、`projectileShapes.js` 的 `flameArrow`。
+- 規格：`artSpecs.js` 的 `PHIL_ART`。
+
+## 容易踩到的地方
+- 前臂的翼羽跟著前臂轉：要讓翅膀正面對著人，`blade` 要和前臂垂直、朝上偏後。
+- 裙片與尾羽的左右權重每片固定（`LEAF`），否則轉圈時會被拉成一大片。
+- 長髮及腰：上身往前趴太多時頭髮會整束豎起來，被擊飛的滑行姿勢因此另外做。
+- 鳳凰永遠放在離鏡頭較遠的一側。遊戲鏡頭下，高度超過約 3.3 公尺就看不到頭。
+- 最後一次俯衝與墜落幾乎同時：已經升空時，前一記落點只出現地面的火。
+- 餘燼會疊在同一處，`SkillVFX` 對「有專屬場景」的角色只畫最新的一個；傷害照舊。
+
+## 數字
+身體 23,942 面、弓 1,188 面、37 根骨骼、glb 2.91 MB；兩名菲爾同場放大招高峰 165,212 面、60 次繪製。
+傷害、判定與時間都沒有改（`tests/render/ultimateStage.test.js` 有比對）。
