@@ -229,7 +229,7 @@ test('斷線：對手看到倒數；重新整理頁面會自動接回同一場�
   await a.waitForTimeout(1500);
   expect((await view(a)).tick).toBeLessThanOrEqual(paused + 12); // 對手不在時戰鬥暫停
   await b.goto(`/?debug&server=${SERVER}`);
-  await flow(b, 'BATTLE');
+  await flow(b, 'BATTLE', 90_000); // 整頁重新載入，和第一次開啟用同樣的上限
   await expect.poll(async () => (await view(b)).tick, { timeout: 60_000 }).toBeGreaterThan(paused + 60);
   const [va, vb] = [await view(a), await view(b)];
   expect(vb.right.hp).toBe(va.right.hp);
